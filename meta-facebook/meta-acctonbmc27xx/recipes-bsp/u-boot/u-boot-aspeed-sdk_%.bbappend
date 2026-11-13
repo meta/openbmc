@@ -3,7 +3,6 @@ FILESEXTRAPATHS:prepend := "${THISDIR}/files:"
 
 SRC_URI:append:acctonbmc27xx = " \
     file://0001-ARM-dts-add-Facebook-acctonbmc27xx.patch \
-    file://0002-ARM64-Aspeed2700-add-a-config-for-WDTA-timer-reload-.patch \
     file://acctonbmc27xx.cfg \
     file://u-boot-env-ast2700-spi.txt \
 "

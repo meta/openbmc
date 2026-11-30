@@ -15,7 +15,22 @@
 # 51 Franklin Street, Fifth Floor,
 # Boston, MA 02110-1301 USA
 
+# Acctonbmc27xx exposes its U-Boot environment through the named MTD partition.
+# The generic NOR configuration uses a legacy /dev/mtd/<name> path, which is
+# not created on this platform.
 FILESEXTRAPATHS:prepend := "${THISDIR}/files:"
 
-SRC_URI += "file://facebook-fblite_defconfig.append \
-           "
+SRC_URI:append:acctonbmc27xx = " \
+    file://fw_env_flash_nor.config \
+    file://u-boot-env-ast2700-spi.txt \
+"
+
+# Keep the userspace environment-reset input aligned with the SPI-NOR
+# environment generated for Acctonbmc2 U-Boot.
+do_install:append:acctonbmc27xx() {
+    install -d ${D}${sysconfdir}
+    install -m 0644 ${UNPACKDIR}/fw_env_flash_nor.config \
+        ${D}${sysconfdir}/fw_env.config
+    install -m 0644 ${UNPACKDIR}/u-boot-env-ast2700-spi.txt \
+        ${D}${sysconfdir}/u-boot-initial-env
+}

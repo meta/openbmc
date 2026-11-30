@@ -15,7 +15,11 @@
 # 51 Franklin Street, Fifth Floor,
 # Boston, MA 02110-1301 USA
 
-FILESEXTRAPATHS:prepend := "${THISDIR}/files:"
-
-SRC_URI += "file://facebook-fblite_defconfig.append \
-           "
+baudrate=9600
+bootargs=console=ttyS12,9600n8 root=/dev/ram rw earlycon
+bootcmd=run bootspi
+bootdelay=3
+fdtspiaddr=0x100420000
+bootspi=fdt addr ${fdtspiaddr} && fdt header get fitsize totalsize && cp.b ${fdtspiaddr} ${loadaddr} ${fitsize} && bootm; echo Error loading kernel FIT image
+loadaddr=0x403000000
+verify=yes

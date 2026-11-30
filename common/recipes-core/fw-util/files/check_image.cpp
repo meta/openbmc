@@ -17,6 +17,14 @@ using nlohmann::json;
 #define FW_UTIL_IMAGE_META_OFFSET 0x000F0000
 #endif
 
+// Size of the window (from offset 0) scanned for the U-Boot version banner
+// used to identify the platform. On some SoCs (e.g. AST2700/aspeed-g7) a
+// leading firmware bundle pushes the U-Boot proper past the first 1MB, so
+// this can be overridden at build time.
+#ifndef FW_UTIL_UBOOT_SCAN_SIZE
+#define FW_UTIL_UBOOT_SCAN_SIZE (1024 * 1024)
+#endif
+
 // Add compatibility for SSL 1.x :-/
 #if OPENSSL_VERSION_NUMBER < 0x10100000L
 #define EVP_MD_CTX_new EVP_MD_CTX_create
@@ -274,7 +282,7 @@ void validatePlatformName(const Image& image, const std::string& machine) {
       checkMachine.end(),
       checkMachine.begin(),
       ::tolower);
-  size_t ubootSize = 1024 * 1024;
+  size_t ubootSize = FW_UTIL_UBOOT_SCAN_SIZE;
   std::string_view uboot(image.peekExact(0, ubootSize), ubootSize);
   std::string machineName = getPlatformName(uboot);
   std::transform(

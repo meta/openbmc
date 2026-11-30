@@ -752,6 +752,27 @@ static int run_shell_cmd(const char* cmd) {
   return system(cmd);
 }
 
+/*
+ * systemd unit that runs ipmbd for bus 0. Platforms with a different unit
+ * name override it in their libbic bbappend, e.g.
+ * CFLAGS:prepend = '-DIPMBD_SYSTEMD_UNIT="ipmbd@0.service" '
+ */
+#ifndef IPMBD_SYSTEMD_UNIT
+#define IPMBD_SYSTEMD_UNIT "ipmbd.service"
+#endif
+
+/* Stop or start ipmbd for bus 0: systemd if running, else sysv (runit). */
+static void ipmbd_service_ctl(const char* action) {
+  char cmd[128];
+
+  if (access("/run/systemd/system", F_OK) == 0) {
+    snprintf(cmd, sizeof(cmd), "systemctl %s %s", action, IPMBD_SYSTEMD_UNIT);
+  } else {
+    snprintf(cmd, sizeof(cmd), "sv %s ipmbd_0", action);
+  }
+  run_shell_cmd(cmd);
+}
+
 static int send_bic_image_data(int ifd, int xcount, uint8_t* xbuf) {
   uint8_t tbuf[MAX_IPMI_MSG_SIZE] = {0};
   uint8_t rbuf[MAX_IPMI_MSG_SIZE] = {0};
@@ -814,7 +835,7 @@ static int prepare_update_bic(uint8_t slot_id, int ifd, int size) {
   uint8_t rcount;
 
   /* Kill ipmb daemon for this slot */
-  run_shell_cmd("sv stop ipmbd_0");
+  ipmbd_service_ctl("stop");
   sleep(1);
   OBMC_INFO("stopped ipmbd for slot %u\n", slot_id);
 
@@ -1054,7 +1075,7 @@ static int _update_bic_main(uint8_t slot_id, const char* path) {
 
   // Restart ipmbd daemon
   sleep(1);
-  run_shell_cmd("sv start ipmbd_0");
+  ipmbd_service_ctl("start");
 
 error_exit:
   syslog(LOG_CRIT, "updating bic firmware is exiting, ret=%d\n", ret);

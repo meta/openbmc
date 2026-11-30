@@ -15,7 +15,5 @@
 # 51 Franklin Street, Fifth Floor,
 # Boston, MA 02110-1301 USA
 
-FILESEXTRAPATHS:prepend := "${THISDIR}/patches:"
-
-SRC_URI += "file://1001-In-bic-use-systemd-command-instead-of-sv.patch \
-           "
+# minipack runs ipmbd for bus 0 as the systemd unit ipmbd_0.service.
+CFLAGS:prepend = '-DIPMBD_SYSTEMD_UNIT="ipmbd_0.service" '

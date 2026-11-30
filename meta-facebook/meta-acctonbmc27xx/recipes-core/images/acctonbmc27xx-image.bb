@@ -16,3 +16,18 @@
 # Boston, MA 02110-1301 USA
 
 require recipes-core/images/fboss-lite-image.inc
+
+IMAGE_INSTALL:remove = " \
+    kcsd \
+    "
+
+IMAGE_INSTALL:append = " \
+    apml \
+    cpldupdate \
+    fbmc-snapshot \
+    ftdicmd \
+    host-recovery \
+    leakage-mond \
+    libcpldupdate-dll-gpio \
+    ssifd \
+    "

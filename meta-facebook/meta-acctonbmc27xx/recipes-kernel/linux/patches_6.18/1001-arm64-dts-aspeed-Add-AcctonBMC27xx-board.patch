@@ -1,0 +1,367 @@
+From c5dfef140ed55e358eda047f35a0ece718e70d25 Mon Sep 17 00:00:00 2001
+From: jean_tsai <jean_tsai@accton.com>
+Date: Fri, 21 Aug 2026 15:55:39 +0800
+Subject: arm64: dts: aspeed: Add AcctonBMC board
+
+Add the device tree for the AcctonBMC AST27xx platform and register
+the board DTB in the ASPEED device tree Makefile.
+
+The device tree enables the on-board peripherals used by the platform:
+UART12 console, UART4, FMC SPI-NOR boot flash, reserved-memory
+regions, MAC1 (RGMII, fixed 1G link), the I2C controllers (I2C0-I2C15)
+with the PCA9555 GPIO expander on I2C2, WDT0, OTP, host SPI flash on
+SPI0, the SPI-TPM on SPI2, the USB PHYs and virtual hub, and MDIO1 for
+the OOB switch.
+---
+ arch/arm64/boot/dts/aspeed/Makefile           |   1 +
+ .../aspeed/aspeed-bmc-facebook-acctonbmc27xx.dts | 328 ++++++++++++++++++
+ 2 files changed, 329 insertions(+)
+ create mode 100755 arch/arm64/boot/dts/aspeed/aspeed-bmc-facebook-acctonbmc27xx.dts
+
+diff --git a/arch/arm64/boot/dts/aspeed/Makefile b/arch/arm64/boot/dts/aspeed/Makefile
+index ffe7e15..4185936 100644
+--- a/arch/arm64/boot/dts/aspeed/Makefile
++++ b/arch/arm64/boot/dts/aspeed/Makefile
+@@ -1,4 +1,5 @@
+ # SPDX-License-Identifier: GPL-2.0
+
+ dtb-$(CONFIG_ARCH_ASPEED) += \
++	aspeed-bmc-facebook-acctonbmc27xx.dtb \
+ 	ast2700-evb.dtb
+diff --git a/arch/arm64/boot/dts/aspeed/aspeed-bmc-facebook-acctonbmc27xx.dts b/arch/arm64/boot/dts/aspeed/aspeed-bmc-facebook-acctonbmc27xx.dts
+new file mode 100755
+index 0000000..f9205d0
+--- /dev/null
++++ b/arch/arm64/boot/dts/aspeed/aspeed-bmc-facebook-acctonbmc27xx.dts
+@@ -0,0 +1,328 @@
++// SPDX-License-Identifier: GPL-2.0+
++// Copyright (c) 2025 Facebook Inc.
++
++/dts-v1/;
++#include "aspeed-g7-a35.dtsi"
++#include <dt-bindings/gpio/aspeed-gpio.h>
++#include <dt-bindings/i2c/i2c.h>
++
++/ {
++	model = "Facebook AcctonBMC27xx BMC";
++	compatible = "facebook,acctonbmc27xx-bmc", "aspeed,ast2700";
++
++	aliases {
++		serial0 = &uart0;
++		serial1 = &uart1;
++		serial2 = &uart2;
++		serial3 = &uart3;
++		serial4 = &uart4;
++		serial5 = &uart5;
++		serial6 = &uart6;
++		serial7 = &uart7;
++		serial8 = &uart8;
++		serial9 = &uart9;
++		serial10 = &uart10;
++		serial11 = &uart11;
++		serial12 = &uart12;
++		serial13 = &uart13;
++		serial14 = &uart14;
++		i2c0 = &i2c0;
++		i2c1 = &i2c1;
++		i2c2 = &i2c2;
++		i2c3 = &i2c3;
++		i2c4 = &i2c4;
++		i2c5 = &i2c5;
++		i2c6 = &i2c6;
++		i2c7 = &i2c7;
++		i2c8 = &i2c8;
++		i2c9 = &i2c9;
++		i2c10 = &i2c10;
++		i2c11 = &i2c11;
++		i2c12 = &i2c12;
++		i2c13 = &i2c13;
++		i2c14 = &i2c14;
++		i2c15 = &i2c15;
++		mdio0 = &mdio0;
++		mdio1 = &mdio1;
++	};
++
++	chosen {
++		stdout-path = "serial12:9600n8";
++	};
++
++	memory@400000000 {
++		device_type = "memory";
++		reg = <0x4 0x00000000 0x0 0x80000000>;
++	};
++
++	reserved-memory {
++		#address-cells = <2>;
++		#size-cells = <2>;
++		ranges;
++
++		ssp_memory: ssp-memory@42c000000 {
++			reg = <0x4 0x2c000000 0x0 0x2000000>;
++			no-map;
++		};
++
++		tsp_memory: tsp-memory@42e000000 {
++			reg = <0x4 0x2e000000 0x0 0x2000000>;
++			no-map;
++		};
++
++		ipc_ssp_share: ipc-ssp-share@431080000 {
++			reg = <0x4 0x31080000 0x0 0x800000>;
++			no-map;
++		};
++
++		ipc_bootmcu_share: ipc-bootmcu-share@431880000 {
++			reg = <0x4 0x31880000 0x0 0x2b0000>;
++			no-map;
++		};
++
++		vbios_base0: vbios-base0@431bb0000 {
++			reg = <0x4 0x31bb0000 0x0 0x10000>;
++			no-map;
++		};
++
++		vbios_base1: vbios-base1@431bc0000 {
++			reg = <0x4 0x31bc0000 0x0 0x10000>;
++			no-map;
++		};
++	};
++};
++
++&fmc {
++	status = "okay";
++
++	flash@0 {
++		status = "okay";
++		m25p,fast-read;
++		label = "fw_spi0";
++		spi-max-frequency = <50000000>;
++
++		partitions {
++			compatible = "fixed-partitions";
++			#address-cells = <1>;
++			#size-cells = <1>;
++
++			u-boot@0 {
++				reg = <0x0 0x400000>; // 4MB
++				label = "u-boot";
++			};
++
++			u-boot-env@400000 {
++				reg = <0x400000 0x10000>; // 64KB
++				label = "env";
++			};
++
++			image-meta@410000 {
++				reg = <0x410000 0x10000>; // 64KB
++				label = "meta";
++			};
++
++			fit@420000 {
++				reg = <0x420000 0x3be0000>;
++				label = "fit";
++			};
++
++			data0@4000000 {
++				reg = <0x4000000 0x4000000>; // 64MB
++				label = "data0";
++			};
++
++			flash0@0 {
++				reg = <0x0 0x8000000>;
++				label = "flash0";
++			};
++		};
++	};
++
++	flash@1 {
++		status = "okay";
++		m25p,fast-read;
++		label = "fw_spi1";
++		spi-max-frequency = <50000000>;
++
++		partitions {
++			compatible = "fixed-partitions";
++			#address-cells = <1>;
++			#size-cells = <1>;
++
++			flash1@0 {
++				reg = <0x0 0x8000000>; /* 128MB */
++				label = "flash1";
++			};
++		};
++	};
++};
++
++&spi0 {
++	status = "okay";
++	pinctrl-0 = <&pinctrl_spi0_default &pinctrl_spi0_cs1_default>;
++	pinctrl-names = "default";
++
++	flash@0 {
++		status = "okay";
++		m25p,fast-read;
++		label = "spi0.0";
++		spi-rx-bus-width = <1>;
++		spi-max-frequency = <5000000>;
++
++		partitions {
++			compatible = "fixed-partitions";
++			#address-cells = <1>;
++			#size-cells = <1>;
++
++			flash1@0 {
++				reg = <0x0 0x4000000>;
++				label = "host-flash";
++			};
++		};
++	};
++};
++
++&spi2 {
++	compatible = "aspeed,ast2700-spi-txrx";
++	resets = <&syscon1 SCU1_RESET_SPI2>;
++	pinctrl-0 = <&pinctrl_spi2_default>;
++	pinctrl-names = "default";
++	status = "okay";
++
++	tpm@0 {
++		compatible = "tcg,tpm_tis-spi";
++		spi-max-frequency = <33000000>;
++		reg = <0>;
++		status = "okay";
++	};
++};
++
++&i2c0 {
++	status = "okay";
++};
++
++&i2c1 {
++	status = "okay";
++};
++
++&i2c2 {
++	status = "okay";
++
++	gpio_expander_21: gpio-expander@20 {
++		compatible = "nxp,pca9555";
++		reg = <0x21>;
++
++		gpio-controller;
++		#gpio-cells = <2>;
++	};
++};
++
++&i2c3 {
++	status = "okay";
++
++	sbrmi@3c {
++		compatible = "amd,sbrmi";
++		reg = <0x3c>;
++	};
++
++	sbtsi@4c {
++		compatible = "amd,sbtsi";
++		reg = <0x4c>;
++	};
++};
++
++&i2c4 {
++	status = "okay";
++};
++
++&i2c5 {
++	status = "okay";
++
++	ssif-bmc@30 {
++		compatible = "ssif-bmc";
++		reg = <0x30>;
++	};
++};
++
++&i2c6 {
++	status = "okay";
++};
++
++&i2c7 {
++	status = "okay";
++};
++
++&i2c8 {
++	status = "okay";
++};
++
++&i2c9 {
++	status = "okay";
++};
++
++&i2c10 {
++	status = "okay";
++};
++
++&i2c11 {
++	status = "okay";
++};
++
++&i2c12 {
++	pinctrl-0 = <&pinctrl_di2c12_default>;
++	status = "okay";
++};
++
++&i2c13 {
++	pinctrl-0 = <&pinctrl_di2c13_default>;
++	status = "okay";
++};
++
++&i2c14 {
++	pinctrl-0 = <&pinctrl_di2c14_default>;
++	status = "okay";
++};
++
++&i2c15 {
++	pinctrl-0 = <&pinctrl_di2c15_default>;
++	status = "okay";
++};
++
++&vhuba1 {
++	status = "okay";
++	pinctrl-0 = <&pinctrl_usb2ad1_default>;
++};
++
++&mdio1 {
++	status = "okay";
++};
++
++&mac1 {
++	status = "okay";
++
++	phy-mode = "rgmii";
++
++	pinctrl-names = "default";
++	pinctrl-0 = <&pinctrl_rgmii1_default>;
++
++	fixed-link {
++		speed = <1000>;
++		full-duplex;
++	};
++};
++
++&uart4 {
++	status = "okay";
++};
++
++&uart12 {
++	status = "okay";
++};
++
++&wdt0 {
++	status = "okay";
++};
++
++&otp {
++	status = "okay";
++};
+--
+2.43.0
+

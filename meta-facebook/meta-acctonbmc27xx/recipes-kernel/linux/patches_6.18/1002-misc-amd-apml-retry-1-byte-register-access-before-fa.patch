@@ -1,0 +1,65 @@
+From 94c9a658a2c991c2d2124208dad34757a1cb7f86 Mon Sep 17 00:00:00 2001
+From: Neal Chen <neal_chen@accton.com>
+Date: Mon, 2 Nov 2026 15:31:45 +0800
+Subject: [PATCH] misc: amd-apml: retry 1-byte register access before fallback
+
+Retry register reads using a 1-byte address before falling back
+to a 2-byte address.
+---
+ drivers/misc/amd-apml/sbrmi.c | 23 +++++++++++++++--------
+ 1 file changed, 15 insertions(+), 8 deletions(-)
+
+diff --git a/drivers/misc/amd-apml/sbrmi.c b/drivers/misc/amd-apml/sbrmi.c
+index f68cd4111..8efa48df0 100644
+--- a/drivers/misc/amd-apml/sbrmi.c
++++ b/drivers/misc/amd-apml/sbrmi.c
+@@ -646,15 +646,21 @@ static int sbrmi_i2c_identify_reg_addr_size(struct i2c_client *i2c, u32 *size, u
+ 	u32 reg_size;
+ 	int ret, i;
+ 
+-	reg_size = SBRMI_REG_ADDR_SIZE_TWO_BYTE;
++	/*
++	 * Fire Range FL1 requires a 1-byte register address.
++	 */
++	reg_size = SBRMI_REG_ADDR_SIZE_DEF;
+ 
+ 	/*
+-	 * Sending 1 byte address size in Turin cause unrecoverable error
+-	 * Before trying to switch to 1 bytes, retry. 
++	 * Using a 1-byte register address on Turin may cause an unrecoverable error.
++	 * Retry the read operation before switching to a 2-byte register address.
+ 	 */
+ 	for (i = 0; i < MAX_RETRY; i++) {
+ 		ret = sbrmi_i2c_reg_read(i2c, reg_size, rev);
+ 		if (ret != I3C_I2C_MSG_XFER_SIZE) {
++			pr_err_ratelimited("Read 0x%x I2C reg read failed with return value:%d, "
++				               "rev:0x%x, reg_size:%d, size:%d\n",
++							   i2c->addr, ret, *rev, reg_size, *size);
+ 			usleep_range(10000, 20000);
+ 			continue;
+ 		} else {
+@@ -663,15 +669,16 @@ static int sbrmi_i2c_identify_reg_addr_size(struct i2c_client *i2c, u32 *size, u
+ 	}
+ 
+ 	/*
+-	 * Validate the rev value is not 0xFF, as this value can be incorrectly cached
+-	 * when executing 2-byte address operations on SBRMI rev 0x10.
+-	 * For SBRMI rev 0x20 an error is returned.
++	 * Check whether the revision value is 0xFF.
++	 * On SBRMI rev 0x10, a 2-byte address operation may incorrectly cache 0xFF
++	 * as the revision value, while SBRMI rev 0x20 returns an error.
+ 	 */
+ 	if (ret != I3C_I2C_MSG_XFER_SIZE || *rev == 0xFF) {
+-		reg_size = SBRMI_REG_ADDR_SIZE_DEF;
++		reg_size = SBRMI_REG_ADDR_SIZE_TWO_BYTE;
+ 		ret = sbrmi_i2c_reg_read(i2c, reg_size, rev);
+ 		if (ret != I3C_I2C_MSG_XFER_SIZE) {
+-			pr_err("I2C reg read failed with return value:%d\n", ret);
++			pr_err("I2C reg read failed with return value:%d, "
++				   "rev:0x%x, reg_size:%d, size:%d\n", ret, *rev, reg_size, *size);
+ 			return ret;
+ 		}
+ 	}
+-- 
+2.43.0
+

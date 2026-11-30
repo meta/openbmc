@@ -7,6 +7,12 @@
 
 #include <linux/types.h>
 
+/*
+ * Currently signal 33 to 64 are unused,
+ * using user signal number from that range
+ */
+#define USR_SIGNAL	44
+
 enum apml_protocol {
 	APML_CPUID	= 0x1000,
 	APML_MCA_MSR,
@@ -23,6 +29,15 @@ enum apml_protocol {
 #define RD_FLAG_INDEX		7
 
 #define MB_DATA_SIZE		4
+
+#define MAX_TBAI_DWORDS		32
+#define MAX_TBAI_BYTES		128
+#define TBAI_INPUT_BYTES	5
+#define TBAI_CMD_INDEX		0
+#define TBAI_LUT_INDEX		1
+#define TBAI_OFFSET_LO		2
+#define TBAI_OFFSET_HI		3
+#define	TBAI_DWORD_RD_INDEX	4
 
 struct apml_message {
 	/* message ids:
@@ -67,8 +82,48 @@ struct apml_message {
 	__u32 fw_ret_code;
 } __attribute__((packed));
 
+/*
+ * 5 bytes input
+ * TODO: res param may not be required as IOCTL only supporting TBAI
+ * TODO: Two different IOCTL for TBAI Acquire and TBAI Flush
+ */
+struct apml_tbai_msg {
+	/*
+	 * Reserved, for Logging enable/disable
+	 */
+	__u32 logging_en;
+	/*
+	 * Input register data to write
+	 * [0]: TBAI command ID
+	 *	0x31: TBAI acquire
+	 *	0x32: Clear TBAI buffer
+	 * [1]: LUT index
+	 * [2]: Entry offset low byte
+	 * [3]: Entry offset high byte
+	 * [4]: Dwords to read
+	 *	Supported values:
+	 *	1DW to 32DW
+	 */
+	__u8 reg_in[TBAI_INPUT_BYTES];
+	/*
+	 * Output register data to read
+	 * maximum 32 Dwords can be read
+	 */
+	  union {
+		__u32 dwords_out[MAX_TBAI_DWORDS];
+		__u8 bytes_out[MAX_TBAI_BYTES];
+	  } data_out;
+	__u32 fw_ret_code;
+} __attribute__((packed));
+
 /* ioctl command for mailbox msgs using generic _IOWR */
 #define SBRMI_BASE_IOCTL_NR      0xF9
 #define SBRMI_IOCTL_CMD          _IOWR(SBRMI_BASE_IOCTL_NR, 0, struct apml_message)
+
+/*
+ * Single ioctl commands for acquire & flush
+ * TODO: Different IOCTL for TBAI acquire and TBAI flush
+ */
+#define SBTBAI_IOCTL_CMD         _IOWR(SBRMI_BASE_IOCTL_NR, 1, struct apml_tbai_msg)
 
 #endif /*_AMD_APML_H_*/

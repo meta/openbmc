@@ -56,6 +56,7 @@ EXPECTED_KEYWORD = [
     "content is identical",
     "bios succeeded",
     "bic succeeded",
+    "Erase/write done",
 ]
 NUM_LAST_FAILED_EXPECTED_KEY = 4  # zero-based number 0...N
 BMC_RECONNECT_TIMEOUT = 300

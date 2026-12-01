@@ -82,6 +82,12 @@ SRC_URI:append:openbmc-fb-lf = " \
     file://0037-fw-update-Make-aborting-on-missing-component-index-o.patch \
 "
 
+# Let pldm build with -DNDEBUG: variables that are only read inside assert()
+# are marked [[maybe_unused]] so werror=true doesn't fail on them.
+SRC_URI:append:openbmc-fb-lf = " \
+    file://0038-Mark-variables-only-read-by-assert-maybe_unused.patch \
+"
+
 # Must apply after common/lfopenbmc pldm patches.
 SRC_URI:append:yosemite4 = " \
     file://0100-yosemite4-pldm-remove-firmware-update-entry.patch \

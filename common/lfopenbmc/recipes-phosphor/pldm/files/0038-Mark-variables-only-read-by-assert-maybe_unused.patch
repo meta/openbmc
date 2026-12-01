@@ -1,0 +1,48 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: James Athappilly <jamesatha@meta.com>
+Date: Mon, 30 Nov 2026 11:30:00 -0800
+Subject: [PATCH] Mark variables only read by assert() [[maybe_unused]]
+
+encode_cc_only_resp()'s return code in CmdHandler::ccOnlyResponse(), and
+the eid parameter of SendRecvMsgOperation::onComplete(), are only read
+inside assert(). When NDEBUG is defined the asserts compile out, GCC
+reports -Wunused-variable / -Wunused-parameter, and with werror=true the
+build fails.
+
+Mark them [[maybe_unused]], as pldm already does elsewhere. No
+functional change: the asserts are unchanged and still checked in builds
+without NDEBUG.
+
+Upstream-Status: Pending
+---
+ pldmd/handler.hpp     | 2 +-
+ requester/handler.hpp | 3 ++-
+ 2 files changed, 3 insertions(+), 2 deletions(-)
+
+diff --git a/pldmd/handler.hpp b/pldmd/handler.hpp
+index 9709f80..725195f 100644
+--- a/pldmd/handler.hpp
++++ b/pldmd/handler.hpp
+@@ -54,7 +54,7 @@ class CmdHandler
+     {
+         Response response(sizeof(pldm_msg), 0);
+         auto ptr = new (response.data()) pldm_msg;
+-        auto rc =
++        [[maybe_unused]] auto rc =
+             encode_cc_only_resp(request->hdr.instance_id, request->hdr.type,
+                                 request->hdr.command, cc, ptr);
+         assert(rc == PLDM_SUCCESS);
+diff --git a/requester/handler.hpp b/requester/handler.hpp
+index 3552345..15a21cd 100644
+--- a/requester/handler.hpp
++++ b/requester/handler.hpp
+@@ -650,7 +650,8 @@ struct SendRecvMsgOperation
+      *
+      *  @return PLDM completion code
+      */
+-    void onComplete(mctp_eid_t eid, const pldm_msg* response, size_t respMsgLen)
++    void onComplete([[maybe_unused]] mctp_eid_t eid, const pldm_msg* response,
++                    size_t respMsgLen)
+     {
+         stopCallback.reset();
+         assert(eid == this->requestKey.eid);

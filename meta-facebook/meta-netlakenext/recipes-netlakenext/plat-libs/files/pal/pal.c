@@ -1008,15 +1008,6 @@ parse_mce_error_sel(uint8_t *event_data, char *error_log) {
 int
 pal_parse_oem_unified_sel(uint8_t fru, uint8_t *sel, char *error_log)
 {
-  char *post_err[] = {
-    "System PXE boot fail",
-    "CMOS/NVRAM configuration cleared",
-    "TPM Self-Test Fail",
-    "Boot Drive failure",
-    "Data Drive failure",
-    "Reserved"
-  };
-
   if (sel == NULL)
   {
     syslog(LOG_ERR, "%s() Pointer \"sel\" is NULL.\n", __func__);
@@ -1027,20 +1018,6 @@ pal_parse_oem_unified_sel(uint8_t fru, uint8_t *sel, char *error_log)
   {
     syslog(LOG_ERR, "%s() Pointer \"error_log\" is NULL.\n", __func__);
     return -1;
-  }
-
-  uint8_t general_info = sel[3];
-  uint8_t error_type = general_info & 0xF;
-  uint8_t event_type, estr_idx;
-
-  switch (error_type) {
-    case UNIFIED_POST_ERR:
-      event_type = sel[8] & 0xF;
-      estr_idx = (event_type < ARRAY_SIZE(post_err)) ? event_type : (ARRAY_SIZE(post_err) - 1);
-      sprintf(error_log, "GeneralInfo: POST(0x%02X), POST Failure Event: %s", general_info, post_err[estr_idx]);
-      return PAL_EOK;
-    default:
-      break;
   }
 
   pal_parse_oem_unified_sel_common(fru, sel, error_log);

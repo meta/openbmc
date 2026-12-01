@@ -216,17 +216,30 @@ vr_hot_handler(gpiopoll_pin_t *desc, gpio_value_t last, gpio_value_t curr) {
     return;
   }
 
+  const bool fwupd = pal_is_fw_update_ongoing(FRU_SERVER);
+
   if (active_ocp == both_ocp_bits_mask) {
     syslog(LOG_CRIT, "CPLD: detect PVDDCR_PVDDCRSOC and PVDD_MISC OCP Warning");
-    netlakenext_vr_dump();
   } else if (active_ocp & CPLD_VR_OCP_LATCH_PVDDCR_PVDDCRSOC_BIT) {
     syslog(LOG_CRIT, "CPLD: detect PVDDCR_PVDDCRSOC OCP Warning");
-    netlakenext_vr_dump_single(VR_PVDDCR_ADDR);
   } else if (active_ocp & CPLD_VR_OCP_LATCH_PVDD_MISC_BIT) {
     syslog(LOG_CRIT, "CPLD: detect PVDD_MISC OCP Warning");
-    netlakenext_vr_dump_single(VR_PVDD_MISC_ADDR);
   } else {
     syslog(LOG_CRIT, "CPLD: VR Hot/OC asserted but no VR OCP Warning detected");
+  }
+
+  if (fwupd) {
+    syslog(LOG_CRIT, "VR: skip VR dump due to fw update ongoing");
+    return;
+  }
+
+  if (active_ocp == both_ocp_bits_mask) {
+    netlakenext_vr_dump();
+  } else if (active_ocp & CPLD_VR_OCP_LATCH_PVDDCR_PVDDCRSOC_BIT) {
+    netlakenext_vr_dump_single(VR_PVDDCR_ADDR);
+  } else if (active_ocp & CPLD_VR_OCP_LATCH_PVDD_MISC_BIT) {
+    netlakenext_vr_dump_single(VR_PVDD_MISC_ADDR);
+  } else {
     netlakenext_vr_dump();
   }
 }

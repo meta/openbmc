@@ -553,28 +553,33 @@ int get_mp29608a_ver(struct vr_info *info, char *ver_str)
 		snprintf(key, sizeof(key), "vr_%02xh_checksum", info->addr);
 	}
 
-	if (kv_get(key, ver_str, &max_ver_str_len, 0)) {
-		if (info->xfer) {
-			vr_xfer = info->xfer;
-		}
+	if (kv_get(key, ver_str, &max_ver_str_len, 0) == 0) {
+		return VR_STATUS_SUCCESS;
+	}
 
-		//Stop sensor polling before read crc from register
-		if (info->sensor_polling_ctrl != NULL) {
-			info->sensor_polling_ctrl(false);
-		}
+	if (info->xfer) {
+		vr_xfer = info->xfer;
+	}
 
+	if (info->sensor_polling_ctrl == NULL) {
 		if (cache_mp29608a_crc(info->bus, info->addr, key, ver_str)) {
-			//Resume sensor polling
-			if (info->sensor_polling_ctrl != NULL) {
-				info->sensor_polling_ctrl(true);
-			}
 			return VR_STATUS_FAILURE;
 		}
+		return VR_STATUS_SUCCESS;
+	}
 
-		//Resume sensor polling
-		if (info->sensor_polling_ctrl != NULL) {
-			info->sensor_polling_ctrl(true);
+	if (info->sensor_polling_ctrl(false) < 0) {
+		syslog(LOG_INFO, "%s: skip sensor polling disable", __func__);
+		return VR_STATUS_FAILURE;
+	}
+	if (cache_mp29608a_crc(info->bus, info->addr, key, ver_str)) {
+		if (info->sensor_polling_ctrl(true) < 0) {
+			syslog(LOG_INFO, "%s: unable to re-enable sensor polling after CRC failure", __func__);
 		}
+		return VR_STATUS_FAILURE;
+	}
+	if (info->sensor_polling_ctrl(true) < 0) {
+		syslog(LOG_INFO, "%s: unable to re-enable sensor polling after CRC success", __func__);
 	}
 
 	return VR_STATUS_SUCCESS;

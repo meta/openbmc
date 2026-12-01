@@ -71,6 +71,9 @@ extern "C" {
 #define CPLD_VR_OCP_LATCH_PVDDCR_PVDDCRSOC_BIT (0x10)
 #define CPLD_VR_OCP_LATCH_PVDD_MISC_BIT (0x08)
 
+#define VR_LOCK_FILE "/tmp/server-vr.lock"
+#define VR_GATE_LOCK_FILE "/tmp/server-vr-gate.lock"
+#define VR_LOCK_POLL_MS 10
 //In Netlake codebase, all definition used 0 base bus, 8 bit address
 #define VR_BUS  0
 #define VR_PVDDCR_BUS 20
@@ -168,7 +171,6 @@ extern "C" {
 #define POST_CMPLT_KV_KEY   "post_complete_status"
 #define SKIP_BMC_FWUPD_PRECHK_KV_KEY   "skip_bmc_fwupd_precheck"
 #define ADDC_INIT_KV_KEY    "addc_init"
-#define VR_DUMP_KV_KEY      "vr_dump_in_progress"
 
 enum pmbus_rw_size {
   PMBUS_RW_BYTE  = 1,
@@ -184,6 +186,11 @@ enum {
   FRU_NIC,
   FRU_CNT,
 };
+
+typedef struct {
+  int gate;
+  int data;
+} vr_lock_t;
 
 enum fru_bus{
   I2C_SERVER_BUS = 4,
@@ -231,6 +238,9 @@ typedef struct {
 int netlakenext_common_check_image_md5(const char* image_path, int cal_size, uint8_t *data);
 int netlakenext_common_check_image_signature(uint8_t* data);
 bool netlakenext_common_is_valid_img(const char* img_path, FW_IMG_INFO* img_info, uint8_t rev_id);
+void netlakenext_vr_unlock(vr_lock_t *lk);
+int netlakenext_vr_lock(vr_lock_t *lk);
+int netlakenext_vr_lock_shared(void);
 int netlakenext_common_i2c_transfer(uint8_t bus, uint8_t addr, uint8_t *tbuf, uint8_t tlen, uint8_t *rbuf, uint8_t rlen);
 int netlakenext_common_get_img_ver(const char* image_path, char* ver);
 int netlakenext_get_cpld_data(int bus, uint8_t addr, uint8_t reg, uint8_t* value);

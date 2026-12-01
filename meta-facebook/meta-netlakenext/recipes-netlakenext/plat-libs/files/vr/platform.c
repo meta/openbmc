@@ -40,15 +40,18 @@ netlakenext_vr_rdwr(uint8_t bus, uint8_t addr, uint8_t *txbuf, uint8_t txlen,
   return ret;
 }
 
+static vr_lock_t vr_lk = {-1, -1};
 static int
 bmc_vr_polling_waiting(bool enable) {
   if (!enable) {
-    pal_set_fw_update_ongoing(FRU_SERVER, 30);
-    //wait 3 seconds to wait sensord stop switching the VR pages
-    sleep(3);
+    if (netlakenext_vr_lock(&vr_lk) < 0) {
+      syslog(LOG_INFO, "%s: vr lock unavailable, another process is using it\n", __func__);
+      return -1;
+    }
   } else {
-    pal_set_fw_update_ongoing(FRU_SERVER, 0);
+    netlakenext_vr_unlock(&vr_lk);
   }
+  return 0;
 }
 
 struct vr_ops mp29608b_ops = {

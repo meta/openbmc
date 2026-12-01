@@ -632,12 +632,6 @@ read_pmbus(uint8_t id, float *value) {
   char* saveptr;
   int bufcnt = 0;
 
-  ret = kv_get(VR_DUMP_KV_KEY, val, NULL, 0);
-  if ((ret == 0) && (strcmp(val, HIGH_STR) == 0)) {
-    syslog(LOG_INFO, "%s() Skip pmbus read during VR dump", __func__);
-    return SENSOR_NA;
-  }
-
   snprintf(key, MAX_FRU_CMD_STR, "pmbus-sensor%02x%c", id, '\0');
   ret = kv_get(key, val, NULL, 0);
   if (ret < 0) {
@@ -661,18 +655,18 @@ read_pmbus(uint8_t id, float *value) {
     float voltage, current;
 
     ret = read_pmbus(power_cal_list[id].vol_sensor_id, &voltage);
-    if (ret == ERR_VR_UPDATE_ONGOING) {
-      syslog(LOG_INFO, "%s() Skip getting voltage value to calculate power, because VR update/get CRC is ongoing", __func__);
-      return ERR_VR_UPDATE_ONGOING;
+    if (ret == ERR_FUR_UPDATE_DUMP_ONGOING) {
+      syslog(LOG_INFO, "%s() Skip getting voltage value to calculate power, update/dump is ongoing", __func__);
+      return ERR_FUR_UPDATE_DUMP_ONGOING;
     } else if (ret < 0) {
       syslog(LOG_ERR, "%s() Failed to get voltage value to calculate power", __func__);
       return -1;
     }
 
     ret = read_pmbus(power_cal_list[id].cur_sensor_id, &current);
-    if (ret == ERR_VR_UPDATE_ONGOING) {
-      syslog(LOG_INFO, "%s() Skip getting current value to calculate power, because VR update/get CRC is ongoing", __func__);
-      return ERR_VR_UPDATE_ONGOING;
+    if (ret == ERR_FUR_UPDATE_DUMP_ONGOING) {
+      syslog(LOG_INFO, "%s() Skip getting current value to calculate power, update/dump is ongoing", __func__);
+      return ERR_FUR_UPDATE_DUMP_ONGOING;
     } else if (ret < 0) {
       syslog(LOG_ERR, "%s() Failed to get current value to calculate power", __func__);
       return -1;
@@ -682,6 +676,7 @@ read_pmbus(uint8_t id, float *value) {
 
     return 0;
   } else {
+    int fd_lock = 0;
     uint8_t retry = SENSOR_RETRY_TIME;
 
     //Set pmbus page
@@ -695,12 +690,19 @@ read_pmbus(uint8_t id, float *value) {
       return -1;
     }
 
+    fd_lock = netlakenext_vr_lock_shared();
+    if (fd_lock < 0) {
+      syslog(LOG_INFO, "%s() vr lock unavailable, skip reading %d-%d\n", __func__, bus, addr);
+      close(fd);
+      return ERR_FUR_UPDATE_DUMP_ONGOING;
+    }
     retry = SENSOR_RETRY_TIME;
     do {
       if (pal_is_fw_update_ongoing(FRU_SERVER)) {
         syslog(LOG_INFO, "%s() fru%d_fwupd detected, skip reading", __func__, FRU_SERVER);
         close(fd);
-        return ERR_VR_UPDATE_ONGOING;
+        close(fd_lock);
+        return ERR_FUR_UPDATE_DUMP_ONGOING;
       }
       ret = i2c_rdwr_msg_transfer(fd, addr, setpage_data, sizeof(setpage_data),
                                   NULL, 0);
@@ -709,6 +711,7 @@ read_pmbus(uint8_t id, float *value) {
 
     if (ret < 0) {
       close(fd);
+      close(fd_lock);
       syslog(LOG_ERR, "%s() Failed to set page %d-%d\n", __func__, bus, addr);
       return -1;
     }
@@ -731,6 +734,7 @@ read_pmbus(uint8_t id, float *value) {
 
     if (ret < 0) {
       close(fd);
+      close(fd_lock);
       syslog(LOG_ERR, "%s() Failed to get reading %d-%d\n", __func__, bus, addr);
       return -1;
     }
@@ -750,6 +754,7 @@ read_pmbus(uint8_t id, float *value) {
                                   sizeof(vout_mode_data), &rbuf_vout_mode, rlen_vout_mode);
       if (ret < 0) {
         close(fd);
+        close(fd_lock);
         syslog(LOG_ERR, "%s() Failed to get VOUT_MODE for device %d-%d\n",
               __func__, bus, addr);
         return -1;
@@ -769,6 +774,7 @@ read_pmbus(uint8_t id, float *value) {
 
         if (ret < 0) {
           close(fd);
+          close(fd_lock);
           syslog(LOG_ERR, "%s() Failed to get reading %d-%d %x\n", __func__, bus, addr, vid_step_reg);
           return -1;
         }
@@ -833,6 +839,7 @@ read_pmbus(uint8_t id, float *value) {
     }
 
     close(fd);
+    close(fd_lock);
     return 0;
   }
 }
@@ -1247,7 +1254,7 @@ pal_sensor_read_raw(uint8_t fru, uint8_t sensor_num, void *value) {
 
   if (pal_is_fw_update_ongoing(fru)) {
     syslog(LOG_INFO, "snr_monitor: fru%d_fwupd detected, skip reading", fru);
-    return ERR_VR_UPDATE_ONGOING;
+    return ERR_FUR_UPDATE_DUMP_ONGOING;
   }
 
   switch(fru) {
@@ -1322,7 +1329,7 @@ pal_sensor_read_raw(uint8_t fru, uint8_t sensor_num, void *value) {
           break;
       case SENSOR_NA:
           break;
-      case ERR_VR_UPDATE_ONGOING:
+      case ERR_FUR_UPDATE_DUMP_ONGOING:
           break;
       default:
           syslog(LOG_WARNING,

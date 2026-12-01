@@ -29,6 +29,9 @@
 
 echo "Setup sensor monitoring for NETLAKENEXT... "
 
+/usr/bin/fw-util server --version vr_vddcr > /dev/null 2>&1
+/usr/bin/fw-util server --version vr_vdd_misc > /dev/null 2>&1
+
 runsv /etc/sv/sensord > /dev/null 2>&1 &
 #enable the register of VIN sampling of ADM1278
 echo "done."

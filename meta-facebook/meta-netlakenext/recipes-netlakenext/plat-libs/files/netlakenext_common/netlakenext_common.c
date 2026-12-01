@@ -36,6 +36,7 @@
 #include <unistd.h>
 #include <math.h>
 #include <fcntl.h>
+#include <sys/file.h>
 #include <errno.h>
 #include <syslog.h>
 #include <pthread.h>
@@ -227,32 +228,100 @@ netlakenext_common_i2c_transfer(uint8_t bus, uint8_t addr, uint8_t *tbuf, uint8_
   return ret;
 }
 
+static int
+netlakenext_vr_open_lock(const char *path, int op) {
+  int fd = open(path, O_CREAT | O_RDWR | O_CLOEXEC, 0666);
+  if (fd < 0) {
+    return -1;
+  }
+  if (flock(fd, op) < 0) {
+    close(fd);
+    return -1;
+  }
+  return fd;
+}
+
+static int
+netlakenext_vr_open_lock_retry(const char *path, uint16_t waited_ms_max, int op) {
+  int waited_ms = 0;
+
+  while (1) {
+    int fd = netlakenext_vr_open_lock(path, op);
+    if (fd >= 0) {
+      return fd;
+    }
+    if (waited_ms >= waited_ms_max) {
+      return -1;
+    }
+    usleep(VR_LOCK_POLL_MS * 1000);
+    waited_ms += VR_LOCK_POLL_MS;
+  }
+}
+
+void
+netlakenext_vr_unlock(vr_lock_t *lk) {
+  if (lk == NULL) {
+    return;
+  }
+  if (lk->data >= 0) {
+    close(lk->data);
+    lk->data = -1;
+  }
+  if (lk->gate >= 0) {
+    close(lk->gate);
+    lk->gate = -1;
+  }
+}
+
+int
+netlakenext_vr_lock(vr_lock_t *lk) {
+  int fd_gate = -1, fd_data = -1;
+
+  if (lk == NULL) {
+    return -1;
+  }
+  netlakenext_vr_unlock(lk);
+
+  fd_gate = netlakenext_vr_open_lock_retry(VR_GATE_LOCK_FILE, 1000, LOCK_EX | LOCK_NB);
+  if (fd_gate < 0) {
+    return -1;
+  }
+
+  fd_data = netlakenext_vr_open_lock_retry(VR_LOCK_FILE, 3000, LOCK_EX | LOCK_NB);
+  if (fd_data < 0) {
+    close(fd_gate);
+    return -1;
+  }
+
+  lk->gate = fd_gate;
+  lk->data = fd_data;
+  return 0;
+}
+
+int
+netlakenext_vr_lock_shared(void) {
+  int fd_gate = netlakenext_vr_open_lock(VR_GATE_LOCK_FILE, LOCK_SH | LOCK_NB);
+  if (fd_gate < 0) {
+    return -1;
+  }
+  int fd = netlakenext_vr_open_lock(VR_LOCK_FILE, LOCK_SH | LOCK_NB);
+  close(fd_gate);
+  return fd;
+}
+
 static void
 netlakenext_vr_dump_internal(const uint8_t* addr_list, size_t addr_list_size) {
   int ret = 0;
+  vr_lock_t lk = {-1, -1};
   uint8_t page_list[] = {VR_PAGE_0, VR_PAGE_1};
   uint8_t reg_list[] = {VR_STATUS_BYTE_REG, VR_STATUS_WORD_REG, VR_STATUS_IOUT_REG};
   uint8_t tbuf[PMBUS_RW_WORD] = {0};
   uint8_t rbuf[PMBUS_RW_WORD] = {0};
-  char val[MAX_VALUE_LEN] = {0};
 
-  ret = kv_get(VR_DUMP_KV_KEY, val, NULL, 0);
-  if ((ret == 0) && (strcmp(val, HIGH_STR) == 0)) {
-    syslog(LOG_ERR, "%s: VR dump is already in progress, skipping\n", __func__);
+  if (netlakenext_vr_lock(&lk) < 0) {
+    syslog(LOG_ERR, "%s: vr lock unavailable, another process is using it\n", __func__);
     return;
   }
-
-  ret = kv_set(VR_DUMP_KV_KEY, HIGH_STR, 0, 0);
-  if (ret < 0) {
-    syslog(LOG_ERR, "%s: Failed to set VR dump key to HIGH in kv\n", __func__);
-    return;
-  }
-
-  /*
-   * Allow ongoing PMBus polling transaction to complete
-   * Reading a single VR sensor may take around 200 ms, so wait 500 ms here.
-   */
-  usleep(500000);
 
   for (size_t addr_idx = 0; addr_idx < addr_list_size; addr_idx++) {
     uint8_t addr = addr_list[addr_idx];
@@ -287,10 +356,7 @@ netlakenext_vr_dump_internal(const uint8_t* addr_list, size_t addr_list_size) {
     }
   }
 
-  ret = kv_set(VR_DUMP_KV_KEY, LOW_STR, 0, 0);
-  if (ret < 0) {
-    syslog(LOG_ERR, "%s: Failed to set VR dump key to LOW in kv\n", __func__);
-  }
+  netlakenext_vr_unlock(&lk);
 
   return;
 }

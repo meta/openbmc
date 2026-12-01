@@ -88,6 +88,12 @@ SRC_URI:append:openbmc-fb-lf = " \
     file://0038-Mark-variables-only-read-by-assert-maybe_unused.patch \
 "
 
+# Build pldm with NDEBUG so assert() compiles out. stdexec's
+# __polymorphic_downcast asserts a dynamic_cast on every exec::task step, which
+# nearly doubled pldmd's CPU per sensor read. meson still adds
+# -D_GLIBCXX_ASSERTIONS=1, and DEBUG_BUILD images keep their asserts.
+CXXFLAGS:append:openbmc-fb-lf = "${@oe.utils.vartrue('DEBUG_BUILD', '', ' -DNDEBUG', d)}"
+
 # Must apply after common/lfopenbmc pldm patches.
 SRC_URI:append:yosemite4 = " \
     file://0100-yosemite4-pldm-remove-firmware-update-entry.patch \

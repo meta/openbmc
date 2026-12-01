@@ -37,6 +37,20 @@ SRC_URI = "git://github.com/qemu/qemu.git;protocol=https;branch=master;lfs=0 \
            file://qemu-guest-agent.udev \
            "
 
+# Downstream-only patches: 0001-0599
+SRC_URI:append = " \
+           file://0001-qemu-Add-addition-environment-space-to-boot-loader-q.patch \
+           file://0002-apic-fixup-fallthrough-to-PIC.patch \
+           file://0003-qemu-Do-not-include-file-if-not-exists.patch \
+           file://0004-qemu-Determinism-fixes.patch \
+           file://0005-tests-meson.build-use-relative-path-to-refer-to-file.patch \
+           file://0006-Define-MAP_SYNC-and-MAP_SHARED_VALIDATE-on-needed-li.patch \
+           file://0007-Subject-PATCH-configure-lookup-meson-exutable-from-P.patch \
+           file://0008-qemu-Ensure-pip-and-the-python-venv-aren-t-used-for-.patch \
+           file://0009-Add-MAX31790-fan-controller-device-emulation-for-BMC.patch \
+           file://0010-Add-PCF8563-Real-Time-Clock-device-emulation-for-BMC.patch \
+           "
+
 SRC_URI:append = " \
            file://0500-net-slirp-Add-mfr-id-and-oob-eth-addr-parameters.patch \
            file://0501-aspeed-Zero-extend-flash-files-to-128MB.patch \
@@ -76,21 +90,18 @@ SRC_URI:append = " \
            file://0534-hw-i2c-aspeed-mask-I2CS-slave-address-to-7-bits.patch \
            file://0535-add-usbredir-subproject-for-QEMU-usb-redir.patch \
            file://0536-hw-i2c-aspeed-add-target-buffer-mode-RX-support.patch \
+           file://0537-hw-i2c-aspeed_i2c-only-raise-the-target-IRQ-for-enab.patch \
+           file://0538-hw-i2c-aspeed_i2c-only-clear-target-status-the-ISR-h.patch \
+           file://0539-hw-i2c-aspeed_i2c-model-AST2700-I2CC_SIRQ_LOG-target.patch \
+           file://0540-hw-i2c-aspeed_i2c-fix-AST2700-target-buffer-mode-rec.patch \
+           file://0541-slirp-pin-the-guest-address-with-a-static-DHCP-lease.patch \
+           file://0542-hw-i2c-aspeed_i2c-hold-the-target-RX-ACK-until-the-I.patch \
+           file://0543-hw-i2c-aspeed_i2c-serialize-bus-accesses-across-vCPU.patch \
+           file://0544-hw-misc-i2c-netdev2-bridge-several-targets-and-maste.patch \
+           file://0545-hw-misc-i2c-netdev2-opt-out-of-short-frame-padding.patch \
            "
 
-SRC_URI:append = " \
-           file://0001-qemu-Add-addition-environment-space-to-boot-loader-q.patch \
-           file://0002-apic-fixup-fallthrough-to-PIC.patch \
-           file://0003-qemu-Do-not-include-file-if-not-exists.patch \
-           file://0004-qemu-Determinism-fixes.patch \
-           file://0005-tests-meson.build-use-relative-path-to-refer-to-file.patch \
-           file://0006-Define-MAP_SYNC-and-MAP_SHARED_VALIDATE-on-needed-li.patch \
-           file://0007-Subject-PATCH-configure-lookup-meson-exutable-from-P.patch \
-           file://0008-qemu-Ensure-pip-and-the-python-venv-aren-t-used-for-.patch \
-           file://0009-Add-MAX31790-fan-controller-device-emulation-for-BMC.patch \
-           file://0010-Add-PCF8563-Real-Time-Clock-device-emulation-for-BMC.patch \
-           "
-
+# Upstreamed, not yet merged: 0600-0799
 SRC_URI:append = " \
            file://0613-hw-rtc-ds1338-program-the-clock-from-the-time-regist.patch \
            file://0614-hw-rtc-ds1338-implement-the-DS1338-clock-halt-bit.patch \
@@ -162,49 +173,44 @@ SRC_URI:append = " \
            file://0680-hw-arm-bletchley-populate-the-v1.0-FRU-EEPROMs.patch \
            file://0681-hw-arm-bletchley-populate-the-v1.5-FRU-EEPROMs.patch \
            file://0682-tests-functional-arm-bletchley-cover-the-board-revis.patch \
-           file://0683-tests-functional-add-a-pure-Python-device-locator-re.patch \
-           file://0684-tests-functional-add-a-device-locator-self-check.patch \
-           file://0685-tests-functional-aspeed-add-hwmon-sensor-read-helper.patch \
-           file://0686-tests-functional-arm-sanmiguel-add-BMC-boot-test.patch \
-           file://0687-tests-functional-arm-catalina-test-TMP75.patch \
-           file://0688-tests-functional-arm-catalina-test-PCA9555-IO-expand.patch \
-           file://0689-hw-arm-catalina-drive-pca9554-io-expander-input-pins.patch \
-           file://0690-tests-functional-arm-catalina-test-PCA9554-IO-expand.patch \
-           file://0691-hw-arm-santabarbara-add-Facebook-Santabarbara-BMC-ma.patch \
-           file://0692-hw-arm-santabarbara-populate-the-FRU-EEPROMs.patch \
-           file://0693-hw-arm-yosemite5-add-Facebook-Yosemite-5-BMC-machine.patch \
-           file://0694-hw-arm-yosemite5-populate-the-FRU-EEPROMs.patch \
-           file://0695-hw-arm-bletchley-correct-the-file-copyright-header.patch \
-           file://0696-hw-arm-harma-add-Facebook-Harma-BMC-machine.patch \
-           file://0697-hw-arm-harma-populate-the-FRU-EEPROMs.patch \
-           file://0698-hw-arm-ventura-add-Facebook-Ventura-BMC-machine.patch \
-           file://0699-hw-arm-ventura-populate-the-FRU-EEPROMs.patch \
-           file://0700-tests-functional-arm-minerva-test-INA230.patch \
-           file://0701-tests-functional-arm-minerva-test-INA238.patch \
-           file://0702-tests-functional-arm-clemente-add-BMC-boot-test.patch \
-           file://0703-tests-functional-arm-santabarbara-add-BMC-boot-test.patch \
-           file://0704-tests-functional-arm-yosemite5-add-BMC-boot-test.patch \
-           file://0705-tests-functional-arm-bletchley-exercise-the-I2C-sens.patch \
-           file://0706-tests-functional-arm-harma-add-BMC-boot-test.patch \
-           file://0707-tests-functional-arm-ventura-add-BMC-boot-test.patch \
-           file://0708-hw-i2c-aspeed_i2c-only-raise-the-target-IRQ-for-enab.patch \
-           file://0709-hw-i2c-aspeed_i2c-only-clear-target-status-the-ISR-h.patch \
-           file://0710-hw-i2c-aspeed_i2c-model-AST2700-I2CC_SIRQ_LOG-target.patch \
-           file://0711-hw-i2c-aspeed_i2c-fix-AST2700-target-buffer-mode-rec.patch \
-           file://0712-hw-arm-bletchley-take-the-FRU-MAC-from-the-configure.patch \
-           file://0713-slirp-pin-the-guest-address-with-a-static-DHCP-lease.patch \
-           file://0714-hw-i2c-aspeed_i2c-hold-the-target-RX-ACK-until-the-I.patch \
-           file://0715-tests-functional-arm-bletchley-expect-the-FRU-MAC-of.patch \
-           file://0716-tests-functional-arm-device_locator-drop-the-SanMigu.patch \
-           file://0717-hw-usb-usb-net-derive-CDC-framing-from-the-endpoint-.patch \
-           file://0718-hw-usb-usb-net-add-high-speed-descriptors.patch \
-           file://0719-hw-arm-aspeed-add-a-machine-hook-for-USB-devices.patch \
-           file://0720-hw-arm-catalina-attach-a-USB-Ethernet-device.patch \
-           file://0721-tests-functional-arm-catalina-cover-the-USB-Ethernet.patch \
-           file://0722-hw-i2c-aspeed_i2c-serialize-bus-accesses-across-vCPU.patch \
-           file://0723-hw-misc-i2c-netdev2-bridge-several-targets-and-maste.patch \
-           file://0724-hw-misc-i2c-netdev2-opt-out-of-short-frame-padding.patch \
-           file://0725-hw-arm-anacapa-fix-the-I-O-expanders-add-the-TMP75-s.patch \
+           "
+
+# Not yet upstreamed, applied atop the above: 0800+
+SRC_URI:append = " \
+           file://0800-tests-functional-add-a-pure-Python-device-locator-re.patch \
+           file://0801-tests-functional-add-a-device-locator-self-check.patch \
+           file://0802-tests-functional-aspeed-add-hwmon-sensor-read-helper.patch \
+           file://0803-tests-functional-arm-sanmiguel-add-BMC-boot-test.patch \
+           file://0804-tests-functional-arm-catalina-test-TMP75.patch \
+           file://0805-tests-functional-arm-catalina-test-PCA9555-IO-expand.patch \
+           file://0806-hw-arm-catalina-drive-pca9554-io-expander-input-pins.patch \
+           file://0807-tests-functional-arm-catalina-test-PCA9554-IO-expand.patch \
+           file://0808-hw-arm-santabarbara-add-Facebook-Santabarbara-BMC-ma.patch \
+           file://0809-hw-arm-santabarbara-populate-the-FRU-EEPROMs.patch \
+           file://0810-hw-arm-yosemite5-add-Facebook-Yosemite-5-BMC-machine.patch \
+           file://0811-hw-arm-yosemite5-populate-the-FRU-EEPROMs.patch \
+           file://0812-hw-arm-bletchley-correct-the-file-copyright-header.patch \
+           file://0813-hw-arm-harma-add-Facebook-Harma-BMC-machine.patch \
+           file://0814-hw-arm-harma-populate-the-FRU-EEPROMs.patch \
+           file://0815-hw-arm-ventura-add-Facebook-Ventura-BMC-machine.patch \
+           file://0816-hw-arm-ventura-populate-the-FRU-EEPROMs.patch \
+           file://0817-tests-functional-arm-minerva-test-INA230.patch \
+           file://0818-tests-functional-arm-minerva-test-INA238.patch \
+           file://0819-tests-functional-arm-clemente-add-BMC-boot-test.patch \
+           file://0820-tests-functional-arm-santabarbara-add-BMC-boot-test.patch \
+           file://0821-tests-functional-arm-yosemite5-add-BMC-boot-test.patch \
+           file://0822-tests-functional-arm-bletchley-exercise-the-I2C-sens.patch \
+           file://0823-tests-functional-arm-harma-add-BMC-boot-test.patch \
+           file://0824-tests-functional-arm-ventura-add-BMC-boot-test.patch \
+           file://0825-hw-arm-bletchley-take-the-FRU-MAC-from-the-configure.patch \
+           file://0826-tests-functional-arm-bletchley-expect-the-FRU-MAC-of.patch \
+           file://0827-tests-functional-arm-device_locator-drop-the-SanMigu.patch \
+           file://0828-hw-usb-usb-net-derive-CDC-framing-from-the-endpoint-.patch \
+           file://0829-hw-usb-usb-net-add-high-speed-descriptors.patch \
+           file://0830-hw-arm-aspeed-add-a-machine-hook-for-USB-devices.patch \
+           file://0831-hw-arm-catalina-attach-a-USB-Ethernet-device.patch \
+           file://0832-tests-functional-arm-catalina-cover-the-USB-Ethernet.patch \
+           file://0833-hw-arm-anacapa-fix-the-I-O-expanders-add-the-TMP75-s.patch \
            "
 
 # slirp is a subproject: its patches need a patchdir, or they hit QEMU's tree.

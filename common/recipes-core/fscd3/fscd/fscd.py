@@ -55,6 +55,10 @@ FAN_DEAD_REARM_KEY = "fan_dead_rearm"
 # CONFIG_DIR = '/tmp'
 DEFAULT_INIT_BOOST = 100
 DEFAULT_INIT_TRANSITIONAL = 70
+# Watchdog timeout while fscd runs (the aspeed_wdt default), and the timeout
+# left armed when fscd is stopped so a restarted fscd has time to reopen it.
+WDT_DEFAULT_TIMEOUT = 30
+WDT_RESTART_TIMEOUT = 600
 
 
 class LibWatchdogError(Exception):
@@ -91,6 +95,23 @@ def stop_watchdog():
         raise LibWatchdogError("stop_watchdog() returned " + str(ret))
 
 
+def get_watchdog_timeout():
+    """Return the watchdog timeout in seconds, or None if it can't be read."""
+    timeout = ctypes.c_uint()
+    if libwatchdog.watchdog_get_timeout(ctypes.byref(timeout)) != 0:
+        Logger.warn("Failed to read watchdog timeout")
+        return None
+    return timeout.value
+
+
+def set_watchdog_timeout(timeout):
+    """Set the watchdog timeout in seconds."""
+    if libwatchdog.watchdog_set_timeout(timeout) != 0:
+        Logger.warn("Failed to set watchdog timeout to %ds" % timeout)
+    else:
+        Logger.warn("Watchdog timeout set to %ds" % timeout)
+
+
 def fscd_setup_watchdog():
     """
     Open the watchdog and start a thread to kick the watchdog periodically.
@@ -99,6 +120,12 @@ def fscd_setup_watchdog():
     # also means other processes won't be able to control watchdog unless
     # killing fscd.
     open_watchdog()
+
+    # Opening the watchdog doesn't reset its timeout, so undo the one a
+    # previous fscd left when it was stopped. Any other value was set on
+    # purpose (e.g. boot_info.sh) and is kept.
+    if get_watchdog_timeout() == WDT_RESTART_TIMEOUT:
+        set_watchdog_timeout(WDT_DEFAULT_TIMEOUT)
 
     # An extra kicking is not necessary, but it doesn't hurt to do so.
     kick_watchdog()
@@ -111,9 +138,15 @@ def fscd_setup_watchdog():
     _WATCHDOG_THREAD.start()
 
 
-def fscd_release_watchdog(stop_wdt=False):
-    """stop the watchdog device."""
+def fscd_release_watchdog(stop_wdt=False, timeout=None):
+    """
+    Release the watchdog device. It keeps running unless stop_wdt is set;
+    timeout (seconds) changes how long it runs before resetting the BMC.
+    """
     if _WATCHDOG_THREAD.is_alive():
+        if timeout is not None:
+            Logger.info("Setting watchdog timeout to %ds" % timeout)
+            set_watchdog_timeout(timeout)
         Logger.info("Stopping watchdog thread")
         _WATCHDOG_STOP.set()
         _WATCHDOG_THREAD.join()
@@ -978,7 +1011,9 @@ def handle_term(signum, frame):
     if signum == signal.SIGQUIT:
         fscd_release_watchdog(stop_wdt=True)
     else:
-        fscd_release_watchdog()
+        # Planned stop or restart: keep the watchdog armed, but give the next
+        # fscd enough time to start and reopen it.
+        fscd_release_watchdog(timeout=WDT_RESTART_TIMEOUT)
     sys.exit("killed")
 
 

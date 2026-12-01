@@ -2,6 +2,10 @@
  * Copyright 2015-present Facebook. All Rights Reserved.
  */
 
+// Every check in this test is an assert(), and most of them make the kv call
+// under test. Keep them in builds that define NDEBUG.
+#undef NDEBUG
+
 #include <unistd.h>
 #include <array>
 #include <cassert>

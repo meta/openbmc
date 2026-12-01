@@ -42,6 +42,7 @@
     "retryIntervalMilliseconds": 200,
     "cacheConnection": false,
     "ignoreUnavailableSensor": true,
+    "metricReportUrls": ["/redfish/v1/TelemetryService/MetricReports/All"],
     "mappers": [
       {
         "fromUrl": "/redfish/v1/Chassis/EAM_0/Sensors/current_EAM_0_065_UCIEAM_C_CURRENT",

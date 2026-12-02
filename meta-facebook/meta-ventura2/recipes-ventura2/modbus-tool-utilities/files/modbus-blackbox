@@ -1,0 +1,238 @@
+#!/bin/bash
+# Copyright 2026-present Meta. All Rights Reserved.
+# SPDX-License-Identifier: Apache-2.0
+#
+# Blackbox collection for devices behind phosphor-modbus.
+#
+#   modbus-blackbox start PSU_2_5   -> task ID
+#   modbus-blackbox status <id>     -> {"status":...,"archivePath":...}
+#   modbus-blackbox cleanup <id>
+#
+# Each task is a systemd unit instance, modbus-blackbox@<id>.service, which
+# owns the collector process and its outcome. The task directories hold the
+# device to dump and the files the dump produces.
+
+set -euo pipefail
+umask 077
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+
+readonly ROOT=/run/modbus-blackbox
+readonly ARTIFACT_ROOT=/tmp/modbus-blackbox
+readonly TTL=86400
+
+fail() {
+  printf '%s\n' "$*" >&2
+  exit 1
+}
+
+valid_id() {
+  [[ $1 =~ ^91[0-9]{16}$ ]]
+}
+
+valid_device() {
+  [[ $1 =~ ^(PSU|BBU)_[1-9][0-9]?_[1-9][0-9]*$ ]]
+}
+
+unit_of() {
+  printf 'modbus-blackbox@%s.service' "$1"
+}
+
+lock_root() {
+  flock -x "$root_lock_fd"
+}
+
+init_root() {
+  mkdir -p -- "$ROOT"
+  if [[ ! -e $ROOT/.lock ]]; then
+    (set -o noclobber; : > "$ROOT/.lock") 2>/dev/null || true
+  fi
+
+  exec {root_lock_fd}<> "$ROOT/.lock"
+  lock_root
+}
+
+# start creates ARTIFACT_ROOT as a private root-owned directory. /tmp carries
+# the sticky bit, so only root may replace what root owns, and only root can
+# create a directory reporting these attributes. stat reports a symlink as
+# such, so a redirected base is refused.
+check_artifact_root() {
+  [[ $(stat -c '%F:%u:%a' "$ARTIFACT_ROOT" 2>/dev/null) == directory:0:700 ]] ||
+    fail 'Unrecognized artifact root'
+}
+
+check_runtime_tools() {
+  local tool
+
+  for tool in modbus-tool tar systemctl flock; do
+    command -v "$tool" >/dev/null || fail "Missing runtime tool: $tool"
+  done
+}
+
+# Report the task state from its unit. The collector runs while the unit is
+# active, RemainAfterExit holds a successful collector at active/exited, and
+# any non-zero exit, signal or missing instance leaves the task failed.
+task_state() {
+  local unit active sub
+
+  unit=$(unit_of "$1")
+  active=$(systemctl show -p ActiveState --value "$unit" 2>/dev/null) || active=
+  sub=$(systemctl show -p SubState --value "$unit" 2>/dev/null) || sub=
+
+  case "$active/$sub" in
+    activating/* | active/running | deactivating/*) printf 'IN_PROGRESS' ;;
+    active/exited) printf 'SUCCEEDED' ;;
+    *) printf 'FAILED' ;;
+  esac
+}
+
+# Locate the archive by the names this script publishes, so the path is
+# derived from the task ID rather than read back from anywhere.
+find_archive() {
+  local ext
+
+  for ext in zst xz gz; do
+    if [[ -f $ARTIFACT_TASK/modbus.tar.$ext ]]; then
+      printf '%s' "$ARTIFACT_TASK/modbus.tar.$ext"
+      return
+    fi
+  done
+}
+
+forget_unit() {
+  local unit
+
+  unit=$(unit_of "$1")
+  systemctl stop "$unit" 2>/dev/null || true
+  systemctl reset-failed "$unit" 2>/dev/null || true
+}
+
+remove_task() {
+  check_artifact_root
+  rm -rf -- "$ARTIFACT_TASK" "$TASK"
+}
+
+# Reclaim tasks whose collector finished more than TTL ago. The artifact
+# directory is written last, so its mtime marks when the task completed.
+expire_tasks() {
+  local id now mtime
+
+  now=$(date +%s)
+
+  for TASK in "$ROOT"/91????????????????; do
+    [[ -d $TASK ]] || continue
+    id=${TASK##*/}
+    valid_id "$id" || continue
+    ARTIFACT_TASK="$ARTIFACT_ROOT/$id"
+
+    [[ $(task_state "$id") != IN_PROGRESS ]] || continue
+
+    mtime=$(stat -c %Y "$ARTIFACT_TASK" 2>/dev/null) ||
+      mtime=$(stat -c %Y "$TASK" 2>/dev/null) || continue
+    (( now - mtime >= TTL )) || continue
+
+    forget_unit "$id"
+    remove_task
+  done
+}
+
+# Claim an unused task ID by creating both of its directories and clearing
+# the unit instance of that name. Sets TASK_ID, TASK and ARTIFACT_TASK.
+reserve_task() {
+  local attempt epoch random
+
+  for ((attempt = 0; attempt < 100; attempt++)); do
+    epoch=$(date +%s)
+    [[ $epoch =~ ^[0-9]{10}$ ]] || fail 'Epoch exceeds task ID namespace'
+    random=$(od -An -N4 -tu4 /dev/urandom)
+    printf -v TASK_ID '91%s%06d' "$epoch" "$((random % 1000000))"
+    TASK="$ROOT/$TASK_ID"
+    ARTIFACT_TASK="$ARTIFACT_ROOT/$TASK_ID"
+
+    if mkdir -m 700 -- "$TASK" 2>/dev/null; then
+      if mkdir -m 700 -- "$ARTIFACT_TASK" 2>/dev/null; then
+        # The unit name belongs to the same ID namespace as the directories.
+        systemctl reset-failed "$(unit_of "$TASK_ID")" 2>/dev/null || true
+        return
+      fi
+      rmdir -- "$TASK"
+    fi
+  done
+
+  fail 'Cannot reserve task ID'
+}
+
+start_task() {
+  local device=$1
+
+  valid_device "$device" || fail 'Invalid device name'
+  check_runtime_tools
+
+  # Create the base on first use. mkdir is atomic and fails if any entry
+  # exists, so a squatted name is left for check to refuse.
+  mkdir -m 700 -- "$ARTIFACT_ROOT" 2>/dev/null || true
+  check_artifact_root
+  expire_tasks
+
+  reserve_task
+  printf '%s' "$device" > "$TASK/device"
+  : > "$ARTIFACT_TASK/collector.log"
+
+  # The root lock is still held, so a concurrent status waits rather than
+  # reading a task whose unit has not been created yet.
+  if ! systemctl start "$(unit_of "$TASK_ID")"; then
+    forget_unit "$TASK_ID"
+    remove_task
+    fail 'Cannot start collector'
+  fi
+
+  printf '%s\n' "$TASK_ID"
+}
+
+task_status() {
+  local status archive
+
+  [[ -d $TASK ]] || fail 'Missing task state'
+
+  status=$(task_state "$TASK_ID")
+  archive=$(find_archive)
+
+  # A collector reports success only once it has published an archive.
+  if [[ $status == SUCCEEDED && -z $archive ]]; then
+    status=FAILED
+  fi
+
+  if [[ -n $archive ]]; then
+    check_artifact_root
+    printf '{"status":"%s","archivePath":"%s"}\n' "$status" "$archive"
+  else
+    printf '{"status":"%s"}\n' "$status"
+  fi
+}
+
+cleanup_task() {
+  [[ -d $TASK || -d $ARTIFACT_TASK ]] || return 0
+
+  [[ $(task_state "$TASK_ID") != IN_PROGRESS ]] || fail 'Task is still running'
+
+  forget_unit "$TASK_ID"
+  remove_task
+}
+
+case "${1:-}:$#" in
+  start:2 | status:2 | cleanup:2) ;;
+  *) fail 'Usage: modbus-blackbox start|status|cleanup <arg>' ;;
+esac
+
+if [[ $1 != start ]]; then
+  valid_id "$2" || fail 'Invalid task ID'
+  TASK_ID=$2
+  TASK="$ROOT/$TASK_ID"
+  ARTIFACT_TASK="$ARTIFACT_ROOT/$TASK_ID"
+fi
+
+init_root
+case "$1" in
+  start) start_task "$2" ;;
+  status) task_status ;;
+  cleanup) cleanup_task ;;
+esac

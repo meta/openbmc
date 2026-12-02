@@ -26,5 +26,8 @@ IMAGE_INSTALL:append = " event-emulator"
 # XR Config
 IMAGE_INSTALL:append = " xr21-gpio-mod"
 
+# modbus-tool utilities for HPR Modbus devices, such as blackbox collection.
+IMAGE_INSTALL:append = " modbus-tool-utilities"
+
 # i2c4 state monitor
 IMAGE_INSTALL:append = " i2c-hang-monitor"

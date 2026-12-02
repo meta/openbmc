@@ -1,0 +1,23 @@
+# Copyright 2026-present Meta. All Rights Reserved.
+# SPDX-License-Identifier: Apache-2.0
+[Unit]
+Description=Collect a Modbus blackbox for task %i
+
+[Service]
+# Type=exec reports the start job complete once the collector is running, so
+# the caller holds a task that has already begun. RemainAfterExit keeps a
+# finished collector at active/exited, which distinguishes it both from one
+# still running and from a task that never existed.
+Type=exec
+RemainAfterExit=yes
+ExecStart=/usr/libexec/modbus-blackbox-collect %i
+
+# modbus-tool reserves the RS485 port for the length of the dump and releases
+# it when it returns, so let the collector finish on its own.
+KillMode=process
+SendSIGKILL=no
+TimeoutStopSec=infinity
+
+# Artifacts live under /tmp and the caller reads them from there, so the
+# collector shares the host namespace.
+PrivateTmp=no

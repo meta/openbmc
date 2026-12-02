@@ -1,0 +1,106 @@
+#!/bin/bash
+# Copyright 2026-present Meta. All Rights Reserved.
+# SPDX-License-Identifier: Apache-2.0
+#
+# Collect one Modbus blackbox. Started by modbus-blackbox@<id>.service, which
+# publishes the result: this script exits zero only once the dump, its
+# expected output and the archive are all present, so the unit's exit status
+# is the outcome of the task.
+
+set -euo pipefail
+umask 077
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+
+readonly ROOT=/run/modbus-blackbox
+readonly ARTIFACT_ROOT=/tmp/modbus-blackbox
+readonly CONFIG=/usr/share/dreport.d/dreport.conf
+
+fail() {
+  printf '%s\n' "$*" >&2
+  exit 1
+}
+
+valid_id() {
+  [[ $1 =~ ^91[0-9]{16}$ ]]
+}
+
+valid_device() {
+  [[ $1 =~ ^(PSU|BBU)_[1-9][0-9]?_[1-9][0-9]*$ ]]
+}
+
+# Select the compression type and archive extension from dreport.conf, which
+# dreport itself sources, so a subshell reading it applies the same quoting
+# rules. Default to xz when the setting is absent or unrecognized.
+select_codec() {
+  local value
+
+  # shellcheck source=/dev/null
+  value=$(. "$CONFIG" >/dev/null 2>&1; printf '%s' "${DUMP_COMPRESSION-}")
+  case "$value" in
+    zstd) CODEC=zstd EXT=tar.zst ;;
+    gzip) CODEC=gzip EXT=tar.gz ;;
+    *) CODEC=xz EXT=tar.xz ;;
+  esac
+}
+
+compress() {
+  case "$CODEC" in
+    zstd) zstd -q -c ;;
+    gzip) gzip -c ;;
+    xz) xz -c ;;
+  esac
+}
+
+# Package whatever the dump produced alongside its log, so a caller that
+# retrieves a failed task still receives the reason.
+archive_task() {
+  local tmp
+  local -a members=(collector.log)
+
+  [[ -f $ARTIFACT_TASK/modbus.json ]] && members=(modbus.json collector.log)
+
+  tmp=$(mktemp "$ARTIFACT_TASK/.archive.XXXXXX")
+  # pipefail covers both tar and the compressor, so only a complete archive
+  # is published under the name the status command looks for.
+  if tar -cf - -C "$ARTIFACT_TASK" -- "${members[@]}" | compress > "$tmp"; then
+    mv -fT -- "$tmp" "$ARTIFACT_TASK/modbus.$EXT"
+    return 0
+  fi
+
+  rm -f -- "$tmp"
+  printf '%s\n' 'Archive compression failed' >> "$ARTIFACT_TASK/collector.log"
+  return 1
+}
+
+main() {
+  local id=${1:-} device rc=0
+
+  valid_id "$id" || fail 'Invalid task ID'
+  TASK="$ROOT/$id"
+  ARTIFACT_TASK="$ARTIFACT_ROOT/$id"
+  [[ -d $TASK && -d $ARTIFACT_TASK ]] || fail 'Missing task directories'
+
+  device=$(< "$TASK/device")
+  valid_device "$device" || fail 'Invalid saved device'
+
+  select_codec
+
+  # Never time out or kill modbus-tool: it must release its RS485 reservation.
+  modbus-tool dump --devices "$device" --blackbox --yes \
+    --output "$ARTIFACT_TASK/modbus.json" \
+    >> "$ARTIFACT_TASK/collector.log" 2>&1 || rc=$?
+
+  if (( rc != 0 )); then
+    printf 'Collector exit %s\n' "$rc" >> "$ARTIFACT_TASK/collector.log"
+  elif [[ ! -f $ARTIFACT_TASK/modbus.json ]]; then
+    printf '%s\n' 'Expected collector output is missing' \
+      >> "$ARTIFACT_TASK/collector.log"
+    rc=1
+  fi
+
+  archive_task || rc=1
+
+  exit $rc
+}
+
+main "$@"

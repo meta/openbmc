@@ -215,7 +215,7 @@ def fbobmc_generate_image_meta(d, part_table, image_meta, image_file):
             meta_part_offset = part_offset
             meta_part_size = part_size
             if meta_part_offset != fixed_meta_partition_offset:
-                bb.fatal("The 'meta' partition shall be fixed at 0x%08X",
+                bb.fatal("The 'meta' partition shall be fixed at 0x%08X" %
                     fixed_meta_partition_offset)
         # Add calculate md5 for raw or rom type partition
         if "raw" == part_type or "rom" == part_type:

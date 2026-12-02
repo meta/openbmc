@@ -24,6 +24,7 @@ declare -a PLAT_DISTRO_OVERRIDES
 PLAT_DISTRO_OVERRIDES=(
 # DON'T modify the next line! It is used as the anchor string in new-fblite.py
 # master rolling-release platforms
+  meta-acctonbmc27xx:lf-master
   meta-acctonbmc:lf-master
   meta-anacapa:lf-master
   meta-aristabmc:lf-master

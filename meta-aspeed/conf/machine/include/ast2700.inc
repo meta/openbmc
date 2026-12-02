@@ -36,6 +36,7 @@ SERIAL_CONSOLES ?= "115200;ttyS12"
 # and their bbappends to avoid missing defconfig/dangling appends
 BBMASK:append = " meta-aspeed/recipes-kernel/linux/linux-aspeed_4.1"
 BBMASK:append = " meta-aspeed/recipes-kernel/linux/linux-aspeed_[5]"
+BBMASK:append = " proprietary/intel/acd_0.2/linux-aspeed_5\.%\.bbappend"
 BBMASK:append = " meta-aspeed/recipes-kernel/linux/linux-aspeed_6.0.bb"
 BBMASK:append = " meta-aspeed/recipes-kernel/linux/linux-aspeed_6.1.bb"
 BBMASK:append = " meta-aspeed/recipes-kernel/linux/linux-aspeed_6.6.bb"

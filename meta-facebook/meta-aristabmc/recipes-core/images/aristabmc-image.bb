@@ -16,7 +16,6 @@
 # Boston, MA 02110-1301 USA
 
 require recipes-core/images/fboss-lite-image.inc
-require aristabmc-image-layout.inc
 
 IMAGE_INSTALL:append = " \
     fbmc-snapshot \

@@ -36,7 +36,7 @@ do_compile:prepend:aristabmc() {
 # Build the initial SPI-NOR environment image.  This supplies the console
 # settings on a freshly programmed/reset environment instead of relying on
 # U-Boot's compiled-in defaults alone.
-UBOOT_ENV_SIZE:aristabmc = "0x20000"
+UBOOT_ENV_SIZE:aristabmc = "0x10000"
 UBOOT_ENV:aristabmc = "u-boot-env"
 UBOOT_ENV_SUFFIX:aristabmc = "bin"
 UBOOT_ENV_TXT:aristabmc = "u-boot-env-ast2700-spi.txt"

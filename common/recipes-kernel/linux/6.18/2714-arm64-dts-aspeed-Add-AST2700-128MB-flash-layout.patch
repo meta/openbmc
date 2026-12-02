@@ -29,42 +29,42 @@ index 000000000000..a9de8aa3a9c0
 +	#size-cells = <1>;
 +
 +	/*
-+	 * u-boot partition: 4000KiB.
++	 * u-boot partition: 4MiB.
 +	 */
 +	u-boot@0 {
-+		reg = <0x0 0x3e8000>;
++		reg = <0x0 0x400000>;
 +		label = "u-boot";
 +	};
 +
 +	/*
-+	 * u-boot environment variables: 128KiB.
++	 * u-boot environment variables: 64KiB.
 +	 */
 +	u-boot-env@400000 {
-+		reg = <0x400000 0x20000>;
++		reg = <0x400000 0x10000>;
 +		label = "env";
 +	};
 +
 +	/*
-+	 * image metadata partition: 96KiB.
++	 * image metadata partition: 64KiB.
 +	 */
-+	image-meta@3e8000 {
-+		reg = <0x3e8000 0x18000>;
++	image-meta@410000 {
++		reg = <0x410000 0x10000>;
 +		label = "meta";
 +	};
 +
 +	/*
-+	 * FIT image: 91.875MiB.
++	 * FIT image: 59.875MiB.
 +	 */
 +	fit@420000 {
-+		reg = <0x420000 0x5be0000>;
++		reg = <0x420000 0x3be0000>;
 +		label = "fit";
 +	};
 +
 +	/*
-+	 * "data0" partition: 32MiB.
++	 * "data0" partition: 64MiB.
 +	 */
-+	data0@6000000 {
-+		reg = <0x6000000 0x2000000>;
++	data0@4000000 {
++		reg = <0x4000000 0x4000000>;
 +		label = "data0";
 +	};
 +

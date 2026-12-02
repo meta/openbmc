@@ -16,7 +16,7 @@
 # Boston, MA 02110-1301 USA
 
 # AST2700's firmware bundle occupies the first 4000 KiB of flash, placing
-# the Facebook image metadata at 0x003e8000.  The image validator reads
+# the Facebook image metadata at 0x00410000.  The image validator reads
 # the legacy AST2600 metadata offset at 0x000f0000 by default, so it needs
 # to be overriden.
-CXXFLAGS:append:aristabmc = " -DFW_UTIL_IMAGE_META_OFFSET=0x003E8000"
+CXXFLAGS:append:aristabmc = " -DFW_UTIL_IMAGE_META_OFFSET=0x00410000"

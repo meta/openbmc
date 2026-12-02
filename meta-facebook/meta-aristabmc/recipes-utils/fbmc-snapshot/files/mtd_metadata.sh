@@ -18,9 +18,9 @@
 # Boston, MA 02110-1301 USA
 #
 
-# Aristabmc's FBOBMC JSON metadata partition begins at 0x3e8000 and is 96 KiB.
-START_OFFSET_KB=$((0x003e8000 / 1024))
-LEN_KB=96
+# Aristabmc's FBOBMC JSON metadata partition begins at 0x410000 and is 64 KiB.
+START_OFFSET_KB=$((0x00410000 / 1024))
+LEN_KB=64
 
 usage() {
     echo "Usage $0 [flash0|flash1]"

@@ -34,4 +34,8 @@ IMAGE_INSTALL += " \
     phosphor-logging \
     wedge-power-status \
     amd-cpu-manager \
+    nftables \
+    nftables-rules \
+    iptables \
+    eth0.4092-ip-fix \
     "

@@ -1,0 +1,15 @@
+table inet filter {
+        chain input {
+                type filter hook input priority filter; policy accept;
+                ct state established,related accept
+                iifname != { "usb0", "eth0.4088" } ip6 saddr fe80::2 drop
+                meta l4proto icmp accept
+                ip6 nexthdr ipv6-icmp accept
+                iifname "eth0.4092" tcp dport 443 accept
+                iifname "eth0.4092" drop
+        }
+
+        chain forward {
+                type filter hook forward priority filter; policy drop;
+        }
+}

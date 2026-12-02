@@ -22,4 +22,5 @@ Name=eth0.4092
 [Network]
 IPv6AcceptRA=no
 DHCP=no
-Address=fe80::1/64
+LLMNR=no
+LinkLocalAddressing=no

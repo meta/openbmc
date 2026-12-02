@@ -1,0 +1,12 @@
+[Unit]
+Description=Set IPv6 and Policy Route for MGMT1 Interface
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/sbin/bmc_ip_program boot
+RemainAfterExit=true
+
+[Install]
+WantedBy=multi-user.target

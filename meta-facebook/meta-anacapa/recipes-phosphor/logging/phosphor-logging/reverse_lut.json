@@ -1,6 +1,6 @@
 {
-  "version": "1.2.0",
-  "generated_at": "2026-11-11 16:06:51.582061",
+  "version": "1.2.1",
+  "generated_at": "2026-11-25 13:40:11.789177",
   "fallthrough_afid": 12999,
   "fallthrough_afid_description": "Unidentified Event",
   "rackUnitPosition": "AMD:RACK_ID",
@@ -13,13 +13,13 @@
         "description": "MB PowerRailFault",
         "redfishMapping": "/redfish/v1/Chassis/MB"
       },
-      "POWER_RAIL=/xyz/openbmc_project/inventory/system/board/Anacapa_MB/HPM_PWR_FAIL|/xyz/openbmc_project/inventory/system/board/Anacapa_MB/HPM_STBY_RST_N|/xyz/openbmc_project/inventory/system/board/Anacapa_MB/PDB_P12V_VRM0_FLT|/xyz/openbmc_project/inventory/system/board/Anacapa_MB/PWRGD_P12V_VRM0_CPLD_PG_R|/xyz/openbmc_project/inventory/system/board/Anacapa_MB/PWRGD_P1V0_STBY|/xyz/openbmc_project/inventory/system/board/Anacapa_MB/PWRGD_P3V3|/xyz/openbmc_project/inventory/system/board/Anacapa_MB/PWRGD_PDB_HSC4_CPLD_PG_R|/xyz/openbmc_project/inventory/system/board/Anacapa_PDB/LPDB_P50V_FAN0_R2_PG|/xyz/openbmc_project/inventory/system/board/Anacapa_PDB/LPDB_P50V_FAN1_R2_PG|/xyz/openbmc_project/inventory/system/board/Anacapa_PDB/LPDB_P50V_FAN2_R2_PG|/xyz/openbmc_project/inventory/system/board/Anacapa_PDB/LPDB_P50V_FAN3_R2_PG|/xyz/openbmc_project/inventory/system/board/Anacapa_PDB/LPDB_P50V_FAN4_R2_PG|/xyz/openbmc_project/inventory/system/board/Anacapa_PDB/LPDB_P50V_FUSE0_TVS1|/xyz/openbmc_project/inventory/system/board/Anacapa_PDB/LPDB_P50V_FUSE0_TVS2|/xyz/openbmc_project/inventory/system/board/Anacapa_PDB/LPDB_P50V_FUSE1_TVS1|/xyz/openbmc_project/inventory/system/board/Anacapa_PDB/LPDB_P50V_FUSE1_TVS2|/xyz/openbmc_project/inventory/system/board/Anacapa_PDB/LPDB_P50V_FUSE5_TVS1": {
+      "POWER_RAIL=/xyz/openbmc_project/inventory/system/board/Anacapa_MB/HPM_PWR_FAIL|/xyz/openbmc_project/inventory/system/board/Anacapa_MB/HPM_STBY_RST_N|/xyz/openbmc_project/inventory/system/board/Anacapa_MB/PDB_P12V_VRM0_FLT|/xyz/openbmc_project/inventory/system/board/Anacapa_MB/PWRGD_P12V_VRM0_CPLD_PG_R|/xyz/openbmc_project/inventory/system/board/Anacapa_MB/PWRGD_P1V0_STBY|/xyz/openbmc_project/inventory/system/board/Anacapa_MB/PWRGD_P3V3|/xyz/openbmc_project/inventory/system/board/Anacapa_PDB/LPDB_P50V_FAN0_R2_PG|/xyz/openbmc_project/inventory/system/board/Anacapa_PDB/LPDB_P50V_FAN1_R2_PG|/xyz/openbmc_project/inventory/system/board/Anacapa_PDB/LPDB_P50V_FAN2_R2_PG|/xyz/openbmc_project/inventory/system/board/Anacapa_PDB/LPDB_P50V_FAN3_R2_PG|/xyz/openbmc_project/inventory/system/board/Anacapa_PDB/LPDB_P50V_FAN4_R2_PG|/xyz/openbmc_project/inventory/system/board/Anacapa_PDB/LPDB_P50V_FUSE0_TVS1|/xyz/openbmc_project/inventory/system/board/Anacapa_PDB/LPDB_P50V_FUSE0_TVS2|/xyz/openbmc_project/inventory/system/board/Anacapa_PDB/LPDB_P50V_FUSE1_TVS1|/xyz/openbmc_project/inventory/system/board/Anacapa_PDB/LPDB_P50V_FUSE1_TVS2|/xyz/openbmc_project/inventory/system/board/Anacapa_PDB/LPDB_P50V_FUSE5_TVS1": {
         "originOfCondition": "/xyz/openbmc_project/inventory/system/board/PDB_L",
         "afid": 12022,
         "description": "PDB_L PowerRailFault",
         "redfishMapping": "/redfish/v1/Chassis/PDB_L"
       },
-      "POWER_RAIL=/xyz/openbmc_project/inventory/system/board/Anacapa_MB/FM_P3V3_EN_FLT|/xyz/openbmc_project/inventory/system/board/Anacapa_MB/PDB_MAIN_EN_R_FLT|/xyz/openbmc_project/inventory/system/board/Anacapa_MB/PDB_P12V_VRM1_FLT|/xyz/openbmc_project/inventory/system/board/Anacapa_MB/PWRGD_P12V_VRM1_CPLD_PG_R|/xyz/openbmc_project/inventory/system/board/Anacapa_PDB/RPDB_P50V_FAN5_R2_PG|/xyz/openbmc_project/inventory/system/board/Anacapa_PDB/RPDB_P50V_FAN6_R2_PG|/xyz/openbmc_project/inventory/system/board/Anacapa_PDB/RPDB_P50V_FAN7_R2_PG|/xyz/openbmc_project/inventory/system/board/Anacapa_PDB/RPDB_P50V_FAN8_R2_PG|/xyz/openbmc_project/inventory/system/board/Anacapa_PDB/RPDB_P50V_FUSE2_TVS1|/xyz/openbmc_project/inventory/system/board/Anacapa_PDB/RPDB_P50V_FUSE2_TVS2|/xyz/openbmc_project/inventory/system/board/Anacapa_PDB/RPDB_P50V_FUSE3_TVS1|/xyz/openbmc_project/inventory/system/board/Anacapa_PDB/RPDB_P50V_FUSE3_TVS2|/xyz/openbmc_project/inventory/system/board/Anacapa_PDB/RPDB_P50V_FUSE4_TVS1": {
+      "POWER_RAIL=/xyz/openbmc_project/inventory/system/board/Anacapa_MB/FM_P3V3_EN_FLT|/xyz/openbmc_project/inventory/system/board/Anacapa_MB/PDB_MAIN_EN_R_FLT|/xyz/openbmc_project/inventory/system/board/Anacapa_MB/PDB_P12V_VRM1_FLT|/xyz/openbmc_project/inventory/system/board/Anacapa_MB/PWRGD_P12V_VRM1_CPLD_PG_R|/xyz/openbmc_project/inventory/system/board/Anacapa_MB/PWRGD_PDB_HSC4_CPLD_PG_R|/xyz/openbmc_project/inventory/system/board/Anacapa_PDB/RPDB_P50V_FAN5_R2_PG|/xyz/openbmc_project/inventory/system/board/Anacapa_PDB/RPDB_P50V_FAN6_R2_PG|/xyz/openbmc_project/inventory/system/board/Anacapa_PDB/RPDB_P50V_FAN7_R2_PG|/xyz/openbmc_project/inventory/system/board/Anacapa_PDB/RPDB_P50V_FAN8_R2_PG|/xyz/openbmc_project/inventory/system/board/Anacapa_PDB/RPDB_P50V_FUSE2_TVS1|/xyz/openbmc_project/inventory/system/board/Anacapa_PDB/RPDB_P50V_FUSE2_TVS2|/xyz/openbmc_project/inventory/system/board/Anacapa_PDB/RPDB_P50V_FUSE3_TVS1|/xyz/openbmc_project/inventory/system/board/Anacapa_PDB/RPDB_P50V_FUSE3_TVS2|/xyz/openbmc_project/inventory/system/board/Anacapa_PDB/RPDB_P50V_FUSE4_TVS1": {
         "originOfCondition": "/xyz/openbmc_project/inventory/system/board/PDB_R",
         "afid": 12023,
         "description": "PDB_R PowerRailFault",
@@ -85,7 +85,7 @@
         "description": "MB ReadingAboveLowerCriticalThreshold",
         "redfishMapping": "/redfish/v1/Chassis/MB"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/MB_*_PWR_W": {
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/MB_*_PWR_W|/xyz/openbmc_project/sensors/power/TRAY_*_PWR_W": {
         "originOfCondition": "/xyz/openbmc_project/inventory/system/board/MB",
         "afid": 12027,
         "description": "MB ReadingAboveLowerCriticalThreshold",
@@ -285,7 +285,7 @@
         "description": "MB ReadingAboveLowerFatalThreshold",
         "redfishMapping": "/redfish/v1/Chassis/MB"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/MB_*_PWR_W": {
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/MB_*_PWR_W|/xyz/openbmc_project/sensors/power/TRAY_*_PWR_W": {
         "originOfCondition": "/xyz/openbmc_project/inventory/system/board/MB",
         "afid": 12066,
         "description": "MB ReadingAboveLowerFatalThreshold",
@@ -485,7 +485,7 @@
         "description": "MB ReadingAboveLowerFatalThreshold",
         "redfishMapping": "/redfish/v1/Chassis/MB"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/MB_*_PWR_W": {
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/MB_*_PWR_W|/xyz/openbmc_project/sensors/power/TRAY_*_PWR_W": {
         "originOfCondition": "/xyz/openbmc_project/inventory/system/board/MB",
         "afid": 12066,
         "description": "MB ReadingAboveLowerFatalThreshold",
@@ -685,7 +685,7 @@
         "description": "MB ReadingAboveUpperCautionThreshold",
         "redfishMapping": "/redfish/v1/Chassis/MB"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/MB_*_PWR_W": {
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/MB_*_PWR_W|/xyz/openbmc_project/sensors/power/TRAY_*_PWR_W": {
         "originOfCondition": "/xyz/openbmc_project/inventory/system/board/MB",
         "afid": 12092,
         "description": "MB ReadingAboveUpperCautionThreshold",
@@ -885,7 +885,7 @@
         "description": "MB ReadingAboveUpperCautionThreshold",
         "redfishMapping": "/redfish/v1/Chassis/MB"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/MB_*_PWR_W": {
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/MB_*_PWR_W|/xyz/openbmc_project/sensors/power/TRAY_*_PWR_W": {
         "originOfCondition": "/xyz/openbmc_project/inventory/system/board/MB",
         "afid": 12092,
         "description": "MB ReadingAboveUpperCautionThreshold",
@@ -1085,7 +1085,7 @@
         "description": "MB ReadingAboveUpperCriticalThreshold",
         "redfishMapping": "/redfish/v1/Chassis/MB"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/MB_*_PWR_W": {
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/MB_*_PWR_W|/xyz/openbmc_project/sensors/power/TRAY_*_PWR_W": {
         "originOfCondition": "/xyz/openbmc_project/inventory/system/board/MB",
         "afid": 12119,
         "description": "MB ReadingAboveUpperCriticalThreshold",
@@ -1285,7 +1285,7 @@
         "description": "MB ReadingAboveUpperFatalThreshold",
         "redfishMapping": "/redfish/v1/Chassis/MB"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/MB_*_PWR_W": {
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/MB_*_PWR_W|/xyz/openbmc_project/sensors/power/TRAY_*_PWR_W": {
         "originOfCondition": "/xyz/openbmc_project/inventory/system/board/MB",
         "afid": 12146,
         "description": "MB ReadingAboveUpperFatalThreshold",
@@ -1485,7 +1485,7 @@
         "description": "MB ReadingAboveUpperFatalThreshold",
         "redfishMapping": "/redfish/v1/Chassis/MB"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/MB_*_PWR_W": {
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/MB_*_PWR_W|/xyz/openbmc_project/sensors/power/TRAY_*_PWR_W": {
         "originOfCondition": "/xyz/openbmc_project/inventory/system/board/MB",
         "afid": 12146,
         "description": "MB ReadingAboveUpperFatalThreshold",
@@ -1685,7 +1685,7 @@
         "description": "MB ReadingBelowLowerCautionThreshold",
         "redfishMapping": "/redfish/v1/Chassis/MB"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/MB_*_PWR_W": {
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/MB_*_PWR_W|/xyz/openbmc_project/sensors/power/TRAY_*_PWR_W": {
         "originOfCondition": "/xyz/openbmc_project/inventory/system/board/MB",
         "afid": 12173,
         "description": "MB ReadingBelowLowerCautionThreshold",
@@ -1885,7 +1885,7 @@
         "description": "MB ReadingBelowLowerCautionThreshold",
         "redfishMapping": "/redfish/v1/Chassis/MB"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/MB_*_PWR_W": {
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/MB_*_PWR_W|/xyz/openbmc_project/sensors/power/TRAY_*_PWR_W": {
         "originOfCondition": "/xyz/openbmc_project/inventory/system/board/MB",
         "afid": 12173,
         "description": "MB ReadingBelowLowerCautionThreshold",
@@ -2085,7 +2085,7 @@
         "description": "MB ReadingBelowLowerCriticalThreshold",
         "redfishMapping": "/redfish/v1/Chassis/MB"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/MB_*_PWR_W": {
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/MB_*_PWR_W|/xyz/openbmc_project/sensors/power/TRAY_*_PWR_W": {
         "originOfCondition": "/xyz/openbmc_project/inventory/system/board/MB",
         "afid": 12200,
         "description": "MB ReadingBelowLowerCriticalThreshold",
@@ -2285,7 +2285,7 @@
         "description": "MB ReadingBelowLowerFatalThreshold",
         "redfishMapping": "/redfish/v1/Chassis/MB"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/MB_*_PWR_W": {
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/MB_*_PWR_W|/xyz/openbmc_project/sensors/power/TRAY_*_PWR_W": {
         "originOfCondition": "/xyz/openbmc_project/inventory/system/board/MB",
         "afid": 12227,
         "description": "MB ReadingBelowLowerFatalThreshold",
@@ -2485,7 +2485,7 @@
         "description": "MB ReadingBelowLowerFatalThreshold",
         "redfishMapping": "/redfish/v1/Chassis/MB"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/MB_*_PWR_W": {
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/MB_*_PWR_W|/xyz/openbmc_project/sensors/power/TRAY_*_PWR_W": {
         "originOfCondition": "/xyz/openbmc_project/inventory/system/board/MB",
         "afid": 12227,
         "description": "MB ReadingBelowLowerFatalThreshold",
@@ -2685,7 +2685,7 @@
         "description": "MB ReadingBelowUpperCriticalThreshold",
         "redfishMapping": "/redfish/v1/Chassis/MB"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/MB_*_PWR_W": {
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/MB_*_PWR_W|/xyz/openbmc_project/sensors/power/TRAY_*_PWR_W": {
         "originOfCondition": "/xyz/openbmc_project/inventory/system/board/MB",
         "afid": 12254,
         "description": "MB ReadingBelowUpperCriticalThreshold",
@@ -2864,199 +2864,199 @@
       "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/SCM_P*_VOLT_V": {
         "originOfCondition": "/xyz/openbmc_project/inventory/system/board/SCM",
         "afid": 12284,
-        "description": "SCM ReadingBelowFatalThreshold",
+        "description": "SCM ReadingBelowUpperFatalThreshold",
         "redfishMapping": "/redfish/v1/Chassis/SCM"
       },
       "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/INLET_SCM_TEMP_C|/xyz/openbmc_project/sensors/temperature/SCM_TEMP_C": {
         "originOfCondition": "/xyz/openbmc_project/inventory/system/board/SCM",
         "afid": 12283,
-        "description": "SCM ReadingBelowFatalThreshold",
+        "description": "SCM ReadingBelowUpperFatalThreshold",
         "redfishMapping": "/redfish/v1/Chassis/SCM"
       },
       "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/MB_*_VOLT_V": {
         "originOfCondition": "/xyz/openbmc_project/inventory/system/board/MB",
         "afid": 12280,
-        "description": "MB ReadingBelowFatalThreshold",
+        "description": "MB ReadingBelowUpperFatalThreshold",
         "redfishMapping": "/redfish/v1/Chassis/MB"
       },
       "SENSOR_NAME=/xyz/openbmc_project/sensors/current/MB_VR_CPU_PVDD*_P0_CURR_A": {
         "originOfCondition": "/xyz/openbmc_project/inventory/system/board/MB",
         "afid": 12282,
-        "description": "MB ReadingBelowFatalThreshold",
+        "description": "MB ReadingBelowUpperFatalThreshold",
         "redfishMapping": "/redfish/v1/Chassis/MB"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/MB_*_PWR_W": {
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/MB_*_PWR_W|/xyz/openbmc_project/sensors/power/TRAY_*_PWR_W": {
         "originOfCondition": "/xyz/openbmc_project/inventory/system/board/MB",
         "afid": 12281,
-        "description": "MB ReadingBelowFatalThreshold",
+        "description": "MB ReadingBelowUpperFatalThreshold",
         "redfishMapping": "/redfish/v1/Chassis/MB"
       },
       "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/MB_*_TEMP_C|/xyz/openbmc_project/sensors/temperature/E1S*_TEMP_C": {
         "originOfCondition": "/xyz/openbmc_project/inventory/system/board/MB",
         "afid": 12279,
-        "description": "MB ReadingBelowFatalThreshold",
+        "description": "MB ReadingBelowUpperFatalThreshold",
         "redfishMapping": "/redfish/v1/Chassis/MB"
       },
       "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/BRB_L_*_TEMP_C": {
         "originOfCondition": "/xyz/openbmc_project/inventory/system/board/BRB_L",
         "afid": 12267,
-        "description": "BRB_L ReadingBelowFatalThreshold",
+        "description": "BRB_L ReadingBelowUpperFatalThreshold",
         "redfishMapping": "/redfish/v1/Chassis/BRB_L"
       },
       "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/NIC0_*_C": {
         "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_0",
         "afid": 12354,
-        "description": "OCP_NIC_0 ReadingBelowFatalThreshold",
+        "description": "OCP_NIC_0 ReadingBelowUpperFatalThreshold",
         "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_0"
       },
       "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/NIC1_*_C": {
         "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_1",
         "afid": 12351,
-        "description": "OCP_NIC_1 ReadingBelowFatalThreshold",
+        "description": "OCP_NIC_1 ReadingBelowUpperFatalThreshold",
         "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_1"
       },
       "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/NIC3_*_C": {
         "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_3",
         "afid": 12351,
-        "description": "OCP_NIC_3 ReadingBelowFatalThreshold",
+        "description": "OCP_NIC_3 ReadingBelowUpperFatalThreshold",
         "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_3"
       },
       "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/NIC5_*_C": {
         "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_5",
         "afid": 12351,
-        "description": "OCP_NIC_5 ReadingBelowFatalThreshold",
+        "description": "OCP_NIC_5 ReadingBelowUpperFatalThreshold",
         "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_5"
       },
       "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/NIC7_*_C": {
         "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_7",
         "afid": 12351,
-        "description": "OCP_NIC_7 ReadingBelowFatalThreshold",
+        "description": "OCP_NIC_7 ReadingBelowUpperFatalThreshold",
         "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_7"
       },
       "SENSOR_NAME=/xyz/openbmc_project/sensors/power/NIC0_*_PWR_W": {
         "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_0",
         "afid": 12353,
-        "description": "OCP_NIC_0 ReadingBelowFatalThreshold",
+        "description": "OCP_NIC_0 ReadingBelowUpperFatalThreshold",
         "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_0"
       },
       "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/NIC0_*_VOLT_V": {
         "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_0",
         "afid": 12355,
-        "description": "OCP_NIC_0 ReadingBelowFatalThreshold",
+        "description": "OCP_NIC_0 ReadingBelowUpperFatalThreshold",
         "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_0"
       },
       "SENSOR_NAME=/xyz/openbmc_project/sensors/power/NIC1_*_PWR_W": {
         "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_1",
         "afid": 12350,
-        "description": "OCP_NIC_1 ReadingBelowFatalThreshold",
+        "description": "OCP_NIC_1 ReadingBelowUpperFatalThreshold",
         "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_1"
       },
       "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/NIC1_*_VOLT_V": {
         "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_1",
         "afid": 12352,
-        "description": "OCP_NIC_1 ReadingBelowFatalThreshold",
+        "description": "OCP_NIC_1 ReadingBelowUpperFatalThreshold",
         "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_1"
       },
       "SENSOR_NAME=/xyz/openbmc_project/sensors/power/NIC3_*_PWR_W": {
         "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_3",
         "afid": 12350,
-        "description": "OCP_NIC_3 ReadingBelowFatalThreshold",
+        "description": "OCP_NIC_3 ReadingBelowUpperFatalThreshold",
         "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_3"
       },
       "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/NIC3_*_VOLT_V": {
         "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_3",
         "afid": 12352,
-        "description": "OCP_NIC_3 ReadingBelowFatalThreshold",
+        "description": "OCP_NIC_3 ReadingBelowUpperFatalThreshold",
         "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_3"
       },
       "SENSOR_NAME=/xyz/openbmc_project/sensors/power/NIC5_*_PWR_W": {
         "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_5",
         "afid": 12350,
-        "description": "OCP_NIC_5 ReadingBelowFatalThreshold",
+        "description": "OCP_NIC_5 ReadingBelowUpperFatalThreshold",
         "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_5"
       },
       "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/NIC5_*_VOLT_V": {
         "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_5",
         "afid": 12352,
-        "description": "OCP_NIC_5 ReadingBelowFatalThreshold",
+        "description": "OCP_NIC_5 ReadingBelowUpperFatalThreshold",
         "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_5"
       },
       "SENSOR_NAME=/xyz/openbmc_project/sensors/power/NIC7_*_PWR_W": {
         "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_7",
         "afid": 12350,
-        "description": "OCP_NIC_7 ReadingBelowFatalThreshold",
+        "description": "OCP_NIC_7 ReadingBelowUpperFatalThreshold",
         "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_7"
       },
       "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/NIC7_*_VOLT_V": {
         "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_7",
         "afid": 12352,
-        "description": "OCP_NIC_7 ReadingBelowFatalThreshold",
+        "description": "OCP_NIC_7 ReadingBelowUpperFatalThreshold",
         "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_7"
       },
       "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/BRB_R_*_TEMP_C": {
         "originOfCondition": "/xyz/openbmc_project/inventory/system/board/BRB_R",
         "afid": 12268,
-        "description": "BRB_R ReadingBelowFatalThreshold",
+        "description": "BRB_R ReadingBelowUpperFatalThreshold",
         "redfishMapping": "/redfish/v1/Chassis/BRB_R"
       },
       "SENSOR_NAME=/xyz/openbmc_project/sensors/fan_tach/FAN0_TACH_IL_SPEED_RPM|/xyz/openbmc_project/sensors/fan_tach/FAN0_TACH_OL_SPEED_RPM|/xyz/openbmc_project/sensors/fan_tach/FAN1_TACH_IL_SPEED_RPM|/xyz/openbmc_project/sensors/fan_tach/FAN1_TACH_OL_SPEED_RPM|/xyz/openbmc_project/sensors/fan_tach/FAN2_TACH_IL_SPEED_RPM|/xyz/openbmc_project/sensors/fan_tach/FAN2_TACH_OL_SPEED_RPM|/xyz/openbmc_project/sensors/fan_tach/FAN3_TACH_IL_SPEED_RPM|/xyz/openbmc_project/sensors/fan_tach/FAN3_TACH_OL_SPEED_RPM|/xyz/openbmc_project/sensors/fan_tach/FAN4_TACH_IL_SPEED_RPM|/xyz/openbmc_project/sensors/fan_tach/FAN4_TACH_OL_SPEED_RPM": {
         "originOfCondition": "/xyz/openbmc_project/inventory/system/board/PDB_L",
         "afid": 12269,
-        "description": "PDB_L ReadingBelowFatalThreshold",
+        "description": "PDB_L ReadingBelowUpperFatalThreshold",
         "redfishMapping": "/redfish/v1/Chassis/FAN4"
       },
       "SENSOR_NAME=/xyz/openbmc_project/sensors/current/PDB_L_P*_CURR_A": {
         "originOfCondition": "/xyz/openbmc_project/inventory/system/board/PDB_L",
         "afid": 12273,
-        "description": "PDB_L ReadingBelowFatalThreshold",
+        "description": "PDB_L ReadingBelowUpperFatalThreshold",
         "redfishMapping": "/redfish/v1/Chassis/PDB_L"
       },
       "SENSOR_NAME=/xyz/openbmc_project/sensors/power/PDB_L_P50V_HSC*_PWR_W": {
         "originOfCondition": "/xyz/openbmc_project/inventory/system/board/PDB_L",
         "afid": 12272,
-        "description": "PDB_L ReadingBelowFatalThreshold",
+        "description": "PDB_L ReadingBelowUpperFatalThreshold",
         "redfishMapping": "/redfish/v1/Chassis/PDB_L"
       },
       "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/PDB_L_*_TEMP_C": {
         "originOfCondition": "/xyz/openbmc_project/inventory/system/board/PDB_L",
         "afid": 12270,
-        "description": "PDB_L ReadingBelowFatalThreshold",
+        "description": "PDB_L ReadingBelowUpperFatalThreshold",
         "redfishMapping": "/redfish/v1/Chassis/PDB_L"
       },
       "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/PDB_L_P*_VOLT_V": {
         "originOfCondition": "/xyz/openbmc_project/inventory/system/board/PDB_L",
         "afid": 12271,
-        "description": "PDB_L ReadingBelowFatalThreshold",
+        "description": "PDB_L ReadingBelowUpperFatalThreshold",
         "redfishMapping": "/redfish/v1/Chassis/PDB_L"
       },
       "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/PDB_R_*_VOLT_V": {
         "originOfCondition": "/xyz/openbmc_project/inventory/system/board/PDB_R",
         "afid": 12277,
-        "description": "PDB_R ReadingBelowFatalThreshold",
+        "description": "PDB_R ReadingBelowUpperFatalThreshold",
         "redfishMapping": "/redfish/v1/Chassis/PDB_R"
       },
       "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/PDB_R_*_TEMP_C": {
         "originOfCondition": "/xyz/openbmc_project/inventory/system/board/PDB_R",
         "afid": 12276,
-        "description": "PDB_R ReadingBelowFatalThreshold",
+        "description": "PDB_R ReadingBelowUpperFatalThreshold",
         "redfishMapping": "/redfish/v1/Chassis/PDB_R"
       },
       "SENSOR_NAME=/xyz/openbmc_project/sensors/fan_tach/FAN5_TACH_IL_SPEED_RPM|/xyz/openbmc_project/sensors/fan_tach/FAN5_TACH_OL_SPEED_RPM|/xyz/openbmc_project/sensors/fan_tach/FAN6_TACH_IL_SPEED_RPM|/xyz/openbmc_project/sensors/fan_tach/FAN6_TACH_OL_SPEED_RPM|/xyz/openbmc_project/sensors/fan_tach/FAN7_TACH_IL_SPEED_RPM|/xyz/openbmc_project/sensors/fan_tach/FAN7_TACH_OL_SPEED_RPM|/xyz/openbmc_project/sensors/fan_tach/FAN8_TACH_IL_SPEED_RPM|/xyz/openbmc_project/sensors/fan_tach/FAN8_TACH_OL_SPEED_RPM": {
         "originOfCondition": "/xyz/openbmc_project/inventory/system/board/PDB_R",
         "afid": 12274,
-        "description": "PDB_R ReadingBelowFatalThreshold",
+        "description": "PDB_R ReadingBelowUpperFatalThreshold",
         "redfishMapping": "/redfish/v1/Chassis/FAN8"
       },
       "SENSOR_NAME=/xyz/openbmc_project/sensors/current/PDB_R_P*_CURR_A": {
         "originOfCondition": "/xyz/openbmc_project/inventory/system/board/PDB_R",
         "afid": 12275,
-        "description": "PDB_R ReadingBelowFatalThreshold",
+        "description": "PDB_R ReadingBelowUpperFatalThreshold",
         "redfishMapping": "/redfish/v1/Chassis/PDB_R"
       },
       "SENSOR_NAME=/xyz/openbmc_project/sensors/power/PDB_R_P50V_HSC*_PWR_W": {
         "originOfCondition": "/xyz/openbmc_project/inventory/system/board/PDB_R",
         "afid": 12278,
-        "description": "PDB_R ReadingBelowFatalThreshold",
+        "description": "PDB_R ReadingBelowUpperFatalThreshold",
         "redfishMapping": "/redfish/v1/Chassis/PDB_R"
       }
     },
@@ -3064,222 +3064,222 @@
       "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/SCM_P*_VOLT_V": {
         "originOfCondition": "/xyz/openbmc_project/inventory/system/board/SCM",
         "afid": 12284,
-        "description": "SCM ReadingBelowFatalThreshold",
+        "description": "SCM ReadingBelowUpperFatalThreshold",
         "redfishMapping": "/redfish/v1/Chassis/SCM"
       },
       "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/INLET_SCM_TEMP_C|/xyz/openbmc_project/sensors/temperature/SCM_TEMP_C": {
         "originOfCondition": "/xyz/openbmc_project/inventory/system/board/SCM",
         "afid": 12283,
-        "description": "SCM ReadingBelowFatalThreshold",
+        "description": "SCM ReadingBelowUpperFatalThreshold",
         "redfishMapping": "/redfish/v1/Chassis/SCM"
       },
       "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/MB_*_VOLT_V": {
         "originOfCondition": "/xyz/openbmc_project/inventory/system/board/MB",
         "afid": 12280,
-        "description": "MB ReadingBelowFatalThreshold",
+        "description": "MB ReadingBelowUpperFatalThreshold",
         "redfishMapping": "/redfish/v1/Chassis/MB"
       },
       "SENSOR_NAME=/xyz/openbmc_project/sensors/current/MB_VR_CPU_PVDD*_P0_CURR_A": {
         "originOfCondition": "/xyz/openbmc_project/inventory/system/board/MB",
         "afid": 12282,
-        "description": "MB ReadingBelowFatalThreshold",
+        "description": "MB ReadingBelowUpperFatalThreshold",
         "redfishMapping": "/redfish/v1/Chassis/MB"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/MB_*_PWR_W": {
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/MB_*_PWR_W|/xyz/openbmc_project/sensors/power/TRAY_*_PWR_W": {
         "originOfCondition": "/xyz/openbmc_project/inventory/system/board/MB",
         "afid": 12281,
-        "description": "MB ReadingBelowFatalThreshold",
+        "description": "MB ReadingBelowUpperFatalThreshold",
         "redfishMapping": "/redfish/v1/Chassis/MB"
       },
       "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/MB_*_TEMP_C|/xyz/openbmc_project/sensors/temperature/E1S*_TEMP_C": {
         "originOfCondition": "/xyz/openbmc_project/inventory/system/board/MB",
         "afid": 12279,
-        "description": "MB ReadingBelowFatalThreshold",
+        "description": "MB ReadingBelowUpperFatalThreshold",
         "redfishMapping": "/redfish/v1/Chassis/MB"
       },
       "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/BRB_L_*_TEMP_C": {
         "originOfCondition": "/xyz/openbmc_project/inventory/system/board/BRB_L",
         "afid": 12267,
-        "description": "BRB_L ReadingBelowFatalThreshold",
+        "description": "BRB_L ReadingBelowUpperFatalThreshold",
         "redfishMapping": "/redfish/v1/Chassis/BRB_L"
       },
       "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/NIC0_*_C": {
         "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_0",
         "afid": 12354,
-        "description": "OCP_NIC_0 ReadingBelowFatalThreshold",
+        "description": "OCP_NIC_0 ReadingBelowUpperFatalThreshold",
         "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_0"
       },
       "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/NIC1_*_C": {
         "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_1",
         "afid": 12351,
-        "description": "OCP_NIC_1 ReadingBelowFatalThreshold",
+        "description": "OCP_NIC_1 ReadingBelowUpperFatalThreshold",
         "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_1"
       },
       "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/NIC3_*_C": {
         "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_3",
         "afid": 12351,
-        "description": "OCP_NIC_3 ReadingBelowFatalThreshold",
+        "description": "OCP_NIC_3 ReadingBelowUpperFatalThreshold",
         "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_3"
       },
       "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/NIC5_*_C": {
         "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_5",
         "afid": 12351,
-        "description": "OCP_NIC_5 ReadingBelowFatalThreshold",
+        "description": "OCP_NIC_5 ReadingBelowUpperFatalThreshold",
         "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_5"
       },
       "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/NIC7_*_C": {
         "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_7",
         "afid": 12351,
-        "description": "OCP_NIC_7 ReadingBelowFatalThreshold",
+        "description": "OCP_NIC_7 ReadingBelowUpperFatalThreshold",
         "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_7"
       },
       "SENSOR_NAME=/xyz/openbmc_project/sensors/power/NIC0_*_PWR_W": {
         "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_0",
         "afid": 12353,
-        "description": "OCP_NIC_0 ReadingBelowFatalThreshold",
+        "description": "OCP_NIC_0 ReadingBelowUpperFatalThreshold",
         "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_0"
       },
       "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/NIC0_*_VOLT_V": {
         "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_0",
         "afid": 12355,
-        "description": "OCP_NIC_0 ReadingBelowFatalThreshold",
+        "description": "OCP_NIC_0 ReadingBelowUpperFatalThreshold",
         "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_0"
       },
       "SENSOR_NAME=/xyz/openbmc_project/sensors/power/NIC1_*_PWR_W": {
         "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_1",
         "afid": 12350,
-        "description": "OCP_NIC_1 ReadingBelowFatalThreshold",
+        "description": "OCP_NIC_1 ReadingBelowUpperFatalThreshold",
         "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_1"
       },
       "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/NIC1_*_VOLT_V": {
         "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_1",
         "afid": 12352,
-        "description": "OCP_NIC_1 ReadingBelowFatalThreshold",
+        "description": "OCP_NIC_1 ReadingBelowUpperFatalThreshold",
         "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_1"
       },
       "SENSOR_NAME=/xyz/openbmc_project/sensors/power/NIC3_*_PWR_W": {
         "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_3",
         "afid": 12350,
-        "description": "OCP_NIC_3 ReadingBelowFatalThreshold",
+        "description": "OCP_NIC_3 ReadingBelowUpperFatalThreshold",
         "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_3"
       },
       "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/NIC3_*_VOLT_V": {
         "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_3",
         "afid": 12352,
-        "description": "OCP_NIC_3 ReadingBelowFatalThreshold",
+        "description": "OCP_NIC_3 ReadingBelowUpperFatalThreshold",
         "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_3"
       },
       "SENSOR_NAME=/xyz/openbmc_project/sensors/power/NIC5_*_PWR_W": {
         "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_5",
         "afid": 12350,
-        "description": "OCP_NIC_5 ReadingBelowFatalThreshold",
+        "description": "OCP_NIC_5 ReadingBelowUpperFatalThreshold",
         "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_5"
       },
       "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/NIC5_*_VOLT_V": {
         "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_5",
         "afid": 12352,
-        "description": "OCP_NIC_5 ReadingBelowFatalThreshold",
+        "description": "OCP_NIC_5 ReadingBelowUpperFatalThreshold",
         "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_5"
       },
       "SENSOR_NAME=/xyz/openbmc_project/sensors/power/NIC7_*_PWR_W": {
         "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_7",
         "afid": 12350,
-        "description": "OCP_NIC_7 ReadingBelowFatalThreshold",
+        "description": "OCP_NIC_7 ReadingBelowUpperFatalThreshold",
         "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_7"
       },
       "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/NIC7_*_VOLT_V": {
         "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_7",
         "afid": 12352,
-        "description": "OCP_NIC_7 ReadingBelowFatalThreshold",
+        "description": "OCP_NIC_7 ReadingBelowUpperFatalThreshold",
         "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_7"
       },
       "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/BRB_R_*_TEMP_C": {
         "originOfCondition": "/xyz/openbmc_project/inventory/system/board/BRB_R",
         "afid": 12268,
-        "description": "BRB_R ReadingBelowFatalThreshold",
+        "description": "BRB_R ReadingBelowUpperFatalThreshold",
         "redfishMapping": "/redfish/v1/Chassis/BRB_R"
       },
       "SENSOR_NAME=/xyz/openbmc_project/sensors/fan_tach/FAN0_TACH_IL_SPEED_RPM|/xyz/openbmc_project/sensors/fan_tach/FAN0_TACH_OL_SPEED_RPM|/xyz/openbmc_project/sensors/fan_tach/FAN1_TACH_IL_SPEED_RPM|/xyz/openbmc_project/sensors/fan_tach/FAN1_TACH_OL_SPEED_RPM|/xyz/openbmc_project/sensors/fan_tach/FAN2_TACH_IL_SPEED_RPM|/xyz/openbmc_project/sensors/fan_tach/FAN2_TACH_OL_SPEED_RPM|/xyz/openbmc_project/sensors/fan_tach/FAN3_TACH_IL_SPEED_RPM|/xyz/openbmc_project/sensors/fan_tach/FAN3_TACH_OL_SPEED_RPM|/xyz/openbmc_project/sensors/fan_tach/FAN4_TACH_IL_SPEED_RPM|/xyz/openbmc_project/sensors/fan_tach/FAN4_TACH_OL_SPEED_RPM": {
         "originOfCondition": "/xyz/openbmc_project/inventory/system/board/PDB_L",
         "afid": 12269,
-        "description": "PDB_L ReadingBelowFatalThreshold",
+        "description": "PDB_L ReadingBelowUpperFatalThreshold",
         "redfishMapping": "/redfish/v1/Chassis/FAN4"
       },
       "SENSOR_NAME=/xyz/openbmc_project/sensors/current/PDB_L_P*_CURR_A": {
         "originOfCondition": "/xyz/openbmc_project/inventory/system/board/PDB_L",
         "afid": 12273,
-        "description": "PDB_L ReadingBelowFatalThreshold",
+        "description": "PDB_L ReadingBelowUpperFatalThreshold",
         "redfishMapping": "/redfish/v1/Chassis/PDB_L"
       },
       "SENSOR_NAME=/xyz/openbmc_project/sensors/power/PDB_L_P50V_HSC*_PWR_W": {
         "originOfCondition": "/xyz/openbmc_project/inventory/system/board/PDB_L",
         "afid": 12272,
-        "description": "PDB_L ReadingBelowFatalThreshold",
+        "description": "PDB_L ReadingBelowUpperFatalThreshold",
         "redfishMapping": "/redfish/v1/Chassis/PDB_L"
       },
       "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/PDB_L_*_TEMP_C": {
         "originOfCondition": "/xyz/openbmc_project/inventory/system/board/PDB_L",
         "afid": 12270,
-        "description": "PDB_L ReadingBelowFatalThreshold",
+        "description": "PDB_L ReadingBelowUpperFatalThreshold",
         "redfishMapping": "/redfish/v1/Chassis/PDB_L"
       },
       "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/PDB_L_P*_VOLT_V": {
         "originOfCondition": "/xyz/openbmc_project/inventory/system/board/PDB_L",
         "afid": 12271,
-        "description": "PDB_L ReadingBelowFatalThreshold",
+        "description": "PDB_L ReadingBelowUpperFatalThreshold",
         "redfishMapping": "/redfish/v1/Chassis/PDB_L"
       },
       "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/PDB_R_*_VOLT_V": {
         "originOfCondition": "/xyz/openbmc_project/inventory/system/board/PDB_R",
         "afid": 12277,
-        "description": "PDB_R ReadingBelowFatalThreshold",
+        "description": "PDB_R ReadingBelowUpperFatalThreshold",
         "redfishMapping": "/redfish/v1/Chassis/PDB_R"
       },
       "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/PDB_R_*_TEMP_C": {
         "originOfCondition": "/xyz/openbmc_project/inventory/system/board/PDB_R",
         "afid": 12276,
-        "description": "PDB_R ReadingBelowFatalThreshold",
+        "description": "PDB_R ReadingBelowUpperFatalThreshold",
         "redfishMapping": "/redfish/v1/Chassis/PDB_R"
       },
       "SENSOR_NAME=/xyz/openbmc_project/sensors/fan_tach/FAN5_TACH_IL_SPEED_RPM|/xyz/openbmc_project/sensors/fan_tach/FAN5_TACH_OL_SPEED_RPM|/xyz/openbmc_project/sensors/fan_tach/FAN6_TACH_IL_SPEED_RPM|/xyz/openbmc_project/sensors/fan_tach/FAN6_TACH_OL_SPEED_RPM|/xyz/openbmc_project/sensors/fan_tach/FAN7_TACH_IL_SPEED_RPM|/xyz/openbmc_project/sensors/fan_tach/FAN7_TACH_OL_SPEED_RPM|/xyz/openbmc_project/sensors/fan_tach/FAN8_TACH_IL_SPEED_RPM|/xyz/openbmc_project/sensors/fan_tach/FAN8_TACH_OL_SPEED_RPM": {
         "originOfCondition": "/xyz/openbmc_project/inventory/system/board/PDB_R",
         "afid": 12274,
-        "description": "PDB_R ReadingBelowFatalThreshold",
+        "description": "PDB_R ReadingBelowUpperFatalThreshold",
         "redfishMapping": "/redfish/v1/Chassis/FAN8"
       },
       "SENSOR_NAME=/xyz/openbmc_project/sensors/current/PDB_R_P*_CURR_A": {
         "originOfCondition": "/xyz/openbmc_project/inventory/system/board/PDB_R",
         "afid": 12275,
-        "description": "PDB_R ReadingBelowFatalThreshold",
+        "description": "PDB_R ReadingBelowUpperFatalThreshold",
         "redfishMapping": "/redfish/v1/Chassis/PDB_R"
       },
       "SENSOR_NAME=/xyz/openbmc_project/sensors/power/PDB_R_P50V_HSC*_PWR_W": {
         "originOfCondition": "/xyz/openbmc_project/inventory/system/board/PDB_R",
         "afid": 12278,
-        "description": "PDB_R ReadingBelowFatalThreshold",
+        "description": "PDB_R ReadingBelowUpperFatalThreshold",
         "redfishMapping": "/redfish/v1/Chassis/PDB_R"
       }
     },
     "xyz.openbmc_project.Software.Update.ActivateFailed": {
-      "TARGET_NAME=Anacapa_SCM_CPLD": {
+      "TARGET_NAME=/xyz/openbmc_project/software/Anacapa_SCM_CPLD_*": {
         "originOfCondition": "/xyz/openbmc_project/inventory/system/board/SCM",
         "afid": 12001,
         "description": "SCM ActivateFailed",
         "redfishMapping": "/redfish/v1/Chassis/SCM"
       },
-      "TARGET_NAME=Anacapa_LBB_*": {
+      "TARGET_NAME=/xyz/openbmc_project/software/Anacapa_LBB_*": {
         "originOfCondition": "/xyz/openbmc_project/inventory/system/board/BRB_L",
         "afid": 12002,
         "description": "BRB_L ActivateFailed",
         "redfishMapping": "/redfish/v1/Chassis/BRB_L"
       },
-      "TARGET_NAME=Anacapa_RBB_*": {
+      "TARGET_NAME=/xyz/openbmc_project/software/Anacapa_RBB_*": {
         "originOfCondition": "/xyz/openbmc_project/inventory/system/board/BRB_R",
         "afid": 12003,
         "description": "BRB_R ActivateFailed",
         "redfishMapping": "/redfish/v1/Chassis/BRB_R"
       },
-      "TARGET_NAME=Anacapa_BIOS|Anacapa_MB_CPLD|Anacapa_MB_VR_pvdd18_s5_p0|Anacapa_MB_VR_pvdd33_s5_p0|Anacapa_MB_VR_pvddcr_cpu0_p0|Anacapa_MB_VR_pvddcr_cpu1_p0|Anacapa_MB_VR_pvddcr_soc_p0": {
+      "TARGET_NAME=/xyz/openbmc_project/software/Anacapa_BIOS_*|/xyz/openbmc_project/software/Anacapa_MB_CPLD_*|/xyz/openbmc_project/software/Anacapa_MB_VR_pvdd18_s5_p0_*|/xyz/openbmc_project/software/Anacapa_MB_VR_pvdd33_s5_p0_*|/xyz/openbmc_project/software/Anacapa_MB_VR_pvddcr_cpu0_p0_*|/xyz/openbmc_project/software/Anacapa_MB_VR_pvddcr_cpu1_p0_*|/xyz/openbmc_project/software/Anacapa_MB_VR_pvddcr_soc_p0_*": {
         "originOfCondition": "/xyz/openbmc_project/inventory/system/board/MB",
         "afid": 12004,
         "description": "MB ActivateFailed",
@@ -3291,25 +3291,25 @@
         "description": "OCP_NIC_0 ActivateFailed",
         "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_0"
       },
-      "TARGET_NAME=OCP_NIC_1": {
+      "TARGET_NAME=/xyz/openbmc_project/software/PLDM_Device_Firmware_Device_9_*": {
         "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_1",
         "afid": 12294,
         "description": "OCP_NIC_1 ActivateFailed",
         "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_1"
       },
-      "TARGET_NAME=OCP_NIC_3": {
+      "TARGET_NAME=/xyz/openbmc_project/software/PLDM_Device_Firmware_Device_11_*": {
         "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_3",
         "afid": 12294,
         "description": "OCP_NIC_3 ActivateFailed",
         "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_3"
       },
-      "TARGET_NAME=OCP_NIC_5": {
+      "TARGET_NAME=/xyz/openbmc_project/software/PLDM_Device_Firmware_Device_13_*": {
         "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_5",
         "afid": 12294,
         "description": "OCP_NIC_5 ActivateFailed",
         "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_5"
       },
-      "TARGET_NAME=OCP_NIC_7": {
+      "TARGET_NAME=/xyz/openbmc_project/software/PLDM_Device_Firmware_Device_15_*": {
         "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_7",
         "afid": 12294,
         "description": "OCP_NIC_7 ActivateFailed",
@@ -3320,24 +3320,102 @@
       "EVENT=PSB Event(EF000022) P0: BIOS signing key entry not found|PSB Event(EF00003E) P0: Error reading fuse information on one P0 IOD|PSB Event(EF00006F) P0: OEM BIOS Signing Key Usage flag violation|PSB Event(EF000078) P0: BIOS RTM Signature entry not found|PSB Event(EF000079) P0: BIOS copy to DRAM failed|PSB Event(EF00007A) P0: BIOS RTM Signature verification failed|PSB Event(EF00007B) P0: OEM BIOS Signing Key failed signature verification|PSB Event(EF00007C) P0: Platform Vendor ID and/or Model ID binding violation on one P0 IOD|PSB Event(EF00007D) P0: BIOS Copy bit is unset for reset image|PSB Event(EF00007E) P0: Requested fuse is already blown; reblow will cause ASIC malfunction|PSB Event(EF00007F) P0: Error with actual fusing operation on one P0 IOD": {
         "originOfCondition": "/xyz/openbmc_project/inventory/system/board/MB",
         "afid": 12356,
-        "description": "MB UnifiedSELEvent",
+        "description": "MB PSBEventP0",
         "redfishMapping": "/redfish/v1/Chassis/MB"
       },
       "EVENT=PSB Event(EF00008*tion on one P1 IOD": {
         "originOfCondition": "/xyz/openbmc_project/inventory/system/board/MB",
         "afid": 12357,
-        "description": "MB UnifiedSELEvent",
+        "description": "MB PSBEventP1",
+        "redfishMapping": "/redfish/v1/Chassis/MB"
+      },
+      "EVENT=SEL Entry: FRU: 1, Record: Facebook Unified SEL (0xFB), GeneralInfo: POST(0x28), POST Failure Event: System PXE boot fail*": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/MB",
+        "afid": 12361,
+        "description": "MB PXEBootFail reported by BIOS",
+        "redfishMapping": "/redfish/v1/Chassis/MB"
+      },
+      "EVENT=SEL Entry: FRU: 1, Record: Facebook Unified SEL (0xFB), GeneralInfo: POST(0x28), POST Failure Event: TPM Self-Test Fail*": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/MB",
+        "afid": 12362,
+        "description": "MB TPMSelfTestFail reported by BIOS",
+        "redfishMapping": "/redfish/v1/Chassis/MB"
+      },
+      "EVENT=SEL Entry: FRU: 1, Record: Facebook Unified SEL (0xFB), GeneralInfo: POST(0x28), POST Failure Event: Boot Drive failure*": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/MB",
+        "afid": 12363,
+        "description": "MB BootDriveFailure reported by BIOS",
+        "redfishMapping": "/redfish/v1/Chassis/MB"
+      },
+      "EVENT=SEL Entry: FRU: 1, Record: Facebook Unified SEL (0xFB), GeneralInfo: POST(0x28), POST Failure Event: Data Drive failure*": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/MB",
+        "afid": 12364,
+        "description": "MB DataDriveFailure reported by BIOS",
+        "redfishMapping": "/redfish/v1/Chassis/MB"
+      },
+      "EVENT=SEL Entry: FRU: 1, Record: Facebook Unified SEL (0xFB), GeneralInfo: POST(0x28), POST Failure Event: Received invalid boot order request from BMC*": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/MB",
+        "afid": 12365,
+        "description": "MB InvalidBootOrderRequest reported by BIOS",
+        "redfishMapping": "/redfish/v1/Chassis/MB"
+      },
+      "EVENT=SEL Entry: FRU: 1, Record: Facebook Unified SEL (0xFB), GeneralInfo: POST(0x28), POST Failure Event: System HTTP boot fail*": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/MB",
+        "afid": 12366,
+        "description": "MB HTTPBootFail reported by BIOS",
+        "redfishMapping": "/redfish/v1/Chassis/MB"
+      },
+      "EVENT=SEL Entry: FRU: 1, Record: Facebook Unified SEL (0xFB), GeneralInfo: POST(0x28), POST Failure Event: Password cleared by jumper*": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/MB",
+        "afid": 12367,
+        "description": "MB PasswordClearedByJumper reported by BIOS",
+        "redfishMapping": "/redfish/v1/Chassis/MB"
+      },
+      "EVENT=SEL Entry: FRU: 1, Record: Facebook Unified SEL (0xFB), GeneralInfo: POST(0x28), POST Failure Event: DXE FV check failure*": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/MB",
+        "afid": 12368,
+        "description": "MB DXEFVCheckFailure reported by BIOS",
+        "redfishMapping": "/redfish/v1/Chassis/MB"
+      },
+      "EVENT=SEL Entry: FRU: 1, Record: Facebook Unified SEL (0xFB), GeneralInfo: POST(0x28), POST Failure Event: AMD ABL failure, ABL Error Code*": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/MB",
+        "afid": 12369,
+        "description": "MB ABLFailure reported by BIOS",
+        "redfishMapping": "/redfish/v1/Chassis/MB"
+      },
+      "EVENT=SEL Entry: FRU: 1, Record: Facebook Unified SEL (0xFB), GeneralInfo: POST(0x28), POST Failure Event: BIOS fails to get the certificate from BMC*": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/MB",
+        "afid": 12370,
+        "description": "MB BIOSGetCertificateFail reported by BIOS",
+        "redfishMapping": "/redfish/v1/Chassis/MB"
+      },
+      "EVENT=SEL Entry: FRU: 1, Record: Facebook Unified SEL (0xFB), GeneralInfo: POST(0x28), POST Failure Event: CMOS/NVRAM configuration cleared*": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/MB",
+        "afid": 12371,
+        "description": "MB CMOSNVRAMCleared reported by BIOS",
+        "redfishMapping": "/redfish/v1/Chassis/MB"
+      },
+      "EVENT=SEL Entry: FRU: 1, Record: Facebook Unified SEL (0xFB), GeneralInfo: MemErr(0x21)*|SEL Entry: FRU: 1, Record: Facebook Unified SEL (0xFB), GeneralInfo: MemEvent(0x2A)*": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/MB",
+        "afid": 12372,
+        "description": "MB MemoryEvent reported by BIOS",
+        "redfishMapping": "/redfish/v1/Chassis/MB"
+      },
+      "EVENT=SEL Entry: FRU: 1, Record: Facebook Unified SEL (0xFB), GeneralInfo: PPREvent(0x2D)*": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/MB",
+        "afid": 12373,
+        "description": "MB PPREvent reported by BIOS",
         "redfishMapping": "/redfish/v1/Chassis/MB"
       }
     },
     "xyz.openbmc_project.State.Thermal.DeviceOverOperatingTemperatureFault": {
-      "Device=/xyz/openbmc_project/State/Thermal/amc": {
+      "DEVICE=/xyz/openbmc_project/State/Thermal/amc": {
         "originOfCondition": "/xyz/openbmc_project/inventory/system/board/AMD_AMC",
         "afid": 12358,
         "description": "AMD_AMC DeviceOverOperatingTemperatureFault",
         "redfishMapping": "/redfish/v1/Chassis/AMD_AMC"
       },
-      "Device=/xyz/openbmc_project/State/Thermal/cpu0": {
+      "DEVICE=/xyz/openbmc_project/State/Thermal/cpu0": {
         "originOfCondition": "/xyz/openbmc_project/inventory/system/board/MB",
         "afid": 12359,
         "description": "MB DeviceOverOperatingTemperatureFault",
@@ -3345,7 +3423,7 @@
       }
     },
     "xyz.openbmc_project.State.SMC.SMCFailed": {
-      "Identifier=/xyz/openbmc_project/inventory/system/board/AMD_AMC": {
+      "IDENTIFIER=/xyz/openbmc_project/inventory/system/board/AMD_AMC": {
         "originOfCondition": "/xyz/openbmc_project/inventory/system/board/AMD_AMC",
         "afid": 12360,
         "description": "AMD_AMC SMCFailed",

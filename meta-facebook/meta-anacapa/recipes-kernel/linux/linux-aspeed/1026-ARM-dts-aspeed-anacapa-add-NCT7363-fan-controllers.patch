@@ -24,9 +24,9 @@ index 6c5acf9cf85e..e5c2371de8a7 100644
  				ti,mode = /bits/ 8 <1>;
  			};
  
-+			fanctl1: fan-controller@21 {
++			fanctl1: fan-controller@20 {
 +				compatible = "nuvoton,nct7363";
-+				reg = <0x21>;
++				reg = <0x20>;
 +				#pwm-cells = <2>;
 +
 +				fan-9 {
@@ -70,9 +70,9 @@ index 6c5acf9cf85e..e5c2371de8a7 100644
  					"LPDB_PWRGD_P50V_HSC5_SYS_R","";
  			};
  
-+			fanctl0: fan-controller@23 {
++			fanctl0: fan-controller@20 {
 +				compatible = "nuvoton,nct7363";
-+				reg = <0x23>;
++				reg = <0x20>;
 +				#pwm-cells = <2>;
 +
 +				fan-9 {

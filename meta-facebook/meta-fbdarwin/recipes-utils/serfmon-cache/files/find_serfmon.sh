@@ -34,8 +34,55 @@ SERFMON_CACHE="/mnt/data1/.serfmon.txt"
 MACMON_CACHE="/mnt/data1/.macmon.txt"
 CHASSIS_EEPROM_CACHE="/mnt/data1/.chassis_eeprom"
 META_EEPROM_CACHE="/mnt/data1/.chassis_meta_eeprom"
-SERFMON_REGEX="\!serfmon\:.*\:.*\:.*$"
-MACMON_REGEX="\!macmon\:.*\:.*\:.*$"
+# Strict formats: !serfmon:<len>:<serial>:<xor> and !macmon:12:<mac>:<xor>.
+# Kernel messages from the x86 can be interleaved with these strings on the
+# console, so never accept anything outside these character classes. Matches
+# are further validated (length and checksum) by is_valid_mon_string.
+SERFMON_REGEX='!serfmon:[0-9]+:[A-Za-z0-9]+:[0-9]+'
+MACMON_REGEX='!macmon:12:[0-9A-Fa-f]{12}:[0-9]+'
+
+is_valid_mon_string() {
+    # Validate a "!<name>:<len>:<payload>:<xor>" string as emitted by the x86:
+    # <len> must equal the payload length and <xor> must equal the XOR of the
+    # payload's character codes. Returns 0 if valid.
+    # Carriage returns and trailing whitespace from the serial console are
+    # ignored: caches written by older versions of this script end in "\r".
+    local str="${1//$'\r'/}"
+    local payload_len payload checksum calc i char_val
+
+    str="${str%"${str##*[![:space:]]}"}"
+
+    if [[ ! "$str" =~ ^!(serfmon|macmon):([0-9]+):([A-Za-z0-9]+):([0-9]+)$ ]]; then
+        return 1
+    fi
+    payload_len="${BASH_REMATCH[2]}"
+    payload="${BASH_REMATCH[3]}"
+    checksum="${BASH_REMATCH[4]}"
+
+    if [ "${#payload}" -ne "$((10#$payload_len))" ]; then
+        return 1
+    fi
+
+    calc=0
+    for (( i=0; i<${#payload}; i++ )); do
+        printf -v char_val "%d" "'${payload:$i:1}"
+        calc=$((calc ^ char_val))
+    done
+    [ "$calc" -eq "$((10#$checksum))" ]
+}
+
+discard_invalid_cache() {
+    # Remove a cached string that fails validation (e.g. written by an older
+    # version of this script that accepted interleaved console noise).
+    # Returns 0 if the cache file was discarded.
+    local cache_file="$1"
+    if [ -f "$cache_file" ] && ! is_valid_mon_string "$(cat "$cache_file")"; then
+        echo "Discarding invalid cache $cache_file: $(cat "$cache_file")"
+        rm -f "$cache_file"
+        return 0
+    fi
+    return 1
+}
 
 crc16_ccitt() {
     # Calculate CRC16-CCITT for the given bytes as specified in
@@ -169,8 +216,17 @@ maybe_update_cache() {
     cache_updated=0
 
     if grep -qE "$regex" "$MTERM_LOGFILE"; then
-        # Detect if string found in mTerm log
-        read_value="$(grep -oE "$regex" "$MTERM_LOGFILE" | tail -n 1)"
+        # Use the most recent string in the mTerm log that passes validation;
+        # ignore matches corrupted by interleaved console output.
+        read_value=""
+        while IFS= read -r candidate; do
+            if is_valid_mon_string "$candidate"; then
+                read_value="$candidate"
+            fi
+        done < <(grep -oE "$regex" "$MTERM_LOGFILE")
+        if [ -z "$read_value" ]; then
+            return
+        fi
 
         # Read cached string from eMMC
         if [ -f "$cache_file" ]; then
@@ -190,6 +246,15 @@ maybe_update_cache() {
         fi
     fi
 }
+
+# Drop cached strings that fail validation, so a corrupted MAC is not baked
+# into the chassis EEPROM again on every start. The existing chassis EEPROM
+# is deliberately left in place: after a BMC-only reboot the mTerm log may not
+# contain a serfmon string until the x86 reboots, and removing the EEPROM
+# would break weutil (and the DHCP vendor options) until then. The main loop
+# replaces the caches and rebuilds the EEPROM once valid strings are seen.
+discard_invalid_cache "$SERFMON_CACHE"
+discard_invalid_cache "$MACMON_CACHE"
 
 # Print cached Serfmon/Macmon strings on starting service
 cached_serfmon=""

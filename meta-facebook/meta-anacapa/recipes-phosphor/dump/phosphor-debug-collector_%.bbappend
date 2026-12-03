@@ -4,6 +4,7 @@ SRC_URI:append = "\
     file://anacapa-info \
     file://ncsi-thor2 \
     file://amc-dreport \
+    file://amd-bulk-telemetry \
 "
 
 # For online debug, BMC OOB is unreachable (FBA-862). and ncsi-thor2 script
@@ -18,4 +19,6 @@ do_install:append() {
     install -m 0755 ${UNPACKDIR}/ncsi-thor2 ${S}/tools/dreport.d/plugins.d/
     # collect amc's dreport
     install -m 0755 ${UNPACKDIR}/amc-dreport ${S}/tools/dreport.d/plugins.d/
+    # collect AMD bulk telemetry from every AINIC
+    install -m 0755 ${UNPACKDIR}/amd-bulk-telemetry ${S}/tools/dreport.d/plugins.d/
 }

@@ -2,7 +2,7 @@ FILESEXTRAPATHS:prepend := "${THISDIR}/${PN}:"
 
 EXTRA_OEMESON:append = " \
     -Damd-event-log=enabled \
-    -Dmax-cper-raw-binary-size=65536 \
+    -Dmax-cper-raw-binary-size=262144 \
     -Druntime-metadata-plugin=xyz.openbmc_project.Logging.Extension.CPER.Processed \
 "
 

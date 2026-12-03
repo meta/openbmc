@@ -1,0 +1,48 @@
+# Copyright 2026-present Facebook. All Rights Reserved.
+#
+# This program file is free software; you can redistribute it and/or modify it
+# under the terms of the GNU General Public License as published by the
+# Free Software Foundation; version 2 of the License.
+#
+# This program is distributed in the hope that it will be useful, but WITHOUT
+# ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
+# FITNESS FOR A PARTICULAR PURPOSE.  See the GNU General Public License
+# for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with this program in a file named COPYING; if not, write to the
+# Free Software Foundation, Inc.,
+# 51 Franklin Street, Fifth Floor,
+# Boston, MA 02110-1301 USA
+#
+# FBDARWIN override of common configure-eth0.service.
+#
+# dhcp-id reads the x86 serial number through weutil, which on FBDARWIN parses
+# the virtual chassis EEPROM (/mnt/data1/.chassis_eeprom) that serfmon-cache
+# builds from the !serfmon/!macmon strings the x86 prints on its console.
+# That file may not exist yet at boot (e.g. first boot after an eMMC wipe, or
+# before the x86 has printed its serial), in which case running at a fixed
+# point in boot sends empty DHCP vendor options until the next reboot.
+#
+# So this unit is not started at a fixed point in boot. serfmon-cache
+# (find_serfmon.sh) starts it whenever the chassis EEPROM exists. A .path unit
+# watching /mnt/data1 does not work here: it implicitly requires
+# mnt-data1.mount, which fails at boot (fstab x-systemd.device-timeout=1)
+# before mount_data1.service mounts the eMMC.
+#
+[Unit]
+Description=Set up DHCP vendor options
+After=mount_data1.service serfmon-cache.service
+# If we are started before systemd-networkd (the common case: the chassis
+# EEPROM is already cached on eMMC), networkd picks up the vendor options on
+# its first DHCP request.
+Before=systemd-networkd.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/sh -c '/bin/sed -i \"s/VENDOR_SERIAL_HERE/$(/usr/local/bin/dhcp-id)/\" /etc/systemd/network/10-eth0.network'
+# If networkd is already running (we were started later in boot), restart it
+# so it re-requests DHCP with the vendor options. --no-block avoids a deadlock
+# with a pending networkd start job, which is ordered after this unit.
+ExecStartPost=/bin/systemctl --no-block try-restart systemd-networkd.service

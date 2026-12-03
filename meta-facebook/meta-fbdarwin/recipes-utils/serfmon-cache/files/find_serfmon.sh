@@ -84,6 +84,17 @@ discard_invalid_cache() {
     return 1
 }
 
+start_configure_eth0() {
+    # configure-eth0 writes the DHCP vendor options from dhcp-id, which needs
+    # the chassis EEPROM. Start it whenever the EEPROM exists. This is a no-op
+    # once it has run (RemainAfterExit=yes). A .path unit cannot be used: it
+    # would require mnt-data1.mount, which fails at boot (fstab
+    # x-systemd.device-timeout=1) before mount_data1.service mounts the eMMC.
+    if [ -f "$CHASSIS_EEPROM_CACHE" ]; then
+        systemctl --no-block start configure-eth0.service || true
+    fi
+}
+
 crc16_ccitt() {
     # Calculate CRC16-CCITT for the given bytes as specified in
     # https://srecord.sourceforge.net/crc16-ccitt.html#overview
@@ -202,6 +213,7 @@ create_dummy_chassis_eeprom() {
     fi
 
     mv $TMP $CHASSIS_EEPROM_CACHE
+    start_configure_eth0
 }
 
 maybe_update_cache() {
@@ -272,6 +284,8 @@ fi
 if [ "$cached_serfmon" != "" ] || [ "$cached_macmon" != "" ]; then
     create_dummy_chassis_eeprom
 fi
+# Also covers an EEPROM left from an earlier boot without cached strings.
+start_configure_eth0
 
 serfmon_updated=0
 macmon_updated=0

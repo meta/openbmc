@@ -18,4 +18,9 @@
 FILESEXTRAPATHS:prepend := "${THISDIR}/files:"
 
 SRC_URI += "file://10-eth0.network \
+            file://configure-eth0.service \
            "
+
+# configure-eth0.service (overridden in files/) has no [Install] section: it is
+# started by serfmon-cache once the virtual chassis EEPROM exists, rather than
+# at a fixed point in boot.

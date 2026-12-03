@@ -3658,9 +3658,7 @@
         {
             "begin": 37094,
             "length": 1,
-            "format": "FLOAT",
-            "precision": 0,
-            "scale": 1.0,
+            "format": "INTEGER",
             "name": "UPS_Pump_Rack_Fault_Information"
         },
         {
@@ -3893,9 +3891,7 @@
         {
             "begin": 37155,
             "length": 1,
-            "format": "FLOAT",
-            "precision": 0,
-            "scale": 1.0,
+            "format": "INTEGER",
             "name": "UPS_Fan_Rack_1_Fault_Information"
         },
         {
@@ -4127,9 +4123,7 @@
         {
             "begin": 37221,
             "length": 1,
-            "format": "FLOAT",
-            "precision": 0,
-            "scale": 1.0,
+            "format": "INTEGER",
             "name": "UPS_Fan_Rack_2_Fault_Information"
         },
         {

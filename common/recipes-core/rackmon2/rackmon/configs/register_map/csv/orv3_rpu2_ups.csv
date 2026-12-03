@@ -19,7 +19,7 @@ begin,length,keep,changes_only,flags_bit,flags_name,format,endian,interval,preci
 37091,1,,,,,FLOAT,,,0,,1,,UPS_Pump_Rack_Over_Temperature_Fault_Recovery_Value,DegreesC
 37092,1,,,,,FLOAT,,,0,,1,,UPS_Pump_Rack_Over_Temperature_Warning_Trigger_Value,DegreesC
 37093,1,,,,,FLOAT,,,0,,1,,UPS_Pump_Rack_Over_Temperature_Warning_Recovery_Value,DegreesC
-37094,1,,,,,FLOAT,,,0,,1,,UPS_Pump_Rack_Fault_Information,
+37094,1,,,,,INTEGER,,,,,,,UPS_Pump_Rack_Fault_Information,
 37095,1,,,,,FLOAT,,,0,,1,,UPS_Pump_Rack_Battery_Shutdown_Voltage,Volts
 37096,1,,,,,FLOAT,,,0,,1,,UPS_Pump_Rack_Battery_Low_Voltage,Volts
 37097,1,,,,,FLOAT,,,0,,1,,UPS_Pump_Rack_Battery_High_Voltage,Volts
@@ -48,7 +48,7 @@ begin,length,keep,changes_only,flags_bit,flags_name,format,endian,interval,preci
 37152,1,,,,,FLOAT,,,0,,1,,UPS_Fan_Rack_1_Over_Temperature_Fault_Recovery_Value,DegreesC
 37153,1,,,,,FLOAT,,,0,,1,,UPS_Fan_Rack_1_Over_Temperature_Warning_Trigger_Value,DegreesC
 37154,1,,,,,FLOAT,,,0,,1,,UPS_Fan_Rack_1_Over_Temperature_Warning_Recovery_Value,DegreesC
-37155,1,,,,,FLOAT,,,0,,1,,UPS_Fan_Rack_1_Fault_Information,
+37155,1,,,,,INTEGER,,,,,,,UPS_Fan_Rack_1_Fault_Information,
 37156,1,,,,,FLOAT,,,0,,1,,UPS_Fan_Rack_1_Battery_Shutdown_Voltage,Volts
 37157,1,,,,,FLOAT,,,0,,1,,UPS_Fan_Rack_1_Battery_Low_Voltage,Volts
 37158,1,,,,,FLOAT,,,0,,1,,UPS_Fan_Rack_1_Battery_High_Voltage,Volts
@@ -77,7 +77,7 @@ begin,length,keep,changes_only,flags_bit,flags_name,format,endian,interval,preci
 37218,1,,,,,FLOAT,,,0,,1,,UPS_Fan_Rack_2_Over_Temperature_Fault_Recovery_Value,DegreesC
 37219,1,,,,,FLOAT,,,0,,1,,UPS_Fan_Rack_2_Over_Temperature_Warning_Trigger_Value,DegreesC
 37220,1,,,,,FLOAT,,,0,,1,,UPS_Fan_Rack_2_Over_Temperature_Warning_Recovery_Value,DegreesC
-37221,1,,,,,FLOAT,,,0,,1,,UPS_Fan_Rack_2_Fault_Information,
+37221,1,,,,,INTEGER,,,,,,,UPS_Fan_Rack_2_Fault_Information,
 37222,1,,,,,FLOAT,,,0,,1,,UPS_Fan_Rack_2_Battery_Shutdown_Voltage,Volts
 37223,1,,,,,FLOAT,,,0,,1,,UPS_Fan_Rack_2_Battery_Low_Voltage,Volts
 37224,1,,,,,FLOAT,,,0,,1,,UPS_Fan_Rack_2_Battery_High_Voltage,Volts

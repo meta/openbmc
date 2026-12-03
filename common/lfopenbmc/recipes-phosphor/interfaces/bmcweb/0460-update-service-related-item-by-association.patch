@@ -1,0 +1,242 @@
+From dc46cd3b41e5244dc8b7687a89b732aa93ead7b9 Mon Sep 17 00:00:00 2001
+From: Alexander Hansen <alexander.hansen@9elements.com>
+Date: Wed, 13 Aug 2025 16:46:24 +0200
+Subject: [PATCH] update service: related item by association
+
+Use the ran_on and activated_on associations to expose linked chassis
+and managed systems as Redfish FirmwareInventory RelatedItem entries.
+
+Change-Id: I2057ef57c1d2fd9fc8a0d6951773a317632afc8d
+Signed-off-by: Alexander Hansen <alexander.hansen@9elements.com>
+Upstream-Status: Submitted [https://gerrit.openbmc.org/c/openbmc/bmcweb/+/82485/21]
+---
+
+diff --git a/redfish-core/lib/update_service.hpp b/redfish-core/lib/update_service.hpp
+index c8ba5d7..6cbc702 100644
+--- a/redfish-core/lib/update_service.hpp
++++ b/redfish-core/lib/update_service.hpp
+@@ -25,6 +25,7 @@
+ #include "task_messages.hpp"
+ #include "update_messages.hpp"
+ #include "utility.hpp"
++#include "utils/chassis_utils.hpp"
+ #include "utils/collection.hpp"
+ #include "utils/dbus_utils.hpp"
+ #include "utils/json_utils.hpp"
+@@ -1525,30 +1526,127 @@ inline void addRelatedItem(const std::shared_ptr<bmcweb::AsyncResp>& asyncResp,
+     asyncResp->res.jsonValue["RelatedItem@odata.count"] = relatedItem.size();
+ }
+ 
++inline void addRelatedItemSystem(
++    const std::shared_ptr<bmcweb::AsyncResp>& asyncResp,
++    const std::string_view systemName)
++{
++    if constexpr (!BMCWEB_EXPERIMENTAL_REDFISH_MULTI_COMPUTER_SYSTEM)
++    {
++        return;
++    }
++
++    addRelatedItem(asyncResp,
++                   boost::urls::format("/redfish/v1/Systems/{}", systemName));
++}
++
++inline void addRelatedItemChassis(
++    const std::shared_ptr<bmcweb::AsyncResp>& asyncResp,
++    const std::string_view chassisName)
++{
++    addRelatedItem(asyncResp,
++                   boost::urls::format("/redfish/v1/Chassis/{}", chassisName));
++}
++
++inline void addRelatedItemsFromAssociation(
++    const std::shared_ptr<bmcweb::AsyncResp>& asyncResp,
++    const std::string& swId, const boost::system::error_code& ec,
++    const dbus::utility::MapperGetSubTreeResponse& res)
++{
++    if (ec)
++    {
++        BMCWEB_LOG_DEBUG(
++            "Could not find related items for {} by association, ec = {}", swId,
++            ec);
++        return;
++    }
++
++    const constexpr std::string_view managedHostIntf =
++        "xyz.openbmc_project.Inventory.Decorator.ManagedHost";
++
++    BMCWEB_LOG_DEBUG("Found {} associated related items for {}", res.size(),
++                     swId);
++
++    for (const auto& [assocPath, serviceIntfMap] : res)
++    {
++        for (const auto& [_, interfaces] : serviceIntfMap)
++        {
++            const sdbusplus::object_path path(assocPath);
++
++            if (std::ranges::find_first_of(interfaces, chassisInterfaces) !=
++                interfaces.end())
++            {
++                addRelatedItemChassis(asyncResp, path.filename());
++            }
++
++            if (std::ranges::contains(interfaces, managedHostIntf))
++            {
++                addRelatedItemSystem(asyncResp, path.filename());
++            }
++        }
++    }
++}
++
++inline void getAssociatedRelatedItems(
++    const std::shared_ptr<bmcweb::AsyncResp>& asyncResp,
++    const std::string& swId, const sdbusplus::object_path& associatedPath)
++{
++    BMCWEB_LOG_DEBUG("Requesting the associated related items on {}",
++                     associatedPath.string());
++
++    const sdbusplus::object_path hwInventoryPath(
++        "/xyz/openbmc_project/inventory");
++
++    constexpr std::array<std::string_view, 3> chassisAndManagedHostInterfaces =
++        {"xyz.openbmc_project.Inventory.Item.Board",
++         "xyz.openbmc_project.Inventory.Item.Chassis",
++         "xyz.openbmc_project.Inventory.Decorator.ManagedHost"};
++
++    dbus::utility::getAssociatedSubTree(
++        associatedPath, hwInventoryPath, 0, chassisAndManagedHostInterfaces,
++        std::bind_front(addRelatedItemsFromAssociation, asyncResp, swId));
++}
++
+ /* Fill related item links (i.e. bmc, bios) in for inventory */
+ inline void getRelatedItems(const std::shared_ptr<bmcweb::AsyncResp>& asyncResp,
+-                            const std::string& purpose)
++
++                            const std::string& swId,
++                            const sdbusplus::object_path& path,
++                            const std::optional<std::string>& purpose)
+ {
+-    if (purpose == sw_util::bmcPurpose)
++    const sdbusplus::object_path ranOnPath = path / "ran_on";
++    getAssociatedRelatedItems(asyncResp, swId, ranOnPath);
++
++    const sdbusplus::object_path activatedOnPath = path / "activated_on";
++    getAssociatedRelatedItems(asyncResp, swId, activatedOnPath);
++
++    if (!purpose.has_value())
++    {
++        return;
++    }
++
++    if (purpose.value() == sw_util::bmcPurpose)
+     {
+         auto url = boost::urls::format("/redfish/v1/Managers/{}",
+                                        BMCWEB_REDFISH_MANAGER_URI_NAME);
+         addRelatedItem(asyncResp, url);
+     }
+-    else if (purpose == sw_util::biosPurpose)
++    else if (purpose.value() == sw_util::biosPurpose)
+     {
+-        auto url = boost::urls::format("/redfish/v1/Systems/{}/Bios",
+-                                       BMCWEB_REDFISH_SYSTEM_URI_NAME);
++        if constexpr (!BMCWEB_EXPERIMENTAL_REDFISH_MULTI_COMPUTER_SYSTEM)
++        {
++            auto url = boost::urls::format("/redfish/v1/Systems/{}/Bios",
++                                           BMCWEB_REDFISH_SYSTEM_URI_NAME);
+ 
+-        addRelatedItem(asyncResp, url);
++            addRelatedItem(asyncResp, url);
++        }
+     }
+     else
+     {
+-        BMCWEB_LOG_DEBUG("Unknown software purpose {}", purpose);
++        BMCWEB_LOG_DEBUG("Unknown software purpose {}", purpose.value());
+     }
+ }
+ 
+-inline void getSoftwareVersionCallback(
++inline std::optional<std::string> getSoftwareVersionCallback(
+     const std::shared_ptr<bmcweb::AsyncResp>& asyncResp,
+     const std::string& swId, const boost::system::error_code& ec,
+     const dbus::utility::DBusPropertiesMap& propertiesList)
+@@ -1557,7 +1655,7 @@ inline void getSoftwareVersionCallback(
+     {
+         BMCWEB_LOG_ERROR("D-Bus error {}", ec);
+         messages::internalError(asyncResp->res);
+-        return;
++        return std::nullopt;
+     }
+     const std::string* swInvPurpose = nullptr;
+     const std::string* version = nullptr;
+@@ -1567,13 +1665,13 @@ inline void getSoftwareVersionCallback(
+     if (!success)
+     {
+         messages::internalError(asyncResp->res);
+-        return;
++        return std::nullopt;
+     }
+     if (version == nullptr)
+     {
+         BMCWEB_LOG_DEBUG("Can't find property \"Version\"!");
+         messages::internalError(asyncResp->res);
+-        return;
++        return std::nullopt;
+     }
+     asyncResp->res.jsonValue["Version"] = *version;
+     asyncResp->res.jsonValue["Id"] = swId;
+@@ -1581,7 +1679,7 @@ inline void getSoftwareVersionCallback(
+     if (swInvPurpose == nullptr)
+     {
+         BMCWEB_LOG_DEBUG("Software object {} has no \"Purpose\"", swId);
+-        return;
++        return std::nullopt;
+     }
+     BMCWEB_LOG_DEBUG("swInvPurpose = {}", *swInvPurpose);
+     // swInvPurpose is of format:
+@@ -1591,27 +1689,41 @@ inline void getSoftwareVersionCallback(
+     if (endDesc == std::string::npos)
+     {
+         messages::internalError(asyncResp->res);
+-        return;
++        return std::nullopt;
+     }
+     endDesc++;
+     if (endDesc >= swInvPurpose->size())
+     {
+         messages::internalError(asyncResp->res);
+-        return;
++        return std::nullopt;
+     }
+     std::string formatDesc = swInvPurpose->substr(endDesc);
+     asyncResp->res.jsonValue["Description"] = formatDesc + " image";
+-    getRelatedItems(asyncResp, *swInvPurpose);
++
++    return *swInvPurpose;
++}
++
++inline void getSoftwareVersionCallbackWithRelatedItems(
++    const std::shared_ptr<bmcweb::AsyncResp>& asyncResp,
++    const std::string& swId, const sdbusplus::object_path& path,
++    const boost::system::error_code& ec,
++    const dbus::utility::DBusPropertiesMap& propertiesList)
++{
++    const std::optional<std::string> optPurpose =
++        getSoftwareVersionCallback(asyncResp, swId, ec, propertiesList);
++
++    getRelatedItems(asyncResp, swId, path, optPurpose);
+ }
+ 
+ inline void getSoftwareVersion(
+     const std::shared_ptr<bmcweb::AsyncResp>& asyncResp,
+-    const std::string& service, const std::string& path,
++    const std::string& service, const sdbusplus::object_path& path,
+     const std::string& swId)
+ {
+     dbus::utility::getAllProperties(
+         service, path, "xyz.openbmc_project.Software.Version",
+-        std::bind_front(getSoftwareVersionCallback, asyncResp, swId));
++        std::bind_front(getSoftwareVersionCallbackWithRelatedItems, asyncResp,
++                        swId, path));
+ }
+ 
+ inline void handleUpdateServiceFirmwareInventoryGetCallback(

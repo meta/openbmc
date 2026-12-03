@@ -89,6 +89,11 @@ SRC_URI:append = " \
     file://0450-Fix-dynamic-storageId-for-controller-routes.patch \
 "
 
+# Resolve firmware inventory RelatedItem links through D-Bus associations.
+SRC_URI:append = " \
+    file://0460-update-service-related-item-by-association.patch \
+"
+
 # bmcweb's D-Bus method calls default to sd-bus's 25 s timeout. On a busy BMC
 # the object mapper and sensor daemons can take longer than that to answer the
 # hundreds of calls behind a deep Redfish $expand, and bmcweb returns 500.

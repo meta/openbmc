@@ -1,0 +1,491 @@
+diff --git a/common_auth.py b/common_auth.py
+index 20e3a57988..fe968a451a 100644
+--- a/common_auth.py
++++ b/common_auth.py
+@@ -18,9 +18,14 @@
+ # Boston, MA 02110-1301 USA
+ #
+ 
++import ctypes
+ import datetime
+ import ipaddress
++import os
+ import re
++import socket
++import subprocess
++import time
+ import typing as t
+ from contextlib import suppress
+ 
+@@ -154,3 +159,252 @@ def now() -> datetime.datetime:
+     # Just a simple wrapper so it's easier to mock (as datetime.datetime.now
+     # is a built-in)
+     return datetime.datetime.now()
++
++
++_IFACE_ADDRS_CACHE = {}  # type: t.Dict[str, t.Tuple[float, t.Set[str]]]
++_CACHE_TTL = 5.0  # seconds
++
++
++def is_redfish_path(path: str) -> bool:
++    if not path:
++        return False
++    norm = path.rstrip("/")
++    if norm == "/redfish/v1" or path.startswith("/redfish/v1/"):
++        return True
++    if norm == "/redfish" or path.startswith("/redfish/"):
++        return True
++    return False
++
++
++def get_interface_addrs(target_iface: str = "eth0.4092") -> t.Set[str]:
++    now_ts = time.time()
++    if target_iface in _IFACE_ADDRS_CACHE:
++        cache_ts, addrs = _IFACE_ADDRS_CACHE[target_iface]
++        if now_ts - cache_ts < _CACHE_TTL:
++            return addrs
++
++    addrs = set()  # type: t.Set[str]
++
++    # Method 1: libc getifaddrs
++    try:
++        class _Sockaddr(ctypes.Structure):
++            _fields_ = [
++                ("sa_family", ctypes.c_ushort),
++                ("sa_data", ctypes.c_char * 14),
++            ]
++
++        class _SockaddrIn(ctypes.Structure):
++            _fields_ = [
++                ("sin_family", ctypes.c_ushort),
++                ("sin_port", ctypes.c_uint16),
++                ("sin_addr", ctypes.c_uint8 * 4),
++                ("sin_zero", ctypes.c_char * 8),
++            ]
++
++        class _SockaddrIn6(ctypes.Structure):
++            _fields_ = [
++                ("sin6_family", ctypes.c_ushort),
++                ("sin6_port", ctypes.c_uint16),
++                ("sin6_flowinfo", ctypes.c_uint32),
++                ("sin6_addr", ctypes.c_uint8 * 16),
++                ("sin6_scope_id", ctypes.c_uint32),
++            ]
++
++        class _Ifaddrs(ctypes.Structure):
++            pass
++
++        _Ifaddrs._fields_ = [
++            ("ifa_next", ctypes.POINTER(_Ifaddrs)),
++            ("ifa_name", ctypes.c_char_p),
++            ("ifa_flags", ctypes.c_uint),
++            ("ifa_addr", ctypes.POINTER(_Sockaddr)),
++            ("ifa_netmask", ctypes.POINTER(_Sockaddr)),
++            ("ifa_ifu", ctypes.c_void_p),
++            ("ifa_data", ctypes.c_void_p),
++        ]
++
++        libc = ctypes.CDLL("libc.so.6", use_errno=True)
++        ifap = ctypes.POINTER(_Ifaddrs)()
++        if libc.getifaddrs(ctypes.byref(ifap)) == 0 and ifap:
++            curr = ifap
++            while curr:
++                ifa = curr.contents
++                if ifa.ifa_name:
++                    name = ifa.ifa_name.decode("utf-8", "ignore")
++                    if name == target_iface and ifa.ifa_addr:
++                        fam = ifa.ifa_addr.contents.sa_family
++                        if fam == socket.AF_INET:
++                            sin = ctypes.cast(
++                                ifa.ifa_addr, ctypes.POINTER(_SockaddrIn)
++                            ).contents
++                            ip_str = socket.inet_ntop(
++                                socket.AF_INET, bytes(sin.sin_addr)
++                            )
++                            addrs.add(ipaddress.ip_address(ip_str).compressed)
++                        elif fam == socket.AF_INET6:
++                            sin6 = ctypes.cast(
++                                ifa.ifa_addr, ctypes.POINTER(_SockaddrIn6)
++                            ).contents
++                            ip_str = socket.inet_ntop(
++                                socket.AF_INET6, bytes(sin6.sin6_addr)
++                            )
++                            addrs.add(ipaddress.ip_address(ip_str).compressed)
++                curr = ifa.ifa_next
++            libc.freeifaddrs(ifap)
++    except Exception:
++        pass
++
++    # Method 2: /proc/net/if_inet6 (IPv6)
++    if os.path.isfile("/proc/net/if_inet6"):
++        try:
++            with open("/proc/net/if_inet6", "r") as f:
++                for line in f:
++                    parts = line.split()
++                    if len(parts) >= 6 and parts[5] == target_iface:
++                        hex_ip = parts[0]
++                        ip_obj = ipaddress.IPv6Address(int(hex_ip, 16))
++                        addrs.add(ip_obj.compressed)
++        except Exception:
++            pass
++
++    # Method 3: ip -o addr show
++    try:
++        out = subprocess.check_output(
++            ["ip", "-o", "addr", "show", target_iface],
++            stderr=subprocess.DEVNULL,
++            timeout=1,
++        ).decode("utf-8", "ignore")
++        for line in out.splitlines():
++            parts = line.split()
++            if len(parts) >= 4 and parts[2] in ("inet", "inet6"):
++                raw_ip = parts[3].split("/")[0]
++                addrs.add(ipaddress.ip_address(raw_ip).compressed)
++    except Exception:
++        pass
++
++    _IFACE_ADDRS_CACHE[target_iface] = (now_ts, addrs)
++    return addrs
++
++
++def get_incoming_interface(request: Request) -> t.Optional[str]:
++    # Check test override
++    test_iface = request.get("_test_interface")
++    if test_iface is not None:
++        return str(test_iface)
++
++    transport = request.transport
++    if transport is None:
++        return None
++
++    # Check socket SO_BINDTODEVICE
++    sock = transport.get_extra_info("socket")
++    if sock is not None:
++        try:
++            SO_BINDTODEVICE = getattr(socket, "SO_BINDTODEVICE", 25)
++            dev = sock.getsockopt(socket.SOL_SOCKET, SO_BINDTODEVICE, 256)
++            if dev:
++                dev_name = dev.rstrip(b"\0").decode("utf-8", "ignore")
++                if dev_name:
++                    return dev_name
++        except (OSError, AttributeError):
++            pass
++
++    # Check sockname
++    sockname = transport.get_extra_info("sockname")
++    if sockname:
++        if len(sockname) >= 4 and sockname[3]:
++            try:
++                iface_name = socket.if_indextoname(sockname[3])
++                if iface_name:
++                    return iface_name
++            except (OSError, ValueError):
++                pass
++
++        raw_local_ip = str(sockname[0])
++        if "%" in raw_local_ip:
++            return raw_local_ip.split("%", 1)[1]
++
++        clean_ip = raw_local_ip
++        with suppress(Exception):
++            clean_ip = ipaddress.ip_address(raw_local_ip).compressed
++
++        if clean_ip in ("127.0.0.1", "::1"):
++            return "lo"
++
++        eth0_4092_addrs = get_interface_addrs("eth0.4092")
++        if clean_ip in eth0_4092_addrs:
++            return "eth0.4092"
++
++    return None
++
++
++def get_request_port(request: Request) -> t.Optional[int]:
++    test_port = request.get("_test_port")
++    if test_port is not None:
++        return int(test_port)
++
++    transport = request.transport
++    if transport is not None:
++        sockname = transport.get_extra_info("sockname")
++        if sockname and len(sockname) >= 2:
++            try:
++                return int(sockname[1])
++            except (ValueError, TypeError):
++                pass
++    return None
++
++
++def is_valid_mtls_request(request: Request) -> bool:
++    test_mtls = request.get("_test_mtls_valid")
++    if test_mtls is not None:
++        return bool(test_mtls)
++
++    transport = request.transport
++    if transport is None:
++        return False
++
++    sslcontext = transport.get_extra_info("sslcontext")
++    peercert = transport.get_extra_info("peercert")
++    if sslcontext is None and peercert is None:
++        return False
++
++    if not peercert or not peercert.get("subject"):
++        return False
++
++    if not _validate_cert_date(request):
++        return False
++
++    return True
++
++
++def enforce_vlan_channel_restrictions(request: Request) -> None:
++    if request.get("_vlan_channel_checked"):
++        return
++
++    path = request.path
++    is_redfish = is_redfish_path(path)
++    iface = get_incoming_interface(request)
++    is_eth0_4092 = (iface == "eth0.4092")
++    port = get_request_port(request)
++    is_port_443 = (port == 443)
++    has_mtls = is_valid_mtls_request(request)
++
++    # eth0.4092 is strictly dedicated to Redfish on port 443 with valid mTLS.
++    # Interfaces other than eth0.4092 can access any REST API on any port (including 443)
++    # without mTLS restrictions.
++    if is_eth0_4092:
++        if not (is_redfish and is_port_443 and has_mtls):
++            server_logger.warning(
++                "AUTH: Access denied by eth0.4092 policy: "
++                "path=%s (is_redfish=%s), iface=%s, port=%s (is_443=%s), mtls=%s",
++                path,
++                is_redfish,
++                iface,
++                port,
++                is_port_443,
++                has_mtls,
++            )
++            raise HTTPForbidden()
++
++    request["_vlan_channel_checked"] = True
++
+diff --git a/common_middlewares.py b/common_middlewares.py
+index 50d73f3902..f8933e1d62 100644
+--- a/common_middlewares.py
++++ b/common_middlewares.py
+@@ -62,6 +62,14 @@ async def jsonerrorhandler(app, handler):
+     return middleware_handler
+ 
+ 
++async def vlan_channel_enforcer(app, handler):
++    async def middleware_handler(request):
++        common_auth.enforce_vlan_channel_restrictions(request)
++        return await handler(request)
++
++    return middleware_handler
++
++
+ async def auth_enforcer(app, handler):  # noqa: C901
+     class RuleRegexp:
+         def __init__(self, path_regexp: str, acls: List[str]):
+@@ -93,6 +101,33 @@ async def auth_enforcer(app, handler):  # noqa: C901
+     acls_handler = ACLs(acl_config.RULES, acl_config.RULES_REGEXP)
+ 
+     async def middleware_handler(request):
++        # Enforce eth0.4092, port 443, and mTLS access restrictions
++        common_auth.enforce_vlan_channel_restrictions(request)
++
++        # For Redfish requests that passed vlan channel restrictions:
++        # Interfaces other than eth0.4092 can access Redfish without authentication.
++        # eth0.4092 requires client certificate identity and ACL verification.
++        if common_auth.is_redfish_path(request.path):
++            iface = common_auth.get_incoming_interface(request)
++            if iface != "eth0.4092":
++                resp = await handler(request)
++                return resp
++
++            acls = acls_handler.get(request.method, request.path)
++            identity = common_auth.auth_required(request)
++            if acls is not None:
++                common_auth.permissions_required(request, acls)
++            server_logger.info(
++                "AUTH:Authorized %s for Redfish [%s]%s",
++                identity,
++                request.method,
++                request.path,
++            )
++            resp = await handler(request)
++            if identity:
++                resp.headers["identity"] = str(identity)
++            return resp
++
+         # Assume all requests originating from localhost are privileged
+         if _is_request_from_localhost(request):
+             resp = await handler(request)
+diff --git a/common_webapp.py b/common_webapp.py
+index f87f42ed91..6e6a95b49c 100644
+--- a/common_webapp.py
++++ b/common_webapp.py
+@@ -1,5 +1,10 @@
+ from aiohttp.web import Application
+-from common_middlewares import auth_enforcer, jsonerrorhandler, ratelimiter
++from common_middlewares import (
++    auth_enforcer,
++    jsonerrorhandler,
++    ratelimiter,
++    vlan_channel_enforcer,
++)
+ 
+ 
+ class WebApp:
+@@ -13,7 +18,13 @@ class WebApp:
+         if cls._instance is None:
+             print("Creating new webapp")
+             app = Application(
+-                middlewares=[jsonerrorhandler, ratelimiter, auth_enforcer]
++                middlewares=[
++                    jsonerrorhandler,
++                    vlan_channel_enforcer,
++                    ratelimiter,
++                    auth_enforcer,
++                ]
+             )
+             cls._instance = app
+         return cls._instance
++
+diff --git a/rest.cfg b/rest.cfg
+index ce616c225e..3884be2bd2 100644
+--- a/rest.cfg
++++ b/rest.cfg
+@@ -1,5 +1,6 @@
+ [ssl]
+ certificate = /mnt/data/etc/host_server.pem
++ca_certificate = /mnt/data/etc/ca.pem
+ 
+ [listen]
+ port = 8080,7027
+@@ -7,3 +8,4 @@ ssl_port = 8443,443
+ 
+ [access]
+ write = false
++
+diff --git a/rest.py b/rest.py
+index 6e5da64d39..1ea603e883 100755
+--- a/rest.py
++++ b/rest.py
+@@ -30,6 +30,7 @@ import ssl
+ import sys
+ 
+ import rest_debug
++from aiohttp import web
+ from aiohttp.log import access_logger
+ from async_ratelimiter import AsyncRateLimiter
+ from common_logging import ACCESS_LOG_FORMAT, get_logger_config
+@@ -84,23 +85,34 @@ app = WebApp.instance()
+ app["ratelimiter"] = AsyncRateLimiter(
+     slidewindow_size=int(config["ratelimit_window"]), limit=int(config["max_requests"])
+ )
++app["acl_provider"] = load_acl_provider(config)
+ setup_plat_routes(app, config)
+ 
+ 
++def _configure_tls_version(ssl_ctx: ssl.SSLContext) -> None:
++    if hasattr(ssl, "TLSVersion") and hasattr(ssl_ctx, "minimum_version"):
++        ssl_ctx.minimum_version = ssl.TLSVersion.TLSv1_2
++    else:
++        # Fallback for Python < 3.7
++        ssl_ctx.options |= (
++            getattr(ssl, "OP_NO_SSLv2", 0)
++            | getattr(ssl, "OP_NO_SSLv3", 0)
++            | getattr(ssl, "OP_NO_TLSv1", 0)
++            | getattr(ssl, "OP_NO_TLSv1_1", 0)
++        )
++
++
+ async def main() -> None:
+-    loop = asyncio.get_running_loop()
+-    handler = app.make_handler(
+-        access_log=access_logger, access_log_format=ACCESS_LOG_FORMAT
++    runner = web.AppRunner(
++        app, access_log=access_logger, access_log_format=ACCESS_LOG_FORMAT
+     )
++    await runner.setup()
+ 
+-    server_coros = [loop.create_server(handler, "*", port) for port in config["ports"]]
++    sites = [web.TCPSite(runner, "*", port) for port in config["ports"]]
+ 
+     if config["ssl_certificate"] and os.path.isfile(config["ssl_certificate"]):
+         ssl_context = ssl.create_default_context(ssl.Purpose.CLIENT_AUTH)
+-        # Disable insecure < TLS1.2 ciphers
+-        ssl_context.options |= (
+-            ssl.OP_NO_SSLv2 | ssl.OP_NO_SSLv3 | ssl.OP_NO_TLSv1 | ssl.OP_NO_TLSv1_1
+-        )
++        _configure_tls_version(ssl_context)
+         # Only allow list ciphers that use Diffie-Hellman key exchange algorithm
+         ciphers = [
+             "ECDHE-ECDSA-AES128-GCM-SHA256",
+@@ -122,36 +134,45 @@ async def main() -> None:
+         ]
+         ciphers_str = ":".join(ciphers)
+         ssl_context.set_ciphers(ciphers_str)
+-        if config["ssl_ca_certificate"]:
++        if config["ssl_ca_certificate"] and os.path.isfile(config["ssl_ca_certificate"]):
+             # Set up mutual TLS authentication if config has ssl_ca_certificate
+             ssl_context.load_verify_locations(config["ssl_ca_certificate"])
+             ssl_context.verify_mode = ssl.CERT_OPTIONAL
+         ssl_context.load_cert_chain(
+             certfile=config["ssl_certificate"], keyfile=config["ssl_key"]  # May be None
+         )
+-        server_coros.extend(
+-            [
+-                loop.create_server(handler, "*", port, ssl=ssl_context)
+-                for port in config["ssl_ports"]
+-            ]
+-        )
+-
+-    app["acl_provider"] = load_acl_provider(config)
++        for port in config["ssl_ports"]:
++            if str(port) == "443":
++                ssl_context_443 = ssl.create_default_context(ssl.Purpose.CLIENT_AUTH)
++                _configure_tls_version(ssl_context_443)
++                ssl_context_443.set_ciphers(ciphers_str)
++                ca_cert = config.get("ssl_ca_certificate")
++                if not ca_cert or not os.path.isfile(ca_cert):
++                    if os.path.isfile("/mnt/data/etc/ca.pem"):
++                        ca_cert = "/mnt/data/etc/ca.pem"
++                if ca_cert and os.path.isfile(ca_cert):
++                    ssl_context_443.load_verify_locations(ca_cert)
++                ssl_context_443.verify_mode = ssl.CERT_OPTIONAL
++                ssl_context_443.load_cert_chain(
++                    certfile=config["ssl_certificate"], keyfile=config["ssl_key"]
++                )
++                sites.append(
++                    web.TCPSite(runner, "*", port, ssl_context=ssl_context_443)
++                )
++            else:
++                sites.append(
++                    web.TCPSite(runner, "*", port, ssl_context=ssl_context)
++                )
++
++    for site in sites:
++        await site.start()
+ 
+-    srv = await asyncio.gather(*server_coros)
+     try:
+         await asyncio.Event().wait()
+     except asyncio.CancelledError:
+         pass
+     finally:
+-        server_closures = []
+-        for s in srv:
+-            s.close()
+-            server_closures.append(s.wait_closed())
+-        await asyncio.gather(*server_closures)
+-        await app.shutdown()
+-        await handler.shutdown(60.0)
+-        await app.cleanup()
++        await runner.cleanup()
+ 
+ 
+ asyncio.run(main())

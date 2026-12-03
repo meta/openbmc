@@ -1,0 +1,40 @@
+From 3c64cb88c3e965d3c10c9bb45b16a5550318b01c Mon Sep 17 00:00:00 2001
+From: Jagpal Singh Gill <paligill@gmail.com>
+Date: Wed, 18 Nov 2026 15:29:52 -0800
+Subject: [PATCH] processor: follow the item's side of the running association
+
+Follow phosphor-dbus-interfaces[1] in looking up a processor's firmware
+through the item's side of its software association, which is now
+named 'running', in place of 'ran_on'.
+
+Tested: Unit tests pass.
+
+[1] https://gerrit.openbmc.org/c/openbmc/phosphor-dbus-interfaces/+/97247
+
+Change-Id: Ib2e09301be9fd0eb309c98b3c8c9d2bda6f67475
+Signed-off-by: Jagpal Singh Gill <paligill@gmail.com>
+Upstream-Status: Submitted [https://gerrit.openbmc.org/c/openbmc/bmcweb/+/97458/1]
+---
+
+diff --git a/redfish-core/lib/processor.hpp b/redfish-core/lib/processor.hpp
+index c6429b4..4e15d47 100644
+--- a/redfish-core/lib/processor.hpp
++++ b/redfish-core/lib/processor.hpp
+@@ -529,7 +529,7 @@
+     {
+         if (ec.value() == EBADR)
+         {
+-            // No "ran_on" association — processor has no firmware to report
++            // No "running" association — processor has no firmware to report
+             BMCWEB_LOG_DEBUG("No firmware association for processor");
+             return;
+         }
+@@ -570,7 +570,7 @@
+     constexpr std::array<std::string_view, 1> softwareIfaces = {
+         "xyz.openbmc_project.Software.Version"};
+     dbus::utility::getAssociatedSubTree(
+-        sdbusplus::object_path(processorPath) / "ran_on",
++        sdbusplus::object_path(processorPath) / "running",
+         sdbusplus::object_path("/xyz/openbmc_project/software"), 0,
+         softwareIfaces,
+         std::bind_front(afterGetProcessorFirmwareVersionSubTree, asyncResp));

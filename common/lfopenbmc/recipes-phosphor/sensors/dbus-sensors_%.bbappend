@@ -34,6 +34,7 @@ SRC_URI:append = " \
     file://0031-PSUSensor-add-RAA229639-and-RAA229640-support.patch \
     file://0032-smbpbi-add-sensor-reading-retry-on-next-polling-when.patch \
     file://0033-fansensor-Log-fan-presence-events.patch \
+    file://0034-nvidia-gpu-fix-running-association-direction.patch \
 "
 
 SRC_URI:append:mf-fb-liquid-cooled = " \

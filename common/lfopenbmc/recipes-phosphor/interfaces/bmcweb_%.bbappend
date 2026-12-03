@@ -76,6 +76,11 @@ SRC_URI:append = " \
     file://0442-Add-ResetRequired-event-to-task-messages.patch \
 "
 
+# Match the dbus-sensors running association on the processor side.
+SRC_URI:append = " \
+    file://0445-processor-follow-items-running-association.patch \
+"
+
 # Route StorageController requests by the requested storageId instead of the
 # hardcoded Storage/1, so the Controllers link of every Storage resolves.
 # 0450 is upstream https://gerrit.openbmc.org/c/openbmc/bmcweb/+/93194

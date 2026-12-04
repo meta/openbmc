@@ -1,4 +1,4 @@
-From 15268b5721ec9f6141a399ae32d433ab035ec0d4 Mon Sep 17 00:00:00 2001
+From 57802d05fb7fa75a3b77f86165390ac466f35d8f Mon Sep 17 00:00:00 2001
 From: Kyle Hsieh <Kyle.Hsieh@quantatw.com>
 Date: Thu, 16 Apr 2026 12:38:46 +0800
 Subject: [PATCH] configuration: ventura2: Add MCTPI2C for E810
@@ -6,17 +6,19 @@ Subject: [PATCH] configuration: ventura2: Add MCTPI2C for E810
 Change-Id: I374119da2b253f52879dd5a0c3480e35a08fb703
 Signed-off-by: Kyle Hsieh <Kyle.Hsieh@quantatw.com>
 ---
- configurations/meta/ventura2/ventura2_rmcv2_mb.json     | 6 ++++++
- configurations/meta/ventura2/ventura2_rmcv2_mb_2nd.json | 6 ++++++
- 2 files changed, 12 insertions(+)
+ configurations/meta/ventura2/ventura2_rmcv2_mb.json     | 7 +++++++
+ configurations/meta/ventura2/ventura2_rmcv2_mb_2nd.json | 7 +++++++
+ 2 files changed, 14 insertions(+)
 
 diff --git a/configurations/meta/ventura2/ventura2_rmcv2_mb.json b/configurations/meta/ventura2/ventura2_rmcv2_mb.json
-index bb82c1b..8169e7f 100644
+index bb82c1b..fd6ebf0 100644
 --- a/configurations/meta/ventura2/ventura2_rmcv2_mb.json
 +++ b/configurations/meta/ventura2/ventura2_rmcv2_mb.json
-@@ -543,6 +543,12 @@
+@@ -542,7 +542,14 @@
+             {
                  "Address": "0x32",
                  "Bus": "38",
++                "Inventory": "Ventura2",
                  "Name": "E810",
 +                "PLDMSensors": [
 +                    {
@@ -28,12 +30,14 @@ index bb82c1b..8169e7f 100644
              },
              {
 diff --git a/configurations/meta/ventura2/ventura2_rmcv2_mb_2nd.json b/configurations/meta/ventura2/ventura2_rmcv2_mb_2nd.json
-index ea589d6..39cf6c8 100644
+index ea589d6..f76290f 100644
 --- a/configurations/meta/ventura2/ventura2_rmcv2_mb_2nd.json
 +++ b/configurations/meta/ventura2/ventura2_rmcv2_mb_2nd.json
-@@ -507,6 +507,12 @@
+@@ -506,7 +506,14 @@
+             {
                  "Address": "0x32",
                  "Bus": "38",
++                "Inventory": "Ventura2",
                  "Name": "E810",
 +                "PLDMSensors": [
 +                    {
@@ -45,5 +49,5 @@ index ea589d6..39cf6c8 100644
              },
              {
 -- 
-2.53.1-Meta
+2.34.1
 

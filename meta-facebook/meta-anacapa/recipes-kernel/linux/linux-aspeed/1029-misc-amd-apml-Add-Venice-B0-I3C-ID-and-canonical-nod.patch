@@ -1,4 +1,4 @@
-From d24983b6338b11c98f6af3b6650a936d9bd88a39 Mon Sep 17 00:00:00 2001
+From bedea77bc7cd27491418bc1a2b9a149fafc12871 Mon Sep 17 00:00:00 2001
 From: Sean Lee <Sean.Lee@amd.com>
 Date: Mon, 19 Oct 2026 11:23:43 +0800
 Subject: [PATCH] misc: amd-apml: Add Venice B0 I3C ID and canonical node
@@ -35,7 +35,7 @@ Signed-off-by: Sean Lee <Sean.Lee@amd.com>
  2 files changed, 40 insertions(+), 6 deletions(-)
 
 diff --git a/drivers/misc/amd-apml/apml_sbtsi.c b/drivers/misc/amd-apml/apml_sbtsi.c
-index ef8465ab8..1a820a281 100644
+index ef8465ab897b..1a820a28110a 100644
 --- a/drivers/misc/amd-apml/apml_sbtsi.c
 +++ b/drivers/misc/amd-apml/apml_sbtsi.c
 @@ -79,6 +79,16 @@ static inline int sbtsi_reg_to_mc(s32 integer, s32 decimal)
@@ -84,7 +84,7 @@ index ef8465ab8..1a820a281 100644
  };
  MODULE_DEVICE_TABLE(i3c, sbtsi_i3c_id);
 diff --git a/drivers/misc/amd-apml/sbrmi.c b/drivers/misc/amd-apml/sbrmi.c
-index f68cd4111..18ea7ef4b 100644
+index f68cd4111f09..18ea7ef4bb74 100644
 --- a/drivers/misc/amd-apml/sbrmi.c
 +++ b/drivers/misc/amd-apml/sbrmi.c
 @@ -56,6 +56,16 @@
@@ -133,5 +133,5 @@ index f68cd4111..18ea7ef4b 100644
  };
  MODULE_DEVICE_TABLE(i3c, sbrmi_i3c_id);
 -- 
-2.43.0
+2.53.1-Meta
 

@@ -1,4 +1,4 @@
-From 029959ad7c377767657a202218cfa9442d6b09f7 Mon Sep 17 00:00:00 2001
+From 9d919addcb3f57e11579a16d8e112e1b9057d14a Mon Sep 17 00:00:00 2001
 From: Chia-Wei Wang <chiawei_wang@aspeedtech.com>
 Date: Mon, 20 Mar 2023 16:11:32 +0800
 Subject: [PATCH] serial: 8250: Add AST2600 UART driver
@@ -251,7 +251,7 @@ index 000000000000..da68b5d560f9
 +MODULE_LICENSE("GPL");
 +MODULE_DESCRIPTION("Aspeed 8250 UART Driver with DMA support");
 diff --git a/drivers/tty/serial/8250/Kconfig b/drivers/tty/serial/8250/Kconfig
-index f64ef0819cd4..229ce59f7c54 100644
+index 9d6e7aa1e53c..d99899d64de7 100644
 --- a/drivers/tty/serial/8250/Kconfig
 +++ b/drivers/tty/serial/8250/Kconfig
 @@ -257,6 +257,14 @@ config SERIAL_8250_ACCENT
@@ -270,10 +270,10 @@ index f64ef0819cd4..229ce59f7c54 100644
  	tristate "Aspeed Virtual UART"
  	depends on SERIAL_8250
 diff --git a/drivers/tty/serial/8250/Makefile b/drivers/tty/serial/8250/Makefile
-index 9ec4d5fe64de..a2684ab619cf 100644
+index 30bb7f7dc34f..c8f94d81de3c 100644
 --- a/drivers/tty/serial/8250/Makefile
 +++ b/drivers/tty/serial/8250/Makefile
-@@ -21,6 +21,7 @@ obj-$(CONFIG_SERIAL_8250_CONSOLE)	+= 8250_early.o
+@@ -22,6 +22,7 @@ obj-$(CONFIG_SERIAL_8250_CONSOLE)	+= 8250_early.o
  obj-$(CONFIG_SERIAL_8250_ACCENT)	+= 8250_accent.o
  obj-$(CONFIG_SERIAL_8250_ACORN)		+= 8250_acorn.o
  obj-$(CONFIG_SERIAL_8250_ASPEED_VUART)	+= 8250_aspeed_vuart.o
@@ -282,5 +282,5 @@ index 9ec4d5fe64de..a2684ab619cf 100644
  obj-$(CONFIG_SERIAL_8250_BCM7271)	+= 8250_bcm7271.o
  obj-$(CONFIG_SERIAL_8250_BOCA)		+= 8250_boca.o
 -- 
-2.52.0
+2.53.1-Meta
 

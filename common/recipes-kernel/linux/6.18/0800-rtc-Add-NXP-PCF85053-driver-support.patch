@@ -1,4 +1,4 @@
-From da8393644191791535d408a5914d8d5a75cf28e5 Mon Sep 17 00:00:00 2001
+From 777dc0df068a45b915eee1d1c25ad7f5e7356ea0 Mon Sep 17 00:00:00 2001
 From: Lakshay Piplani <lakshay.piplani@nxp.com>
 Date: Mon, 14 Sep 2026 19:45:37 +0530
 Subject: [PATCH] rtc: Add NXP PCF85053 driver support
@@ -27,7 +27,7 @@ Signed-off-by: Lakshay Piplani <lakshay.piplani@nxp.com>
  create mode 100644 drivers/rtc/rtc-pcf85053.c
 
 diff --git a/MAINTAINERS b/MAINTAINERS
-index 212a57795f07..e641d40c60df 100644
+index 6982dcf76b9c..f75d91cae8b7 100644
 --- a/MAINTAINERS
 +++ b/MAINTAINERS
 @@ -18754,6 +18754,14 @@ S:	Maintained
@@ -46,10 +46,10 @@ index 212a57795f07..e641d40c60df 100644
  M:	Fabio Estevam <festevam@gmail.com>
  L:	linux-sound@vger.kernel.org
 diff --git a/drivers/rtc/Kconfig b/drivers/rtc/Kconfig
-index 2933c41c77c8..0b17bcecd837 100644
+index ab2cfa7764d2..1c71c104ca7b 100644
 --- a/drivers/rtc/Kconfig
 +++ b/drivers/rtc/Kconfig
-@@ -994,6 +994,17 @@ config RTC_DRV_PCF85063
+@@ -1015,6 +1015,17 @@ config RTC_DRV_PCF85063
  	  This driver can also be built as a module. If so, the module
  	  will be called rtc-pcf85063.
  

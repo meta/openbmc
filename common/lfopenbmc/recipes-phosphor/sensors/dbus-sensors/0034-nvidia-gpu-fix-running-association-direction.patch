@@ -1,4 +1,4 @@
-From 00452f5f6fa831beaccc490de19a35079cddc8ea Mon Sep 17 00:00:00 2001
+From 06f8fdd815327754f228bea2c156c8e9f522c1d4 Mon Sep 17 00:00:00 2001
 From: Jagpal Singh Gill <paligill@gmail.com>
 Date: Wed, 18 Nov 2026 15:25:18 -0800
 Subject: [PATCH] nvidia-gpu: fix running association direction
@@ -24,12 +24,15 @@ Change-Id: If5a1ccf609af897f602d90bd8445501a1f356cca
 Signed-off-by: Jagpal Singh Gill <paligill@gmail.com>
 Upstream-Status: Submitted [https://gerrit.openbmc.org/c/openbmc/dbus-sensors/+/97457/1]
 ---
+ src/nvidia-gpu/NvidiaDriverInformation.cpp         |  2 +-
+ .../nvidia-gpu/test_NvidiaDriverInformation.cpp    | 14 ++++++++++++++
+ 2 files changed, 15 insertions(+), 1 deletion(-)
 
 diff --git a/src/nvidia-gpu/NvidiaDriverInformation.cpp b/src/nvidia-gpu/NvidiaDriverInformation.cpp
-index 04637c4..7e75a87 100644
+index 853b2b2..5a1e569 100644
 --- a/src/nvidia-gpu/NvidiaDriverInformation.cpp
 +++ b/src/nvidia-gpu/NvidiaDriverInformation.cpp
-@@ -63,7 +63,7 @@
+@@ -65,7 +65,7 @@ NvidiaDriverInformation::NvidiaDriverInformation(
      }
  
      std::vector<Association> associations;
@@ -39,7 +42,7 @@ index 04637c4..7e75a87 100644
      associationInterface =
          objectServer.add_interface(dbusPath, association::interface);
 diff --git a/src/tests/nvidia-gpu/test_NvidiaDriverInformation.cpp b/src/tests/nvidia-gpu/test_NvidiaDriverInformation.cpp
-index a1f2692..d059d6e 100644
+index d871c0e..a5b58e4 100644
 --- a/src/tests/nvidia-gpu/test_NvidiaDriverInformation.cpp
 +++ b/src/tests/nvidia-gpu/test_NvidiaDriverInformation.cpp
 @@ -10,6 +10,7 @@
@@ -50,7 +53,7 @@ index a1f2692..d059d6e 100644
  
  #include <sdbusplus/message/native_types.hpp>
  
-@@ -101,6 +102,19 @@
+@@ -101,6 +102,19 @@ TEST_F(NvidiaDriverInformationTest, ConstructorCreatesVersionInterface)
                "xyz.openbmc_project.Software.Version.VersionPurpose.Other");
  }
  
@@ -70,3 +73,6 @@ index a1f2692..d059d6e 100644
  // Update — successful version update
  
  TEST_F(NvidiaDriverInformationTest, UpdateSuccessUpdatesVersion)
+-- 
+2.53.1-Meta
+

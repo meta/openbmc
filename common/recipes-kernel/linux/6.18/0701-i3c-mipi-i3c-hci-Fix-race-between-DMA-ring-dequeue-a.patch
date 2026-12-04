@@ -1,4 +1,4 @@
-From c6e23c6859427bf62c7fa28b659384e5ea1fa30a Mon Sep 17 00:00:00 2001
+From 04c33b2f60dbf418aa7eac24758290c5327e7412 Mon Sep 17 00:00:00 2001
 From: Adrian Hunter <adrian.hunter@intel.com>
 Date: Fri, 6 Mar 2026 09:24:44 +0200
 Subject: [PATCH] i3c: mipi-i3c-hci: Fix race between DMA ring dequeue and
@@ -34,7 +34,9 @@ Signed-off-by: Alexandre Belloni <alexandre.belloni@bootlin.com>
 
 [backport: also drop the hci->lock taken in hci_dma_process_ibi(), added by
  the v6.18.57 stable backport of 650716f23eac. The IRQ handler now holds
- it, so taking it again would deadlock.]
+ it, so taking it again would deadlock. Adjust the IBI dequeue pointer
+ update for the v6.18.66 stable backport of 5fbd0790af94, which passes
+ op1_val by pointer.]
 ---
  drivers/i3c/master/mipi-i3c-hci/core.c |  2 ++
  drivers/i3c/master/mipi-i3c-hci/dma.c  | 16 +++++-----------
@@ -42,10 +44,10 @@ Signed-off-by: Alexandre Belloni <alexandre.belloni@bootlin.com>
  3 files changed, 8 insertions(+), 16 deletions(-)
 
 diff --git a/drivers/i3c/master/mipi-i3c-hci/core.c b/drivers/i3c/master/mipi-i3c-hci/core.c
-index e9fd314eb17b..1558334640d7 100644
+index 4907d5d72428..4979f2337dd8 100644
 --- a/drivers/i3c/master/mipi-i3c-hci/core.c
 +++ b/drivers/i3c/master/mipi-i3c-hci/core.c
-@@ -572,6 +572,8 @@ static irqreturn_t i3c_hci_irq_handler(int irq, void *dev_id)
+@@ -578,6 +578,8 @@ static irqreturn_t i3c_hci_irq_handler(int irq, void *dev_id)
  	irqreturn_t result = IRQ_NONE;
  	u32 val;
  
@@ -55,7 +57,7 @@ index e9fd314eb17b..1558334640d7 100644
  	 * The IRQ can be shared, so the handler may be called when the IRQ is
  	 * due to a different device. That could happen before the controller
 diff --git a/drivers/i3c/master/mipi-i3c-hci/dma.c b/drivers/i3c/master/mipi-i3c-hci/dma.c
-index bfff538cccbe..464c58f5d4d7 100644
+index 9b41cb8bd57b..0bd220a5eacb 100644
 --- a/drivers/i3c/master/mipi-i3c-hci/dma.c
 +++ b/drivers/i3c/master/mipi-i3c-hci/dma.c
 @@ -504,6 +504,8 @@ static bool hci_dma_dequeue_xfer(struct i3c_hci *hci,
@@ -99,7 +101,7 @@ index bfff538cccbe..464c58f5d4d7 100644
  }
  
  static int hci_dma_request_ibi(struct i3c_hci *hci, struct i3c_dev_desc *dev,
-@@ -711,7 +713,6 @@ static void hci_dma_process_ibi(struct i3c_hci *hci, struct hci_rh_data *rh)
+@@ -710,7 +712,6 @@ static bool hci_dma_process_ibi(struct i3c_hci *hci, struct hci_rh_data *rh,
  	}
  
  	/* determine who this is for */
@@ -107,7 +109,7 @@ index bfff538cccbe..464c58f5d4d7 100644
  	dev = i3c_hci_addr_to_dev(hci, ibi_addr);
  	if (!dev) {
  		/*
-@@ -719,7 +720,6 @@ static void hci_dma_process_ibi(struct i3c_hci *hci, struct hci_rh_data *rh)
+@@ -718,7 +719,6 @@ static bool hci_dma_process_ibi(struct i3c_hci *hci, struct hci_rh_data *rh,
  		 * the controller is broken. Assume the former.
  		 */
  		dev_dbg(&hci->master.dev, "IBI when not enabled at address %#x\n", ibi_addr);
@@ -115,7 +117,7 @@ index bfff538cccbe..464c58f5d4d7 100644
  		goto done;
  	}
  
-@@ -728,7 +728,6 @@ static void hci_dma_process_ibi(struct i3c_hci *hci, struct hci_rh_data *rh)
+@@ -727,7 +727,6 @@ static bool hci_dma_process_ibi(struct i3c_hci *hci, struct hci_rh_data *rh,
  	if (ibi_size > dev_ibi->max_len) {
  		dev_err(&hci->master.dev, "IBI payload too big (%d > %d)\n",
  			ibi_size, dev_ibi->max_len);
@@ -123,7 +125,7 @@ index bfff538cccbe..464c58f5d4d7 100644
  		goto done;
  	}
  
-@@ -745,7 +744,6 @@ static void hci_dma_process_ibi(struct i3c_hci *hci, struct hci_rh_data *rh)
+@@ -744,7 +743,6 @@ static bool hci_dma_process_ibi(struct i3c_hci *hci, struct hci_rh_data *rh,
  	slot = i3c_generic_ibi_get_free_slot(dev_ibi->pool);
  	if (!slot) {
  		dev_err(&hci->master.dev, "no free slot for IBI\n");
@@ -131,7 +133,7 @@ index bfff538cccbe..464c58f5d4d7 100644
  		goto done;
  	}
  
-@@ -776,16 +774,12 @@ static void hci_dma_process_ibi(struct i3c_hci *hci, struct hci_rh_data *rh)
+@@ -775,16 +773,12 @@ static bool hci_dma_process_ibi(struct i3c_hci *hci, struct hci_rh_data *rh,
  	slot->dev = dev;
  	slot->len = ibi_size;
  	i3c_master_queue_ibi(dev, slot);
@@ -140,10 +142,10 @@ index bfff538cccbe..464c58f5d4d7 100644
  done:
 -	/* take care to update the ibi dequeue pointer atomically */
 -	spin_lock(&hci->lock);
- 	op1_val = rh_reg_read(RING_OPERATION1);
- 	op1_val &= ~RING_OP1_IBI_DEQ_PTR;
- 	op1_val |= FIELD_PREP(RING_OP1_IBI_DEQ_PTR, deq_ptr);
- 	rh_reg_write(RING_OPERATION1, op1_val);
+ 	*op1_val = rh_reg_read(RING_OPERATION1);
+ 	*op1_val &= ~RING_OP1_IBI_DEQ_PTR;
+ 	*op1_val |= FIELD_PREP(RING_OP1_IBI_DEQ_PTR, deq_ptr);
+ 	rh_reg_write(RING_OPERATION1, *op1_val);
 -	spin_unlock(&hci->lock);
  
  	/* update the chunk pointer */
@@ -178,5 +180,5 @@ index 3a89f1628f6d..48f1fc97c7e3 100644
  }
  
 -- 
-2.53.0-Meta
+2.53.1-Meta
 

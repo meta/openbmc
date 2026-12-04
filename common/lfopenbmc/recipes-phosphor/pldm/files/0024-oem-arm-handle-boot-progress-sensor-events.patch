@@ -1,4 +1,4 @@
-From 479068798a4966868cfcaf18f8dafc2a6db3c275 Mon Sep 17 00:00:00 2001
+From e592777f0b0b75c329ca63c5409c4653bfbec580 Mon Sep 17 00:00:00 2001
 From: Manoj Kumar Prabakaran <manojkumar.prabakaran@arm.com>
 Date: Tue, 9 Jun 2026 21:59:35 +0530
 Subject: [PATCH] oem: arm: handle boot progress sensor events
@@ -42,7 +42,7 @@ Signed-off-by: Manoj Kumar Prabakaran <manojkumar.prabakaran@arm.com>
  create mode 100644 oem/arm/oem_arm.hpp
 
 diff --git a/meson.build b/meson.build
-index f15c94c..1d7033c 100644
+index f5d637f..c85658c 100644
 --- a/meson.build
 +++ b/meson.build
 @@ -225,6 +225,10 @@ if get_option('oem-ampere').allowed()
@@ -552,7 +552,7 @@ index 0000000..eb92dc2
 +} // namespace oem_arm
 +} // namespace pldm
 diff --git a/pldmd/pldmd.cpp b/pldmd/pldmd.cpp
-index 0eb722e..44c9716 100644
+index eca8f1e..1030f88 100644
 --- a/pldmd/pldmd.cpp
 +++ b/pldmd/pldmd.cpp
 @@ -65,6 +65,10 @@ PHOSPHOR_LOG2_USING;
@@ -566,7 +566,7 @@ index 0eb722e..44c9716 100644
  #ifdef OEM_NVIDIA
  #include "oem/nvidia/oem_nvidia.hpp"
  #endif
-@@ -309,6 +313,10 @@ int main(int argc, char** argv)
+@@ -306,6 +310,10 @@ int main(int argc, char** argv)
          &reqHandler);
  #endif
  
@@ -578,5 +578,5 @@ index 0eb722e..44c9716 100644
      pldm::oem_meta::OemMETA oemMETA(&dbusHandler, invoker,
                                      platformHandler.get());
 -- 
-2.53.0-Meta
+2.53.1-Meta
 

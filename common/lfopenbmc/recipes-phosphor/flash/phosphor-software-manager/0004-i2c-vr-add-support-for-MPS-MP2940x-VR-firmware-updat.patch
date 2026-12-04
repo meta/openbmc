@@ -1,4 +1,4 @@
-From 6d674824ccaca25a04ade6a97789171eec42c096 Mon Sep 17 00:00:00 2001
+From 304280594acdc100b9cb094eafb86bc41cfb442f Mon Sep 17 00:00:00 2001
 From: Alan Tsai <alan-tsai@quantatw.com>
 Date: Wed, 12 Aug 2026 10:48:23 +0800
 Subject: [PATCH] i2c-vr: add support for MPS MP2940x VR firmware update
@@ -258,7 +258,7 @@ Signed-off-by: Alan Tsai <alan-tsai@quantatw.com>
  create mode 100644 i2c-vr/mps/mp2940x.hpp
 
 diff --git a/i2c-vr/i2cvr_software_manager.cpp b/i2c-vr/i2cvr_software_manager.cpp
-index b69c011..392be5a 100644
+index c140e64..ba007a3 100644
 --- a/i2c-vr/i2cvr_software_manager.cpp
 +++ b/i2c-vr/i2cvr_software_manager.cpp
 @@ -23,7 +23,7 @@ namespace ManagerInf = phosphor::software::manager;
@@ -269,9 +269,9 @@ index b69c011..392be5a 100644
 +    "MP2X6XXFirmware",    "MP292XFirmware",       "MP2940XFirmware",    "MP297XFirmware",
      "MP5998Firmware",     "MPQ87XXFirmware",      "MP994XFirmware",
      "RAA22XGen2Firmware", "RAA22XGen3p5Firmware", "TDA38640AFirmware",
-     "XDP71XFirmware",     "TPS25990Firmware",     "RS31390Firmware"};
+     "XDP71XFirmware",     "TPS25990Firmware",     "RS31390Firmware",
 diff --git a/i2c-vr/meson.build b/i2c-vr/meson.build
-index bf5395e..45b938a 100644
+index f33b744..d79d609 100644
 --- a/i2c-vr/meson.build
 +++ b/i2c-vr/meson.build
 @@ -3,6 +3,7 @@ i2cvr_src = files('i2cvr_device.cpp', 'i2cvr_software_manager.cpp', 'vr.cpp')
@@ -1082,7 +1082,7 @@ index 0000000..153e5f9
 +
 +} // namespace phosphor::software::VR
 diff --git a/i2c-vr/vr.cpp b/i2c-vr/vr.cpp
-index 288329c..edef57d 100644
+index 735ee18..e520471 100644
 --- a/i2c-vr/vr.cpp
 +++ b/i2c-vr/vr.cpp
 @@ -2,6 +2,7 @@
@@ -1093,7 +1093,7 @@ index 288329c..edef57d 100644
  #include "mps/mp297x.hpp"
  #include "mps/mp2x6xx.hpp"
  #include "mps/mp5998.hpp"
-@@ -34,6 +35,8 @@ std::unique_ptr<VoltageRegulator> create(sdbusplus::async::context& ctx,
+@@ -35,6 +36,8 @@ std::unique_ptr<VoltageRegulator> create(sdbusplus::async::context& ctx,
              return std::make_unique<MP2X6XX>(ctx, bus, address);
          case VRType::MP292X:
              return std::make_unique<MP292X>(ctx, bus, address);
@@ -1102,7 +1102,7 @@ index 288329c..edef57d 100644
          case VRType::MP297X:
              return std::make_unique<MP297X>(ctx, bus, address);
          case VRType::MP5998:
-@@ -69,6 +72,7 @@ bool stringToEnum(std::string& vrStr, VRType& vrType)
+@@ -72,6 +75,7 @@ bool stringToEnum(std::string& vrStr, VRType& vrType)
          {"MAX209XXFirmware", VRType::MAX209XX},
          {"MP2X6XXFirmware", VRType::MP2X6XX},
          {"MP292XFirmware", VRType::MP292X},
@@ -1111,7 +1111,7 @@ index 288329c..edef57d 100644
          {"MP5998Firmware", VRType::MP5998},
          {"MP994XFirmware", VRType::MP994X},
 diff --git a/i2c-vr/vr.hpp b/i2c-vr/vr.hpp
-index 77a3fbd..5124551 100644
+index 7b9d45b..62a0b16 100644
 --- a/i2c-vr/vr.hpp
 +++ b/i2c-vr/vr.hpp
 @@ -16,6 +16,7 @@ enum class VRType
@@ -1123,5 +1123,5 @@ index 77a3fbd..5124551 100644
      MP5998,
      MP994X,
 -- 
-2.52.1
+2.53.1-Meta
 

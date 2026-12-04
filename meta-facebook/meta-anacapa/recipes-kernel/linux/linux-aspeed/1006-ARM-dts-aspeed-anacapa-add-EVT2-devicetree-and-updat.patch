@@ -1,4 +1,4 @@
-From 648d6cc2ff7d297c109dfbbc07fb0242063932b0 Mon Sep 17 00:00:00 2001
+From 50f51ae651c31b357d63affd320ba7e0ba99aba4 Mon Sep 17 00:00:00 2001
 From: Colin Huang <colin.huang2@amd.com>
 Date: Tue, 7 Apr 2026 21:13:27 +0800
 Subject: [PATCH] ARM: dts: aspeed: anacapa: add EVT2 devicetree and update
@@ -1158,5 +1158,5 @@ index 980628af80b0..18b6a7525178 100644
 +#include "aspeed-bmc-facebook-anacapa-evt2.dts"
  
 -- 
-2.52.0
+2.53.1-Meta
 

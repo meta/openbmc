@@ -1,4 +1,4 @@
-From 6a9f9163079ebd7fb6523fdf9ed80fc1b810e4fe Mon Sep 17 00:00:00 2001
+From a181f6c06c41b2840418c3713e87c8ab1fe2592c Mon Sep 17 00:00:00 2001
 From: Rex Fu <Rex.Fu@amd.com>
 Date: Wed, 23 Sep 2026 16:39:45 +0800
 Subject: [PATCH] arm: dts: anacapa: Align Cable and SSD SGPIO pin names
@@ -21,7 +21,7 @@ Signed-off-by: Rex Fu <Rex.Fu@amd.com>
  1 file changed, 8 insertions(+), 8 deletions(-)
 
 diff --git a/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-anacapa-evt2.dts b/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-anacapa-evt2.dts
-index e5c2371de8a7..f76360a16e70 100644
+index 8482fa7145f4..cb52da0b2b7f 100644
 --- a/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-anacapa-evt2.dts
 +++ b/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-anacapa-evt2.dts
 @@ -1159,9 +1159,9 @@ &sgpiom0 {

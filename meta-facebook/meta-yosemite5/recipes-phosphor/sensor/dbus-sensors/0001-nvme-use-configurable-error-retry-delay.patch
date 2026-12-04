@@ -1,4 +1,4 @@
-From cc81d3a1ac68964ab6a10c34853ff27c409e4026 Mon Sep 17 00:00:00 2001
+From 12c4c73a5e9d997e60d8c05b20830da28a5aae09 Mon Sep 17 00:00:00 2001
 From: Elton Wang <elton.wang.wiwynn@gmail.com>
 Date: Thu, 3 Sep 2026 01:01:46 +0000
 Subject: [PATCH] nvme: use configurable error retry delay
@@ -204,10 +204,10 @@ Signed-off-by: Elton Wang <elton.wang.wiwynn@gmail.com>
  5 files changed, 60 insertions(+), 13 deletions(-)
 
 diff --git a/src/nvme/NVMeBasicContext.cpp b/src/nvme/NVMeBasicContext.cpp
-index 0d8c275..b71a60c 100644
+index 64905d7..cb0589a 100644
 --- a/src/nvme/NVMeBasicContext.cpp
 +++ b/src/nvme/NVMeBasicContext.cpp
-@@ -375,7 +375,7 @@ void NVMeBasicContext::pollNVMeDevices()
+@@ -377,7 +377,7 @@ void NVMeBasicContext::pollNVMeDevices()
  {
      pollCursor = sensors.begin();
  

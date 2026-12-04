@@ -1,4 +1,4 @@
-From f9dae7d4db7d7a44644b869873b8872d9d56a677 Mon Sep 17 00:00:00 2001
+From e31fba4460cf83925c88390586d7d5cb8ce6eea7 Mon Sep 17 00:00:00 2001
 From: Chau Ly <chaul@amperecomputing.com>
 Date: Thu, 26 Jun 2025 03:29:52 +0000
 Subject: [PATCH] platform-mc: Support PLDM File Transfer commands
@@ -23,10 +23,10 @@ Signed-off-by: Chau Ly <chaul@amperecomputing.com>
  create mode 100644 platform-mc/file_cmds.hpp
 
 diff --git a/common/types.hpp b/common/types.hpp
-index 70fe09d..1e387ae 100644
+index 2ad6e88..f948bd9 100644
 --- a/common/types.hpp
 +++ b/common/types.hpp
-@@ -288,6 +288,7 @@ using Callback = std::function<void()>;
+@@ -298,6 +298,7 @@ using Callback = std::function<void()>;
  namespace file_transfer
  {
  using FileID = uint16_t;
@@ -432,5 +432,5 @@ index 0000000..c9d5a07
 +
 +} // namespace pldm
 -- 
-2.53.0-Meta
+2.53.1-Meta
 

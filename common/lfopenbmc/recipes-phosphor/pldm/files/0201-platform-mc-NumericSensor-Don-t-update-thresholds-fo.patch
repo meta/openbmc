@@ -1,4 +1,4 @@
-From 3980485aa3f8f708eda91a4d413a2b234e873a5b Mon Sep 17 00:00:00 2001
+From 7bcaf3e3e79e6f913c85da8107f2ab329b974006 Mon Sep 17 00:00:00 2001
 From: Chau Ly <chaul@amperecomputing.com>
 Date: Wed, 25 Feb 2026 08:47:04 +0000
 Subject: [PATCH] platform-mc: NumericSensor: Don't update thresholds for
@@ -22,10 +22,10 @@ Signed-off-by: Chau Ly <chaul@amperecomputing.com>
  1 file changed, 5 insertions(+), 11 deletions(-)
 
 diff --git a/platform-mc/numeric_sensor.cpp b/platform-mc/numeric_sensor.cpp
-index 1e5d1a0..18ad840 100644
+index 94df016..e0a7544 100644
 --- a/platform-mc/numeric_sensor.cpp
 +++ b/platform-mc/numeric_sensor.cpp
-@@ -1093,22 +1093,16 @@ void NumericSensor::createNormalRangeLog(double value) const
+@@ -1100,22 +1100,16 @@ void NumericSensor::createNormalRangeLog(double value) const
  void NumericSensor::updateThresholds()
  {
      double value = std::numeric_limits<double>::quiet_NaN();
@@ -54,5 +54,5 @@ index 1e5d1a0..18ad840 100644
  
      for (auto level : allThresholdLevels)
 -- 
-2.53.0-Meta
+2.53.1-Meta
 

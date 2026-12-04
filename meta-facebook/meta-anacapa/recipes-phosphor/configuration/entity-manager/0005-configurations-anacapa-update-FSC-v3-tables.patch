@@ -1,4 +1,4 @@
-From 58b2bd9b8f0de773b321430903c07d186cd698dc Mon Sep 17 00:00:00 2001
+From 09c1612dc2311b7174e96a62cd1f46ab30f1ae63 Mon Sep 17 00:00:00 2001
 From: Dirk Chen <dirkchen@amd.com>
 Date: Tue, 1 Dec 2026 11:47:20 +0800
 Subject: [PATCH] configurations: anacapa: update FSC v3 tables
@@ -1246,5 +1246,5 @@ index 5f273fb..970a52b 100644
                  83.0,
                  85.0
 -- 
-2.34.1
+2.53.1-Meta
 

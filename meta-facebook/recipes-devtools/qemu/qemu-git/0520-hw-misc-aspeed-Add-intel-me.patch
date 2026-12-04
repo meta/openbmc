@@ -1,4 +1,4 @@
-From 4b74804f0f00e9d066892bc0e5497a8a2520386f Mon Sep 17 00:00:00 2001
+From c0b8fcc22e4aadbf2097558a08a78997ca20d40e Mon Sep 17 00:00:00 2001
 From: Peter Delevoryas <pdel@fb.com>
 Date: Wed, 17 Aug 2022 10:14:07 +0200
 Subject: [PATCH] hw/misc/aspeed: Add intel-me
@@ -26,10 +26,10 @@ Signed-off-by: Peter Delevoryas <peter@pjd.dev>
  create mode 100644 hw/misc/intel_me.c
 
 diff --git a/MAINTAINERS b/MAINTAINERS
-index 115316c725..24fcaf2094 100644
+index 1c3da91d0a..c276d6da28 100644
 --- a/MAINTAINERS
 +++ b/MAINTAINERS
-@@ -1304,6 +1304,7 @@ F: tests/*/*ast2700*
+@@ -1302,6 +1302,7 @@ F: tests/*/*ast2700*
  F: pc-bios/ast27x0_bootrom.bin
  F: roms/vbootrom
  F: hw/misc/fby35_sb_cpld.c

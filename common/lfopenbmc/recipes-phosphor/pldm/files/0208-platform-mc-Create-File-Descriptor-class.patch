@@ -1,4 +1,4 @@
-From 92bbae9c18b32825572b0eec59c4ff5dbffc8b6e Mon Sep 17 00:00:00 2001
+From 1458150c9169e32423ca8830ff146eb7af75a280 Mon Sep 17 00:00:00 2001
 From: Chau Ly <chaul@amperecomputing.com>
 Date: Thu, 26 Jun 2025 04:03:02 +0000
 Subject: [PATCH] platform-mc: Create File Descriptor class
@@ -65,10 +65,10 @@ Signed-off-by: Chau Ly <chaul@amperecomputing.com>
  create mode 100644 platform-mc/file_descriptor.hpp
 
 diff --git a/common/types.hpp b/common/types.hpp
-index 1e387ae..d97ad8d 100644
+index f948bd9..fa78852 100644
 --- a/common/types.hpp
 +++ b/common/types.hpp
-@@ -289,6 +289,15 @@ namespace file_transfer
+@@ -299,6 +299,15 @@ namespace file_transfer
  {
  using FileID = uint16_t;
  using CRC32Type = uint32_t;
@@ -851,7 +851,7 @@ index e154d3c..e6e05f0 100644
  }
  } // namespace platform_mc
 diff --git a/platform-mc/terminus.hpp b/platform-mc/terminus.hpp
-index 2bd63c6..7d2e4c0 100644
+index 5db99be..b665045 100644
 --- a/platform-mc/terminus.hpp
 +++ b/platform-mc/terminus.hpp
 @@ -2,6 +2,7 @@
@@ -901,7 +901,7 @@ index 2bd63c6..7d2e4c0 100644
  } // namespace platform_mc
  } // namespace pldm
 diff --git a/platform-mc/terminus_manager.cpp b/platform-mc/terminus_manager.cpp
-index a133818..ecb8fb6 100644
+index e47504e..a4d5c4f 100644
 --- a/platform-mc/terminus_manager.cpp
 +++ b/platform-mc/terminus_manager.cpp
 @@ -751,7 +751,8 @@ exec::task<int> TerminusManager::initMctpTerminus(const MctpInfo& mctpInfo)
@@ -915,7 +915,7 @@ index a133818..ecb8fb6 100644
      catch (const sdbusplus::exception_t& e)
      {
 diff --git a/platform-mc/test/event_manager_test.cpp b/platform-mc/test/event_manager_test.cpp
-index 74e1de5..29f4d02 100644
+index dd4c841..8a4f860 100644
 --- a/platform-mc/test/event_manager_test.cpp
 +++ b/platform-mc/test/event_manager_test.cpp
 @@ -46,7 +46,7 @@ TEST_F(EventManagerTest, processNumericSensorEventTest)
@@ -946,10 +946,10 @@ index 74e1de5..29f4d02 100644
  
      // queue pollForPlatformEventMessage first part response
 diff --git a/platform-mc/test/meson.build b/platform-mc/test/meson.build
-index e2411db..ed3ddd4 100644
+index 1685619..5aecc76 100644
 --- a/platform-mc/test/meson.build
 +++ b/platform-mc/test/meson.build
-@@ -7,6 +7,8 @@ test_src = declare_dependency(
+@@ -20,6 +20,8 @@ platform_mc_test_lib = static_library(
          '../sensor_manager.cpp',
          '../numeric_sensor.cpp',
          '../event_manager.cpp',
@@ -959,7 +959,7 @@ index e2411db..ed3ddd4 100644
          '../../requester/mctp_endpoint_discovery.cpp',
      ],
 diff --git a/platform-mc/test/platform_manager_test.cpp b/platform-mc/test/platform_manager_test.cpp
-index 4fd89b2..39780e7 100644
+index ab5d562..53c83a8 100644
 --- a/platform-mc/test/platform_manager_test.cpp
 +++ b/platform-mc/test/platform_manager_test.cpp
 @@ -37,7 +37,7 @@ TEST_F(PlatformManagerTest, initTerminusTest)
@@ -1008,7 +1008,7 @@ index 4fd89b2..39780e7 100644
  
      // queue getPDRRepositoryInfo response cc=PLDM_ERROR
 diff --git a/platform-mc/test/sensor_manager_test.cpp b/platform-mc/test/sensor_manager_test.cpp
-index aa2167a..c7e3e42 100644
+index fd96068..e1b777d 100644
 --- a/platform-mc/test/sensor_manager_test.cpp
 +++ b/platform-mc/test/sensor_manager_test.cpp
 @@ -135,7 +135,8 @@ TEST_F(SensorManagerTest, sensorPollingTest)
@@ -1022,7 +1022,7 @@ index aa2167a..c7e3e42 100644
      termini[tid]->pdrs.push_back(pdr2);
      termini[tid]->parseTerminusPDRs();
 diff --git a/platform-mc/test/terminus_manager_test.cpp b/platform-mc/test/terminus_manager_test.cpp
-index 27e1a93..9c77078 100644
+index dd333b3..b6a2891 100644
 --- a/platform-mc/test/terminus_manager_test.cpp
 +++ b/platform-mc/test/terminus_manager_test.cpp
 @@ -569,7 +569,7 @@ TEST_F(TerminusManagerTest, getActiveEidByNameTest)
@@ -1177,10 +1177,10 @@ index 5ab3957..2027bad 100644
 +}
 \ No newline at end of file
 diff --git a/pldmd/pldmd.cpp b/pldmd/pldmd.cpp
-index 2865cdd..fc7025c 100644
+index bc198d9..4c2986b 100644
 --- a/pldmd/pldmd.cpp
 +++ b/pldmd/pldmd.cpp
-@@ -201,6 +201,9 @@ int main(int argc, char** argv)
+@@ -198,6 +198,9 @@ int main(int argc, char** argv)
  
      InstanceIdDb instanceIdDb;
  
@@ -1191,5 +1191,5 @@ index 2865cdd..fc7025c 100644
      requester::Handler<requester::Request> reqHandler(&pldmTransport, event,
                                                        instanceIdDb, verbose);
 -- 
-2.53.0-Meta
+2.53.1-Meta
 

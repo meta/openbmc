@@ -1,4 +1,4 @@
-From c69cbc1941d05ae2a74c25c456a9d15d5883a6a8 Mon Sep 17 00:00:00 2001
+From 7867d1e38d862dcb01d2affb36f8a5e881aa2d29 Mon Sep 17 00:00:00 2001
 From: Billy Tsai <billy_tsai@aspeedtech.com>
 Date: Tue, 1 Sep 2026 19:35:30 +0800
 Subject: [PATCH] i3c: mipi-i3c-hci: Add a quirk for 64-bit DMA addressing
@@ -23,7 +23,7 @@ Link: https://lore.kernel.org/r/20260901-b4-i3c-hci-ast2700-v1-3-19909e7cbd7e@as
  2 files changed, 8 insertions(+)
 
 diff --git a/drivers/i3c/master/mipi-i3c-hci/core.c b/drivers/i3c/master/mipi-i3c-hci/core.c
-index b44f891c4d3f..9bb694f92840 100644
+index 330f7c3708d2..50862ca5c8db 100644
 --- a/drivers/i3c/master/mipi-i3c-hci/core.c
 +++ b/drivers/i3c/master/mipi-i3c-hci/core.c
 @@ -9,6 +9,7 @@
@@ -34,7 +34,7 @@ index b44f891c4d3f..9bb694f92840 100644
  #include <linux/errno.h>
  #include <linux/i3c/master.h>
  #include <linux/interrupt.h>
-@@ -856,6 +857,12 @@ static int i3c_hci_probe(struct platform_device *pdev)
+@@ -862,6 +863,12 @@ static int i3c_hci_probe(struct platform_device *pdev)
  	hci->master.dev.init_name = dev_name(&pdev->dev);
  
  	hci->quirks = (unsigned long)device_get_match_data(&pdev->dev);
@@ -60,5 +60,5 @@ index 807b3689290c..5474f5a99364 100644
  
  /* global functions */
 -- 
-2.53.0-Meta
+2.53.1-Meta
 

@@ -1,4 +1,4 @@
-From 51149183313196d041d28ecfd63eec906974ae62 Mon Sep 17 00:00:00 2001
+From 732823a32b1cc955f612066d90bd17f27b75cd14 Mon Sep 17 00:00:00 2001
 From: cchoux <cosmo.chou@quantatw.com>
 Date: Fri, 14 Nov 2025 00:24:03 +0800
 Subject: [PATCH] i2c-vr: add preUpdateFirmware hook for MPS devices
@@ -77,10 +77,10 @@ index 07cac2b..81e1036 100644
       * @brief Group register data by page, optionally masked and shifted.
       * @param configMask Bitmask to select relevant page bits (default 0xFF)
 diff --git a/i2c-vr/vr.hpp b/i2c-vr/vr.hpp
-index 7e9f1dd..77a3fbd 100644
+index 6c9a0ab..7b9d45b 100644
 --- a/i2c-vr/vr.hpp
 +++ b/i2c-vr/vr.hpp
-@@ -45,6 +45,13 @@ class VoltageRegulator
+@@ -46,6 +46,13 @@ class VoltageRegulator
      virtual sdbusplus::async::task<bool> verifyImage(const uint8_t* image,
                                                       size_t imageSize) = 0;
  
@@ -95,5 +95,5 @@ index 7e9f1dd..77a3fbd 100644
      // @return sdbusplus::async::task<bool> true indicates success.
      virtual sdbusplus::async::task<bool> updateFirmware(bool force) = 0;
 -- 
-2.52.0
+2.53.1-Meta
 

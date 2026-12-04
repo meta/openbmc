@@ -1,4 +1,4 @@
-From 61919acc12f1a50a7c6a870e602605ec323076fd Mon Sep 17 00:00:00 2001
+From 2bd6a4838f0919a571b23da75db4a9377ef38a8b Mon Sep 17 00:00:00 2001
 From: Rex Fu <rex.fu@amd.com>
 Date: Tue, 6 Oct 2026 16:59:18 +0800
 Subject: [PATCH] ARM: dts: aspeed: anacapa: Add LPDB fuse monitor GPIO
@@ -17,7 +17,7 @@ Signed-off-by: Rex Fu <rex.fu@amd.com>
  1 file changed, 42 insertions(+), 10 deletions(-)
 
 diff --git a/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-anacapa-evt2.dts b/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-anacapa-evt2.dts
-index 9d7c7fa01..883b52c78 100644
+index cb52da0b2b7f..89682b5e16cd 100644
 --- a/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-anacapa-evt2.dts
 +++ b/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-anacapa-evt2.dts
 @@ -565,14 +565,14 @@ gpio@22 {
@@ -85,7 +85,7 @@ index 9d7c7fa01..883b52c78 100644
 +					"LPDB_PWRGD_P50V_HSC5_SYS_R","BARKLIP_PRSNT_N_R3";
  			};
  
- 			fanctl0: fan-controller@23 {
+ 			fanctl0: fan-controller@20 {
 @@ -691,9 +707,25 @@ gpio@24 {
  					"LPDB_P50V_FAN4_R2_PG","LPDB_FAN0_PRSNT_N_R",
  					"LPDB_FAN1_PRSNT_N_R","LPDB_FAN2_PRSNT_N_R",
@@ -114,5 +114,5 @@ index 9d7c7fa01..883b52c78 100644
  
  			// L-PDB FRU
 -- 
-2.34.1
+2.53.1-Meta
 

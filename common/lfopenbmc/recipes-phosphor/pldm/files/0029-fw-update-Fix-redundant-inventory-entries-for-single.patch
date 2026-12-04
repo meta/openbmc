@@ -1,4 +1,4 @@
-From 99a7a5cc6c664883207c5b365707488e1e76b220 Mon Sep 17 00:00:00 2001
+From 4b6703968f575a23dde868229e6a3afcf70de0e8 Mon Sep 17 00:00:00 2001
 From: Kyle Hsieh <Kyle.Hsieh@quantatw.com>
 Date: Tue, 28 Jul 2026 09:22:38 +0800
 Subject: [PATCH] fw-update: Fix redundant inventory entries for
@@ -34,7 +34,7 @@ Signed-off-by: Kyle Hsieh <Kyle.Hsieh@quantatw.com>
  2 files changed, 32 insertions(+), 23 deletions(-)
 
 diff --git a/common/types.hpp b/common/types.hpp
-index feaa802..298f426 100644
+index 9759a80..3aa51b6 100644
 --- a/common/types.hpp
 +++ b/common/types.hpp
 @@ -7,6 +7,7 @@
@@ -45,7 +45,7 @@ index feaa802..298f426 100644
  #include <set>
  #include <span>
  #include <string>
-@@ -137,7 +138,7 @@ using DownstreamDescriptorMap = std::unordered_map<eid, DownstreamDeviceInfo>;
+@@ -118,7 +119,7 @@ using SoftwareName = std::string;
  // Component information
  using CompClassification = uint16_t;
  using CompIdentifier = uint16_t;
@@ -55,7 +55,7 @@ index feaa802..298f426 100644
  using CompClassificationIndex = uint8_t;
  using ComponentInfo = std::map<CompKey, CompClassificationIndex>;
 diff --git a/fw-update/inventory_manager.cpp b/fw-update/inventory_manager.cpp
-index df48d9c..423a939 100644
+index 12d998a..d4ea347 100644
 --- a/fw-update/inventory_manager.cpp
 +++ b/fw-update/inventory_manager.cpp
 @@ -797,25 +797,7 @@ void InventoryManager::getFirmwareParameters(
@@ -146,5 +146,5 @@ index df48d9c..423a939 100644
  }
  
 -- 
-2.53.0-Meta
+2.53.1-Meta
 

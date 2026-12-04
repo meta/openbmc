@@ -1,4 +1,4 @@
-From 0826b76ec097e3bb59d33f9ae76aace02dadc606 Mon Sep 17 00:00:00 2001
+From d871613577864353677be8dddc8658ea4de5d425 Mon Sep 17 00:00:00 2001
 From: Kevin Tung <kevin.tung.openbmc@gmail.com>
 Date: Mon, 17 Aug 2026 20:23:51 +0800
 Subject: [PATCH] fw_update: stop sensor polling during update when configured
@@ -283,10 +283,10 @@ index 8387141..53a64d9 100644
  
      softwareMap.insert_or_assign(softwareIdentifier,
 diff --git a/fw-update/item_update_manager.cpp b/fw-update/item_update_manager.cpp
-index 41df189..e527218 100644
+index ebb2d1f..ffb358c 100644
 --- a/fw-update/item_update_manager.cpp
 +++ b/fw-update/item_update_manager.cpp
-@@ -91,6 +91,12 @@ bool ItemUpdateManager::processPackage()
+@@ -90,6 +90,12 @@ bool ItemUpdateManager::processPackage()
      events::generateTargetDetermined(firmwareInventoryPath,
                                       parser->packageVersion);
      inProgressActivation->activation(software::Activation::Activations::Ready);
@@ -299,7 +299,7 @@ index 41df189..e527218 100644
      if (!preConditionPath.empty())
      {
          SystemdInterface::getInstance(pldm::utils::DBusHandler::getBus())
-@@ -233,6 +239,11 @@ void ItemUpdateManager::completeUpdate(bool status)
+@@ -232,6 +238,11 @@ void ItemUpdateManager::completeUpdate(bool status)
          return;
      }
  
@@ -733,10 +733,10 @@ index 7144618..29ce77b 100644
 +    EXPECT_FALSE(manager.getCondition("BIC").stopSensorPolling);
  }
 diff --git a/fw-update/update_manager.cpp b/fw-update/update_manager.cpp
-index da43865..609424e 100644
+index a26ec3a..034cbc1 100644
 --- a/fw-update/update_manager.cpp
 +++ b/fw-update/update_manager.cpp
-@@ -593,6 +593,14 @@ void UpdateManager::activatePackage()
+@@ -563,6 +563,14 @@ void UpdateManager::activatePackage()
          return;
      }
  
@@ -751,7 +751,7 @@ index da43865..609424e 100644
      if (!preConditionPath.empty())
      {
          SystemdInterface::getInstance(pldm::utils::DBusHandler::getBus())
-@@ -639,6 +647,14 @@ void UpdateManager::completeUpdate(bool status)
+@@ -609,6 +617,14 @@ void UpdateManager::completeUpdate(bool status)
          return;
      }
  
@@ -1008,3 +1008,6 @@ index 1030f88..bc198d9 100644
      MctpDiscovery mctpDiscoveryHandler(
          bus, std::initializer_list<MctpDiscoveryHandlerIntf*>{
  #ifdef OEM_META
+-- 
+2.53.1-Meta
+

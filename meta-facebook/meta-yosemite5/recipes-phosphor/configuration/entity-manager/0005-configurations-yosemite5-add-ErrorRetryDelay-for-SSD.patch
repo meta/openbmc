@@ -1,4 +1,4 @@
-From d429688bbe4224d165f286e149f18a831cd74cd6 Mon Sep 17 00:00:00 2001
+From 5408d8715357fcc6522059c11defec12a5ad65e6 Mon Sep 17 00:00:00 2001
 From: Elton Wang <elton.wang.wiwynn@gmail.com>
 Date: Thu, 3 Sep 2026 05:55:03 +0000
 Subject: [PATCH] configurations: yosemite5: add ErrorRetryDelay for SSDs
@@ -10,10 +10,10 @@ to configure the retry poll cycles after sensor enters the error state.
  1 file changed, 24 insertions(+)
 
 diff --git a/configurations/meta/yv5/yosemite5_rio_grande_ssd.json b/configurations/meta/yv5/yosemite5_rio_grande_ssd.json
-index deac2dc..e7f85cc 100644
+index 6952d45..b04626c 100644
 --- a/configurations/meta/yv5/yosemite5_rio_grande_ssd.json
 +++ b/configurations/meta/yv5/yosemite5_rio_grande_ssd.json
-@@ -388,6 +388,7 @@
+@@ -364,6 +364,7 @@
              {
                  "Address": "0x6a",
                  "Bus": 40,
@@ -21,7 +21,7 @@ index deac2dc..e7f85cc 100644
                  "Name": "RIO_GRANDE_SSD_0_TEMP_C",
                  "PEC": "Required",
                  "PowerState": "On",
-@@ -433,6 +434,7 @@
+@@ -409,6 +410,7 @@
              {
                  "Address": "0x6a",
                  "Bus": 41,
@@ -29,7 +29,7 @@ index deac2dc..e7f85cc 100644
                  "Name": "RIO_GRANDE_SSD_1_TEMP_C",
                  "PEC": "Required",
                  "PowerState": "On",
-@@ -478,6 +480,7 @@
+@@ -454,6 +456,7 @@
              {
                  "Address": "0x6a",
                  "Bus": 42,
@@ -37,7 +37,7 @@ index deac2dc..e7f85cc 100644
                  "Name": "RIO_GRANDE_SSD_2_TEMP_C",
                  "PEC": "Required",
                  "PowerState": "On",
-@@ -523,6 +526,7 @@
+@@ -499,6 +502,7 @@
              {
                  "Address": "0x6a",
                  "Bus": 43,
@@ -45,7 +45,7 @@ index deac2dc..e7f85cc 100644
                  "Name": "RIO_GRANDE_SSD_3_TEMP_C",
                  "PEC": "Required",
                  "PowerState": "On",
-@@ -568,6 +572,7 @@
+@@ -544,6 +548,7 @@
              {
                  "Address": "0x6a",
                  "Bus": 44,
@@ -53,7 +53,7 @@ index deac2dc..e7f85cc 100644
                  "Name": "RIO_GRANDE_SSD_4_TEMP_C",
                  "PEC": "Required",
                  "PowerState": "On",
-@@ -613,6 +618,7 @@
+@@ -589,6 +594,7 @@
              {
                  "Address": "0x6a",
                  "Bus": 45,
@@ -61,7 +61,7 @@ index deac2dc..e7f85cc 100644
                  "Name": "RIO_GRANDE_SSD_5_TEMP_C",
                  "PEC": "Required",
                  "PowerState": "On",
-@@ -658,6 +664,7 @@
+@@ -634,6 +640,7 @@
              {
                  "Address": "0x6a",
                  "Bus": 46,
@@ -69,7 +69,7 @@ index deac2dc..e7f85cc 100644
                  "Name": "RIO_GRANDE_SSD_6_TEMP_C",
                  "PEC": "Required",
                  "PowerState": "On",
-@@ -703,6 +710,7 @@
+@@ -679,6 +686,7 @@
              {
                  "Address": "0x6a",
                  "Bus": 47,
@@ -77,7 +77,7 @@ index deac2dc..e7f85cc 100644
                  "Name": "RIO_GRANDE_SSD_7_TEMP_C",
                  "PEC": "Required",
                  "PowerState": "On",
-@@ -748,6 +756,7 @@
+@@ -724,6 +732,7 @@
              {
                  "Address": "0x6a",
                  "Bus": 48,
@@ -85,7 +85,7 @@ index deac2dc..e7f85cc 100644
                  "Name": "RIO_GRANDE_SSD_8_TEMP_C",
                  "PEC": "Required",
                  "PowerState": "On",
-@@ -793,6 +802,7 @@
+@@ -769,6 +778,7 @@
              {
                  "Address": "0x6a",
                  "Bus": 49,
@@ -93,7 +93,7 @@ index deac2dc..e7f85cc 100644
                  "Name": "RIO_GRANDE_SSD_9_TEMP_C",
                  "PEC": "Required",
                  "PowerState": "On",
-@@ -838,6 +848,7 @@
+@@ -814,6 +824,7 @@
              {
                  "Address": "0x6a",
                  "Bus": 50,
@@ -101,7 +101,7 @@ index deac2dc..e7f85cc 100644
                  "Name": "RIO_GRANDE_SSD_10_TEMP_C",
                  "PEC": "Required",
                  "PowerState": "On",
-@@ -883,6 +894,7 @@
+@@ -859,6 +870,7 @@
              {
                  "Address": "0x6a",
                  "Bus": 51,
@@ -109,7 +109,7 @@ index deac2dc..e7f85cc 100644
                  "Name": "RIO_GRANDE_SSD_11_TEMP_C",
                  "PEC": "Required",
                  "PowerState": "On",
-@@ -928,6 +940,7 @@
+@@ -904,6 +916,7 @@
              {
                  "Address": "0x6a",
                  "Bus": 52,
@@ -117,7 +117,7 @@ index deac2dc..e7f85cc 100644
                  "Name": "RIO_GRANDE_SSD_12_TEMP_C",
                  "PEC": "Required",
                  "PowerState": "On",
-@@ -973,6 +986,7 @@
+@@ -949,6 +962,7 @@
              {
                  "Address": "0x6a",
                  "Bus": 53,
@@ -125,7 +125,7 @@ index deac2dc..e7f85cc 100644
                  "Name": "RIO_GRANDE_SSD_13_TEMP_C",
                  "PEC": "Required",
                  "PowerState": "On",
-@@ -1018,6 +1032,7 @@
+@@ -994,6 +1008,7 @@
              {
                  "Address": "0x6a",
                  "Bus": 54,
@@ -133,7 +133,7 @@ index deac2dc..e7f85cc 100644
                  "Name": "RIO_GRANDE_SSD_14_TEMP_C",
                  "PEC": "Required",
                  "PowerState": "On",
-@@ -1063,6 +1078,7 @@
+@@ -1039,6 +1054,7 @@
              {
                  "Address": "0x6a",
                  "Bus": 55,
@@ -141,7 +141,7 @@ index deac2dc..e7f85cc 100644
                  "Name": "RIO_GRANDE_SSD_15_TEMP_C",
                  "PEC": "Required",
                  "PowerState": "On",
-@@ -1108,6 +1124,7 @@
+@@ -1084,6 +1100,7 @@
              {
                  "Address": "0x6a",
                  "Bus": 56,
@@ -149,7 +149,7 @@ index deac2dc..e7f85cc 100644
                  "Name": "RIO_GRANDE_SSD_16_TEMP_C",
                  "PEC": "Required",
                  "PowerState": "On",
-@@ -1153,6 +1170,7 @@
+@@ -1129,6 +1146,7 @@
              {
                  "Address": "0x6a",
                  "Bus": 57,
@@ -157,7 +157,7 @@ index deac2dc..e7f85cc 100644
                  "Name": "RIO_GRANDE_SSD_17_TEMP_C",
                  "PEC": "Required",
                  "PowerState": "On",
-@@ -1198,6 +1216,7 @@
+@@ -1174,6 +1192,7 @@
              {
                  "Address": "0x6a",
                  "Bus": 58,
@@ -165,7 +165,7 @@ index deac2dc..e7f85cc 100644
                  "Name": "RIO_GRANDE_SSD_18_TEMP_C",
                  "PEC": "Required",
                  "PowerState": "On",
-@@ -1243,6 +1262,7 @@
+@@ -1219,6 +1238,7 @@
              {
                  "Address": "0x6a",
                  "Bus": 59,
@@ -173,7 +173,7 @@ index deac2dc..e7f85cc 100644
                  "Name": "RIO_GRANDE_SSD_19_TEMP_C",
                  "PEC": "Required",
                  "PowerState": "On",
-@@ -1288,6 +1308,7 @@
+@@ -1264,6 +1284,7 @@
              {
                  "Address": "0x6a",
                  "Bus": 60,
@@ -181,7 +181,7 @@ index deac2dc..e7f85cc 100644
                  "Name": "RIO_GRANDE_SSD_20_TEMP_C",
                  "PEC": "Required",
                  "PowerState": "On",
-@@ -1333,6 +1354,7 @@
+@@ -1309,6 +1330,7 @@
              {
                  "Address": "0x6a",
                  "Bus": 61,
@@ -189,7 +189,7 @@ index deac2dc..e7f85cc 100644
                  "Name": "RIO_GRANDE_SSD_21_TEMP_C",
                  "PEC": "Required",
                  "PowerState": "On",
-@@ -1378,6 +1400,7 @@
+@@ -1354,6 +1376,7 @@
              {
                  "Address": "0x6a",
                  "Bus": 62,
@@ -197,7 +197,7 @@ index deac2dc..e7f85cc 100644
                  "Name": "RIO_GRANDE_SSD_22_TEMP_C",
                  "PEC": "Required",
                  "PowerState": "On",
-@@ -1423,6 +1446,7 @@
+@@ -1399,6 +1422,7 @@
              {
                  "Address": "0x6a",
                  "Bus": 63,

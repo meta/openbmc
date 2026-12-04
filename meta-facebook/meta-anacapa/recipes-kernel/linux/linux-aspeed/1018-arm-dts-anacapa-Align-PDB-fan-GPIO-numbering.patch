@@ -1,4 +1,4 @@
-From ad2beb3e6da5e93c7f9067a1fc547849a59dfdf9 Mon Sep 17 00:00:00 2001
+From e92e008ace3c97cb6d38b8a13df16e3022fcc908 Mon Sep 17 00:00:00 2001
 From: Rex Fu <Rex.Fu@amd.com>
 Date: Fri, 26 Jun 2026 16:44:47 +0800
 Subject: [PATCH] arm: dts: anacapa: Align PDB fan GPIO numbering
@@ -61,5 +61,5 @@ index ee8ca37f02d6..e92c09b6c5f1 100644
  					"","",
  					"","";
 -- 
-2.52.0
+2.53.1-Meta
 

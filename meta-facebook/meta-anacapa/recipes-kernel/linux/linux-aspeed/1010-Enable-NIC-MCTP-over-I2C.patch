@@ -1,4 +1,4 @@
-From a43b990acbb941f2ba4771900b137da107783515 Mon Sep 17 00:00:00 2001
+From 8a2f0e9d1fbfcc842683793c95c935ff05cc10f6 Mon Sep 17 00:00:00 2001
 From: Andy Chung <Andy.Chung@amd.com>
 Date: Fri, 27 Mar 2026 13:56:07 +0800
 Subject: [PATCH] Enable NIC MCTP over I2C
@@ -195,5 +195,5 @@ index 285a03c6ad81..a99cd0ecf59c 100644
  		i2c11mux0ch5: i2c@5 {
  			reg = <5>;
 -- 
-2.53.0-Meta
+2.53.1-Meta
 

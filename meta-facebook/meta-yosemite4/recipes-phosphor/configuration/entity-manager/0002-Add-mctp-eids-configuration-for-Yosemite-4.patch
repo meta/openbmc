@@ -1,4 +1,4 @@
-From ebf23792c152953c0e8661631fd95383b917eda1 Mon Sep 17 00:00:00 2001
+From 61c32041533ca80b47e1d3c60efa92f560119de9 Mon Sep 17 00:00:00 2001
 From: Delphine CC Chiu <Delphine_CC_Chiu@wiwynn.com>
 Date: Mon, 25 Sep 2023 11:10:46 +0800
 Subject: [PATCH] Add mctp eids configuration for Yosemite 4
@@ -166,7 +166,7 @@ index 0bc1a83..1b6c918 100644
              "CheckHysteresisWithSetpoint": true,
              "Class": "temp",
 diff --git a/configurations/meta/yv4/yosemite4_wailuafalls.json b/configurations/meta/yv4/yosemite4_wailuafalls.json
-index 1778805..99fb74d 100644
+index 873887c..539d4d7 100644
 --- a/configurations/meta/yv4/yosemite4_wailuafalls.json
 +++ b/configurations/meta/yv4/yosemite4_wailuafalls.json
 @@ -1,5 +1,50 @@
@@ -260,7 +260,7 @@ index c9e1f63..8bbbe28 100644
              ]
          },
 diff --git a/schemas/legacy.json b/schemas/legacy.json
-index 039db76..5847a0a 100644
+index 10abcbf..f49b9d8 100644
 --- a/schemas/legacy.json
 +++ b/schemas/legacy.json
 @@ -1,6 +1,43 @@
@@ -307,7 +307,7 @@ index 039db76..5847a0a 100644
          "ExitAirTempSensor": {
              "description": "implemented in dbus-sensors: ExitAirTempSensor",
              "additionalProperties": false,
-@@ -1292,6 +1329,9 @@
+@@ -1297,6 +1334,9 @@
              "EntityInstance": {
                  "type": "number"
              },
@@ -317,7 +317,7 @@ index 039db76..5847a0a 100644
              "GpioPins": {
                  "items": {
                      "type": "number"
-@@ -1301,6 +1341,9 @@
+@@ -1306,6 +1346,9 @@
              "GpioPolarity": {
                  "enum": ["Low"]
              },
@@ -327,7 +327,7 @@ index 039db76..5847a0a 100644
              "Index": {
                  "type": "number",
                  "minimum": 0,
-@@ -1321,6 +1364,10 @@
+@@ -1326,6 +1369,10 @@
              "MaxValue": {
                  "type": "number"
              },

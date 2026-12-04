@@ -1,4 +1,4 @@
-From 51cbc52fccc01a547315b4a7749e7ef02e632e7a Mon Sep 17 00:00:00 2001
+From 0e485fead53925fd0f591204b662b962263e7eb9 Mon Sep 17 00:00:00 2001
 From: Colin Huang <colin.huang2@amd.com>
 Date: Wed, 8 Apr 2026 15:53:05 +0800
 Subject: [PATCH] ARM: dts: aspeed: anacapa: evt2: enable APML I3C bus
@@ -38,5 +38,5 @@ index 4372a01e85bd..285a03c6ad81 100644
  	aspeed,lpc-io-reg = <0xca8>;
  	status = "okay";
 -- 
-2.52.0
+2.53.1-Meta
 

@@ -1,4 +1,4 @@
-From 53156b1cdadfdd9c8f6d14371454bc138826d0b6 Mon Sep 17 00:00:00 2001
+From c6621ef03c1af8e11e5c3b181ddb1818fc1f91c6 Mon Sep 17 00:00:00 2001
 From: Rex Fu <Rex.Fu@amd.com>
 Date: Fri, 26 Jun 2026 16:39:59 +0800
 Subject: [PATCH] arm: dts: anacapa: Align EDSFF SGPIO pin names
@@ -64,5 +64,5 @@ index e0ffa4b28324..ee8ca37f02d6 100644
  	"CPU0_CORETYPE1", "",
  	"CPU0_CORETYPE2", "",
 -- 
-2.52.0
+2.53.1-Meta
 

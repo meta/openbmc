@@ -1,4 +1,4 @@
-From dec3ea619bc7ed43eaa755a8710c9f695a3625ea Mon Sep 17 00:00:00 2001
+From f551e375b3a7c8b3082eb943c7726e2583becd66 Mon Sep 17 00:00:00 2001
 From: Colin Huang <u8813345@gmail.com>
 Date: Mon, 2 Mar 2026 11:17:59 +0800
 Subject: [PATCH] ARM: dts: aspeed: anacapa: Add eeprom device node
@@ -31,5 +31,5 @@ index 671ebc819588..80147fe777e3 100644
  	eeprom@56 {
  		compatible = "atmel,24c64";
 -- 
-2.52.0
+2.53.1-Meta
 

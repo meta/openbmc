@@ -1,4 +1,4 @@
-From 48907787cfca39a87305580cbc4a08092d2caa2c Mon Sep 17 00:00:00 2001
+From b1cef42263ecd02891e908f00f7d8202132079f9 Mon Sep 17 00:00:00 2001
 From: Billy Tsai <billy_tsai@aspeedtech.com>
 Date: Tue, 1 Sep 2026 19:35:31 +0800
 Subject: [PATCH] i3c: mipi-i3c-hci: Add a quirk to clear the TX start
@@ -43,7 +43,7 @@ Link: https://lore.kernel.org/r/20260901-b4-i3c-hci-ast2700-v1-4-19909e7cbd7e@as
  create mode 100644 drivers/i3c/master/mipi-i3c-hci/pio.h
 
 diff --git a/drivers/i3c/master/mipi-i3c-hci/core.c b/drivers/i3c/master/mipi-i3c-hci/core.c
-index 9bb694f92840..ba952fcf76fd 100644
+index 50862ca5c8db..218ce68b3385 100644
 --- a/drivers/i3c/master/mipi-i3c-hci/core.c
 +++ b/drivers/i3c/master/mipi-i3c-hci/core.c
 @@ -23,6 +23,7 @@
@@ -54,7 +54,7 @@ index 9bb694f92840..ba952fcf76fd 100644
  
  
  /*
-@@ -799,6 +800,19 @@ static int i3c_hci_init(struct i3c_hci *hci)
+@@ -805,6 +806,19 @@ static int i3c_hci_init(struct i3c_hci *hci)
  		} else {
  			hci->io = &mipi_i3c_hci_dma;
  			dev_dbg(&hci->master.dev, "Using DMA\n");
@@ -307,5 +307,5 @@ index 000000000000..72318961e991
 +
 +#endif
 -- 
-2.53.0-Meta
+2.53.1-Meta
 

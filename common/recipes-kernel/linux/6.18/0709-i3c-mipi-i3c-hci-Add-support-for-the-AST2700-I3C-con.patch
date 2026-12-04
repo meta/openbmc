@@ -1,4 +1,4 @@
-From e34d1ebed632e17d7cc04e72c59d48a310063069 Mon Sep 17 00:00:00 2001
+From 5ffc23b023744772fdf03562653ac2ca81134baa Mon Sep 17 00:00:00 2001
 From: Billy Tsai <billy_tsai@aspeedtech.com>
 Date: Tue, 1 Sep 2026 19:35:32 +0800
 Subject: [PATCH] i3c: mipi-i3c-hci: Add support for the AST2700 I3C controller
@@ -111,7 +111,7 @@ index dce81c51b3bf..7490d09436d8 100644
  		dev_dbg(&hci->master.dev,
  			"next_addr = 0x%02x, DAA using DAT %d",
 diff --git a/drivers/i3c/master/mipi-i3c-hci/core.c b/drivers/i3c/master/mipi-i3c-hci/core.c
-index ba952fcf76fd..a7caee798a95 100644
+index 218ce68b3385..e42c6ffeda48 100644
 --- a/drivers/i3c/master/mipi-i3c-hci/core.c
 +++ b/drivers/i3c/master/mipi-i3c-hci/core.c
 @@ -8,6 +8,7 @@
@@ -177,7 +177,7 @@ index ba952fcf76fd..a7caee798a95 100644
  	if (hci->cmd == &mipi_i3c_hci_cmd_v1) {
  		ret = mipi_i3c_hci_dat_v1.init(hci);
  		if (ret)
-@@ -607,23 +635,12 @@ static const struct i3c_master_controller_ops i3c_hci_ops = {
+@@ -613,23 +641,12 @@ static const struct i3c_master_controller_ops i3c_hci_ops = {
  	.recycle_ibi_slot	= i3c_hci_recycle_ibi_slot,
  };
  
@@ -203,7 +203,7 @@ index ba952fcf76fd..a7caee798a95 100644
  	val = reg_read(INTR_STATUS);
  	reg_write(INTR_STATUS, val);
  	dev_dbg(&hci->master.dev, "INTR_STATUS %#x", val);
-@@ -645,12 +662,73 @@ static irqreturn_t i3c_hci_irq_handler(int irq, void *dev_id)
+@@ -651,12 +668,73 @@ static irqreturn_t i3c_hci_irq_handler(int irq, void *dev_id)
  		dev_warn_once(&hci->master.dev,
  			      "unexpected INTR_STATUS %#x\n", val);
  
@@ -277,7 +277,7 @@ index ba952fcf76fd..a7caee798a95 100644
  static int i3c_hci_init(struct i3c_hci *hci)
  {
  	bool size_in_dwords, mode_selector;
-@@ -746,6 +824,11 @@ static int i3c_hci_init(struct i3c_hci *hci)
+@@ -752,6 +830,11 @@ static int i3c_hci_init(struct i3c_hci *hci)
  	 * Bit 0:5 are defined in IP version < 0.8 but not handled by PIO code
  	 */
  	reg_write(INTR_STATUS_ENABLE, GENMASK(31, 10));
@@ -289,7 +289,7 @@ index ba952fcf76fd..a7caee798a95 100644
  
  	/* Make sure our data ordering fits the host's */
  	regval = reg_read(HC_CONTROL);
-@@ -842,9 +925,16 @@ static int i3c_hci_init(struct i3c_hci *hci)
+@@ -848,9 +931,16 @@ static int i3c_hci_init(struct i3c_hci *hci)
  	return 0;
  }
  
@@ -306,7 +306,7 @@ index ba952fcf76fd..a7caee798a95 100644
  	struct i3c_hci *hci;
  	int irq, ret;
  
-@@ -867,8 +957,12 @@ static int i3c_hci_probe(struct platform_device *pdev)
+@@ -873,8 +963,12 @@ static int i3c_hci_probe(struct platform_device *pdev)
  	}
  
  	platform_set_drvdata(pdev, hci);
@@ -320,7 +320,7 @@ index ba952fcf76fd..a7caee798a95 100644
  
  	hci->quirks = (unsigned long)device_get_match_data(&pdev->dev);
  	if (hci->quirks & HCI_QUIRK_DMA_64BIT) {
-@@ -878,15 +972,64 @@ static int i3c_hci_probe(struct platform_device *pdev)
+@@ -884,15 +978,64 @@ static int i3c_hci_probe(struct platform_device *pdev)
  					     "cannot set DMA mask\n");
  	}
  
@@ -387,7 +387,7 @@ index ba952fcf76fd..a7caee798a95 100644
  	if (ret)
  		return ret;
  
-@@ -907,6 +1050,11 @@ static void i3c_hci_remove(struct platform_device *pdev)
+@@ -913,6 +1056,11 @@ static void i3c_hci_remove(struct platform_device *pdev)
  
  static const __maybe_unused struct of_device_id i3c_hci_of_match[] = {
  	{ .compatible = "mipi-i3c-hci", },
@@ -872,5 +872,5 @@ index 000000000000..8760384d1c6f
 +
 +#endif
 -- 
-2.53.0-Meta
+2.53.1-Meta
 

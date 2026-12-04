@@ -1,4 +1,4 @@
-From 4ef0364941cf11a6c3e9da610b2a8fcad862cb8f Mon Sep 17 00:00:00 2001
+From 2d4dc9f4c8c7a0344c9e4b31c034c9959ed797ab Mon Sep 17 00:00:00 2001
 From: Abhijeet Singh <abhijeet.singh@amd.com>
 Date: Tue, 20 Oct 2026 21:19:33 +0000
 Subject: [PATCH] State: add power supply fault and recovery events
@@ -8,19 +8,19 @@ power supply fault conditions, and recovery events,
 while allowing the event to be associated with an
 power supply inventory object.
 ---
- .../State/PowerSupply/meson.build             |  29 +
- gen/xyz/openbmc_project/State/meson.build     | 659 +++++++-----------
+ .../State/PowerSupply/meson.build             |  28 +
+ gen/xyz/openbmc_project/State/meson.build     | 641 ++++++------------
  .../State/PowerSupply.events.yaml             |  49 ++
- 3 files changed, 311 insertions(+), 426 deletions(-)
+ 3 files changed, 302 insertions(+), 416 deletions(-)
  create mode 100644 gen/xyz/openbmc_project/State/PowerSupply/meson.build
  create mode 100644 yaml/xyz/openbmc_project/State/PowerSupply.events.yaml
 
 diff --git a/gen/xyz/openbmc_project/State/PowerSupply/meson.build b/gen/xyz/openbmc_project/State/PowerSupply/meson.build
 new file mode 100644
-index 00000000..0205e470
+index 00000000..33532e12
 --- /dev/null
 +++ b/gen/xyz/openbmc_project/State/PowerSupply/meson.build
-@@ -0,0 +1,29 @@
+@@ -0,0 +1,28 @@
 +# Generated file; do not modify.
 +
 +sdbusplus_current_path = 'xyz/openbmc_project/State/PowerSupply'
@@ -49,9 +49,8 @@ index 00000000..0205e470
 +    ],
 +    build_by_default: should_generate_cpp,
 +)
-+
 diff --git a/gen/xyz/openbmc_project/State/meson.build b/gen/xyz/openbmc_project/State/meson.build
-index 21d29e17..2bea69b3 100644
+index 7428264a..cd83aad0 100644
 --- a/gen/xyz/openbmc_project/State/meson.build
 +++ b/gen/xyz/openbmc_project/State/meson.build
 @@ -16,6 +16,7 @@ subdir('LockOut')
@@ -128,8 +127,10 @@ index 21d29e17..2bea69b3 100644
 -        '../../../../yaml/xyz/openbmc_project/State/BMC.interface.yaml',
 -    ],
 -    output: ['BMC.md'],
--    depend_files: sdbusplusplus_depfiles,
--    command: [
++    input: [ '../../../../yaml/xyz/openbmc_project/State/BMC.errors.yaml', '../../../../yaml/xyz/openbmc_project/State/BMC.events.yaml', '../../../../yaml/xyz/openbmc_project/State/BMC.interface.yaml',  ],
++    output: [ 'BMC.md' ],
+     depend_files: sdbusplusplus_depfiles,
+     command: [
 -        sdbuspp_gen_meson_prog,
 -        '--command',
 -        'markdown',
@@ -139,10 +140,6 @@ index 21d29e17..2bea69b3 100644
 -        sdbusplusplus_prog,
 -        '--directory',
 -        meson.current_source_dir() / '../../../../yaml',
-+    input: [ '../../../../yaml/xyz/openbmc_project/State/BMC.errors.yaml', '../../../../yaml/xyz/openbmc_project/State/BMC.events.yaml', '../../../../yaml/xyz/openbmc_project/State/BMC.interface.yaml',  ],
-+    output: [ 'BMC.md' ],
-+    depend_files: sdbusplusplus_depfiles,
-+    command: [
 +        sdbuspp_gen_meson_prog, '--command', 'markdown',
 +        '--output', meson.current_build_dir(),
 +        '--tool', sdbusplusplus_prog,
@@ -327,8 +324,10 @@ index 21d29e17..2bea69b3 100644
 -        '../../../../yaml/xyz/openbmc_project/State/Chassis.interface.yaml',
 -    ],
 -    output: ['Chassis.md'],
--    depend_files: sdbusplusplus_depfiles,
--    command: [
++    input: [ '../../../../yaml/xyz/openbmc_project/State/Chassis.errors.yaml', '../../../../yaml/xyz/openbmc_project/State/Chassis.interface.yaml',  ],
++    output: [ 'Chassis.md' ],
+     depend_files: sdbusplusplus_depfiles,
+     command: [
 -        sdbuspp_gen_meson_prog,
 -        '--command',
 -        'markdown',
@@ -338,10 +337,6 @@ index 21d29e17..2bea69b3 100644
 -        sdbusplusplus_prog,
 -        '--directory',
 -        meson.current_source_dir() / '../../../../yaml',
-+    input: [ '../../../../yaml/xyz/openbmc_project/State/Chassis.errors.yaml', '../../../../yaml/xyz/openbmc_project/State/Chassis.interface.yaml',  ],
-+    output: [ 'Chassis.md' ],
-+    depend_files: sdbusplusplus_depfiles,
-+    command: [
 +        sdbuspp_gen_meson_prog, '--command', 'markdown',
 +        '--output', meson.current_build_dir(),
 +        '--tool', sdbusplusplus_prog,
@@ -498,8 +493,10 @@ index 21d29e17..2bea69b3 100644
 -        '../../../../yaml/xyz/openbmc_project/State/Host.interface.yaml',
 -    ],
 -    output: ['Host.md'],
--    depend_files: sdbusplusplus_depfiles,
--    command: [
++    input: [ '../../../../yaml/xyz/openbmc_project/State/Host.errors.yaml', '../../../../yaml/xyz/openbmc_project/State/Host.interface.yaml',  ],
++    output: [ 'Host.md' ],
+     depend_files: sdbusplusplus_depfiles,
+     command: [
 -        sdbuspp_gen_meson_prog,
 -        '--command',
 -        'markdown',
@@ -509,10 +506,6 @@ index 21d29e17..2bea69b3 100644
 -        sdbusplusplus_prog,
 -        '--directory',
 -        meson.current_source_dir() / '../../../../yaml',
-+    input: [ '../../../../yaml/xyz/openbmc_project/State/Host.errors.yaml', '../../../../yaml/xyz/openbmc_project/State/Host.interface.yaml',  ],
-+    output: [ 'Host.md' ],
-+    depend_files: sdbusplusplus_depfiles,
-+    command: [
 +        sdbuspp_gen_meson_prog, '--command', 'markdown',
 +        '--output', meson.current_build_dir(),
 +        '--tool', sdbusplusplus_prog,
@@ -688,8 +681,17 @@ index 21d29e17..2bea69b3 100644
 +    'xyz/openbmc_project/State/PowerSupply__registry'.underscorify(),
 +    input: [ '../../../../yaml/xyz/openbmc_project/State/PowerSupply.events.yaml',  ],
 +    output: [ 'PowerSupply.json' ],
-+    depend_files: sdbusplusplus_depfiles,
-+    command: [
+     depend_files: sdbusplusplus_depfiles,
+     command: [
+-        sdbuspp_gen_meson_prog,
+-        '--command',
+-        'markdown',
+-        '--output',
+-        meson.current_build_dir(),
+-        '--tool',
+-        sdbusplusplus_prog,
+-        '--directory',
+-        meson.current_source_dir() / '../../../../yaml',
 +        sdbuspp_gen_meson_prog, '--command', 'registry',
 +        '--output', meson.current_build_dir(),
 +        '--tool', sdbusplusplus_prog,
@@ -705,17 +707,8 @@ index 21d29e17..2bea69b3 100644
 +    'xyz/openbmc_project/State/Pump__markdown'.underscorify(),
 +    input: [ '../../../../yaml/xyz/openbmc_project/State/Pump.events.yaml',  ],
 +    output: [ 'Pump.md' ],
-     depend_files: sdbusplusplus_depfiles,
-     command: [
--        sdbuspp_gen_meson_prog,
--        '--command',
--        'markdown',
--        '--output',
--        meson.current_build_dir(),
--        '--tool',
--        sdbusplusplus_prog,
--        '--directory',
--        meson.current_source_dir() / '../../../../yaml',
++    depend_files: sdbusplusplus_depfiles,
++    command: [
 +        sdbuspp_gen_meson_prog, '--command', 'markdown',
 +        '--output', meson.current_build_dir(),
 +        '--tool', sdbusplusplus_prog,
@@ -975,16 +968,8 @@ index 21d29e17..2bea69b3 100644
          'xyz/openbmc_project/State/Valve',
      ],
      install: should_generate_registry,
-@@ -777,21 +591,14 @@ generated_registry += custom_target(
- 
- generated_markdown += custom_target(
-     'xyz/openbmc_project/State/Watchdog__markdown'.underscorify(),
--    input: [
--        '../../../../yaml/xyz/openbmc_project/State/Watchdog.interface.yaml',
--    ],
--    output: ['Watchdog.md'],
-+    input: [ '../../../../yaml/xyz/openbmc_project/State/Watchdog.interface.yaml',  ],
-+    output: [ 'Watchdog.md' ],
+@@ -784,15 +598,10 @@ generated_markdown += custom_target(
+     output: ['Watchdog.md'],
      depend_files: sdbusplusplus_depfiles,
      command: [
 -        sdbuspp_gen_meson_prog,

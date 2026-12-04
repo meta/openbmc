@@ -1,4 +1,4 @@
-From 5a49344fb6f36d1b2f4c95493f7ef1171105add8 Mon Sep 17 00:00:00 2001
+From 76214a939b2de9fc5889632fff5e37fc0cfedb16 Mon Sep 17 00:00:00 2001
 From: Akshay Gupta <Akshay.Gupta@amd.com>
 Date: Tue, 7 Apr 2026 13:13:01 +0530
 Subject: [PATCH] jtag: jtag-aspeed: Increase the wait iteration to 300
@@ -11,7 +11,7 @@ Signed-off-by: Akshay Gupta <Akshay.Gupta@amd.com>
  1 file changed, 1 insertion(+), 1 deletion(-)
 
 diff --git a/drivers/jtag/jtag-aspeed.c b/drivers/jtag/jtag-aspeed.c
-index a8959096e..4409b11a6 100644
+index 81a5cb22d8cc..5d189a8afc7a 100644
 --- a/drivers/jtag/jtag-aspeed.c
 +++ b/drivers/jtag/jtag-aspeed.c
 @@ -107,7 +107,7 @@
@@ -24,5 +24,5 @@ index a8959096e..4409b11a6 100644
  /*#define USE_INTERRUPTS*/
  
 -- 
-2.34.1
+2.53.1-Meta
 

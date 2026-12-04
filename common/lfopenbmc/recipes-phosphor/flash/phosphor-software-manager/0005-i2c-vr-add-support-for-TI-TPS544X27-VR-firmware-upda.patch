@@ -1,4 +1,4 @@
-From 7031acfa598d6719ff22a920d3c5303bc1f66cfb Mon Sep 17 00:00:00 2001
+From a5d2420cc4b4296e5e52475079882b25f9a3cb7a Mon Sep 17 00:00:00 2001
 From: Alan Tsai <alan-tsai@quantatw.com>
 Date: Wed, 12 Aug 2026 10:49:25 +0800
 Subject: [PATCH] i2c-vr: add support for TI TPS544X27 VR firmware update
@@ -252,7 +252,7 @@ Signed-off-by: Alan Tsai <alan-tsai@quantatw.com>
 ---
  common/include/utils.hpp             |  17 +
  common/src/utils.cpp                 | 152 +++++
- i2c-vr/i2cvr_software_manager.cpp    |   3 +-
+ i2c-vr/i2cvr_software_manager.cpp    |   4 +-
  i2c-vr/meson.build                   |   2 +
  i2c-vr/tps544x27/csv_parser.cpp      | 348 ++++++++++
  i2c-vr/tps544x27/csv_parser.hpp      | 102 +++
@@ -266,7 +266,7 @@ Signed-off-by: Alan Tsai <alan-tsai@quantatw.com>
  test/i2c-vr/tps544x27/csv_parser.cpp | 299 +++++++++
  test/i2c-vr/tps544x27/meson.build    |  14 +
  test/meson.build                     |   1 +
- 16 files changed, 2133 insertions(+), 1 deletion(-)
+ 16 files changed, 2133 insertions(+), 2 deletions(-)
  create mode 100644 i2c-vr/tps544x27/csv_parser.cpp
  create mode 100644 i2c-vr/tps544x27/csv_parser.hpp
  create mode 100644 i2c-vr/tps544x27/tps544x27.cpp
@@ -310,7 +310,7 @@ index 192d113..e66420a 100644
 +
 +std::vector<std::string> splitCsvLine(const std::string& line);
 diff --git a/common/src/utils.cpp b/common/src/utils.cpp
-index a5d1bd2..897f998 100644
+index 7f6e839..88b8470 100644
 --- a/common/src/utils.cpp
 +++ b/common/src/utils.cpp
 @@ -6,7 +6,11 @@
@@ -478,24 +478,25 @@ index a5d1bd2..897f998 100644
 +    return fields;
 +}
 diff --git a/i2c-vr/i2cvr_software_manager.cpp b/i2c-vr/i2cvr_software_manager.cpp
-index 392be5a..22e07ea 100644
+index ba007a3..6c87e2a 100644
 --- a/i2c-vr/i2cvr_software_manager.cpp
 +++ b/i2c-vr/i2cvr_software_manager.cpp
-@@ -26,7 +26,8 @@ const std::vector<std::string> emConfigTypes = {
+@@ -26,8 +26,8 @@ const std::vector<std::string> emConfigTypes = {
      "MP2X6XXFirmware",    "MP292XFirmware",       "MP2940XFirmware",    "MP297XFirmware",
      "MP5998Firmware",     "MPQ87XXFirmware",      "MP994XFirmware",
      "RAA22XGen2Firmware", "RAA22XGen3p5Firmware", "TDA38640AFirmware",
--    "XDP71XFirmware",     "TPS25990Firmware",     "RS31390Firmware"};
+-    "XDP71XFirmware",     "TPS25990Firmware",     "RS31390Firmware",
+-    "MPQ82D00Firmware"};
 +    "XDP71XFirmware",     "TPS25990Firmware",     "TPS544X27Firmware",
-+    "RS31390Firmware"};
++    "RS31390Firmware",    "MPQ82D00Firmware"};
  
  I2CVRSoftwareManager::I2CVRSoftwareManager(sdbusplus::async::context& ctx) :
      ManagerInf::SoftwareManager(ctx, configDBusName)
 diff --git a/i2c-vr/meson.build b/i2c-vr/meson.build
-index 45b938a..ea0a6fe 100644
+index d79d609..00ea04a 100644
 --- a/i2c-vr/meson.build
 +++ b/i2c-vr/meson.build
-@@ -13,6 +13,8 @@ regulators_src = files(
+@@ -14,6 +14,8 @@ regulators_src = files(
      'tda38640a/tda38640a.cpp',
      'tps25990/rs31390.cpp',
      'tps25990/tps25990.cpp',
@@ -2014,10 +2015,10 @@ index 0000000..4bf6650
 +
 +} // namespace phosphor::software::VR
 diff --git a/i2c-vr/vr.cpp b/i2c-vr/vr.cpp
-index edef57d..fb71809 100644
+index e520471..21ab21d 100644
 --- a/i2c-vr/vr.cpp
 +++ b/i2c-vr/vr.cpp
-@@ -11,6 +11,7 @@
+@@ -12,6 +12,7 @@
  #include "tda38640a/tda38640a.hpp"
  #include "tps25990/rs31390.hpp"
  #include "tps25990/tps25990.hpp"
@@ -2025,7 +2026,7 @@ index edef57d..fb71809 100644
  #include "xdp71x/xdp71x.hpp"
  #include "xdpe1x2xx/xdpe1x2xx.hpp"
  
-@@ -59,6 +60,8 @@ std::unique_ptr<VoltageRegulator> create(sdbusplus::async::context& ctx,
+@@ -62,6 +63,8 @@ std::unique_ptr<VoltageRegulator> create(sdbusplus::async::context& ctx,
              return std::make_unique<TPS25990>(ctx, bus, address);
          case VRType::RS31390:
              return std::make_unique<RS31390>(ctx, bus, address);
@@ -2034,7 +2035,7 @@ index edef57d..fb71809 100644
          default:
              return nullptr;
      }
-@@ -82,6 +85,7 @@ bool stringToEnum(std::string& vrStr, VRType& vrType)
+@@ -86,6 +89,7 @@ bool stringToEnum(std::string& vrStr, VRType& vrType)
          {"TDA38640AFirmware", VRType::TDA38640A},
          {"XDP71XFirmware", VRType::XDP71X},
          {"TPS25990Firmware", VRType::TPS25990},
@@ -2043,10 +2044,10 @@ index edef57d..fb71809 100644
  
      if (VRTypeToString.contains(vrStr))
 diff --git a/i2c-vr/vr.hpp b/i2c-vr/vr.hpp
-index 5124551..ec78212 100644
+index 62a0b16..8971eb2 100644
 --- a/i2c-vr/vr.hpp
 +++ b/i2c-vr/vr.hpp
-@@ -26,6 +26,7 @@ enum class VRType
+@@ -27,6 +27,7 @@ enum class VRType
      TDA38640A,
      XDP71X,
      TPS25990,
@@ -2568,5 +2569,5 @@ index 809b8ed..fbdc1d2 100644
  if get_option('cpld-software-update').allowed()
      subdir('cpld')
 -- 
-2.52.1
+2.53.1-Meta
 

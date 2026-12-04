@@ -1,4 +1,4 @@
-From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From 39be68e050de31fb580933df4c8a31cb2e0f2fec Mon Sep 17 00:00:00 2001
 From: James Athappilly <jamesatha@meta.com>
 Date: Mon, 30 Nov 2026 11:30:00 -0800
 Subject: [PATCH] Mark variables only read by assert() [[maybe_unused]]
@@ -46,3 +46,6 @@ index 3552345..15a21cd 100644
      {
          stopCallback.reset();
          assert(eid == this->requestKey.eid);
+-- 
+2.53.1-Meta
+

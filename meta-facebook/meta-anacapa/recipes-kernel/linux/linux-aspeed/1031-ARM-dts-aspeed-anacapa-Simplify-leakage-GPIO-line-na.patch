@@ -1,4 +1,4 @@
-From 733b0f3a720117943eff77a6fd23069db43500b6 Mon Sep 17 00:00:00 2001
+From 5277a51d589b50ff3740ec2fa544ee2927090e25 Mon Sep 17 00:00:00 2001
 From: Colin Huang <colin.huang2@amd.com>
 Date: Tue, 20 Oct 2026 16:35:24 +0800
 Subject: [PATCH] ARM: dts: aspeed: anacapa: Simplify leakage GPIO line names
@@ -16,7 +16,7 @@ Signed-off-by: Colin Huang <colin.huang2@amd.com>
  1 file changed, 7 insertions(+), 7 deletions(-)
 
 diff --git a/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-anacapa-evt2.dts b/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-anacapa-evt2.dts
-index ca730f68eb1d..9561228b3b35 100644
+index 89682b5e16cd..d82a48d22f1b 100644
 --- a/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-anacapa-evt2.dts
 +++ b/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-anacapa-evt2.dts
 @@ -1137,14 +1137,14 @@ &sgpiom0 {

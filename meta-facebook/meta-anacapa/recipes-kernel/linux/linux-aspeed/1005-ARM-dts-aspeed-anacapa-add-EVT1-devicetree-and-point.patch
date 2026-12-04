@@ -1,4 +1,4 @@
-From e4601657e82e04fdd5366b609327b1c47a4a8df9 Mon Sep 17 00:00:00 2001
+From 83e1d1c790965f63281c5ae379bd0e5c94896261 Mon Sep 17 00:00:00 2001
 From: Colin Huang <colin.huang2@amd.com>
 Date: Tue, 7 Apr 2026 20:40:52 +0800
 Subject: [PATCH] ARM: dts: aspeed: anacapa: add EVT1 devicetree and point
@@ -2360,5 +2360,5 @@ index d630f5c0ef68..980628af80b0 100644
 -	status = "okay";
 -};
 -- 
-2.52.0
+2.53.1-Meta
 

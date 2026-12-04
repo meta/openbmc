@@ -1,4 +1,4 @@
-From 696ae6bf08964c6ec5dc8671bd456a9050a090ea Mon Sep 17 00:00:00 2001
+From fa742254c06c7c7c466e421d93df11e3d47e3135 Mon Sep 17 00:00:00 2001
 From: Colin Huang <colin.huang2@amd.com>
 Date: Tue, 25 Nov 2025 15:29:45 +0800
 Subject: [PATCH] ARM: dts: aspeed: anacapa: config ncsi device
@@ -28,5 +28,5 @@ index 1fddf3a5d138..671ebc819588 100644
  
  &sgpiom0 {
 -- 
-2.52.0
+2.53.1-Meta
 

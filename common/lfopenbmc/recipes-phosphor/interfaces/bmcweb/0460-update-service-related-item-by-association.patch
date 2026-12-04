@@ -1,4 +1,4 @@
-From dc46cd3b41e5244dc8b7687a89b732aa93ead7b9 Mon Sep 17 00:00:00 2001
+From fdb8bda32f45b0d2c86294b22ee97174d1c87605 Mon Sep 17 00:00:00 2001
 From: Alexander Hansen <alexander.hansen@9elements.com>
 Date: Wed, 13 Aug 2025 16:46:24 +0200
 Subject: [PATCH] update service: related item by association
@@ -10,9 +10,11 @@ Change-Id: I2057ef57c1d2fd9fc8a0d6951773a317632afc8d
 Signed-off-by: Alexander Hansen <alexander.hansen@9elements.com>
 Upstream-Status: Submitted [https://gerrit.openbmc.org/c/openbmc/bmcweb/+/82485/21]
 ---
+ redfish-core/lib/update_service.hpp | 146 ++++++++++++++++++++++++----
+ 1 file changed, 129 insertions(+), 17 deletions(-)
 
 diff --git a/redfish-core/lib/update_service.hpp b/redfish-core/lib/update_service.hpp
-index c8ba5d7..6cbc702 100644
+index c8ba5d73..6cbc702f 100644
 --- a/redfish-core/lib/update_service.hpp
 +++ b/redfish-core/lib/update_service.hpp
 @@ -25,6 +25,7 @@
@@ -240,3 +242,6 @@ index c8ba5d7..6cbc702 100644
  }
  
  inline void handleUpdateServiceFirmwareInventoryGetCallback(
+-- 
+2.53.1-Meta
+

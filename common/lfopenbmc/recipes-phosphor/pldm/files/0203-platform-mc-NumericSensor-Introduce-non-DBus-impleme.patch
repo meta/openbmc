@@ -1,4 +1,4 @@
-From 4e2c25cdbbb25ab630a4549bb4969f04eb97b0ea Mon Sep 17 00:00:00 2001
+From 328b6e86f89c48f7ab7555338bce24a3df4607b2 Mon Sep 17 00:00:00 2001
 From: Chau Ly <chaul@amperecomputing.com>
 Date: Wed, 25 Feb 2026 10:23:30 +0000
 Subject: [PATCH] platform-mc: NumericSensor: Introduce non-DBus implementation
@@ -365,3 +365,6 @@ index 85346c7..afc4c7b 100644
      /** @brief An internal mapping of thresholds and its associated log
       * entry. */
      std::map<std::tuple<pldm::utils::Level, pldm::utils::Direction>,
+-- 
+2.53.1-Meta
+

@@ -1,4 +1,4 @@
-From 5adb0765273ae80e66a3fb6774a3805fd4f38216 Mon Sep 17 00:00:00 2001
+From 16c7c60127a0c673961ef25e62678d41594b0c71 Mon Sep 17 00:00:00 2001
 From: Adrian Hunter <adrian.hunter@intel.com>
 Date: Fri, 6 Mar 2026 09:24:49 +0200
 Subject: [PATCH] i3c: mipi-i3c-hci: Fix race in DMA error handling in
@@ -36,7 +36,7 @@ Signed-off-by: Alexandre Belloni <alexandre.belloni@bootlin.com>
  3 files changed, 24 insertions(+), 27 deletions(-)
 
 diff --git a/drivers/i3c/master/mipi-i3c-hci/core.c b/drivers/i3c/master/mipi-i3c-hci/core.c
-index e6f7be9a1976..2f61c7aa97f8 100644
+index a1d610078613..14a0c0454d53 100644
 --- a/drivers/i3c/master/mipi-i3c-hci/core.c
 +++ b/drivers/i3c/master/mipi-i3c-hci/core.c
 @@ -201,10 +201,21 @@ int i3c_hci_process_xfer(struct i3c_hci *hci, struct hci_xfer *xfer, int n)
@@ -66,7 +66,7 @@ index e6f7be9a1976..2f61c7aa97f8 100644
  
  	return 0;
 diff --git a/drivers/i3c/master/mipi-i3c-hci/dma.c b/drivers/i3c/master/mipi-i3c-hci/dma.c
-index 464c58f5d4d7..b6607a22e3ae 100644
+index 0bd220a5eacb..0a99ac123c69 100644
 --- a/drivers/i3c/master/mipi-i3c-hci/dma.c
 +++ b/drivers/i3c/master/mipi-i3c-hci/dma.c
 @@ -546,6 +546,11 @@ static bool hci_dma_dequeue_xfer(struct i3c_hci *hci,
@@ -81,7 +81,7 @@ index 464c58f5d4d7..b6607a22e3ae 100644
  static void hci_dma_xfer_done(struct i3c_hci *hci, struct hci_rh_data *rh)
  {
  	u32 op1_val, op2_val, resp, *ring_resp;
-@@ -813,29 +818,8 @@ static bool hci_dma_irq_handler(struct i3c_hci *hci)
+@@ -825,29 +830,8 @@ static bool hci_dma_irq_handler(struct i3c_hci *hci)
  			hci_dma_xfer_done(hci, rh);
  		if (status & INTR_RING_OP)
  			complete(&rh->op_done);
@@ -113,7 +113,7 @@ index 464c58f5d4d7..b6607a22e3ae 100644
  		if (status & INTR_IBI_RING_FULL)
  			dev_err_ratelimited(&hci->master.dev,
  				"Ring %d: IBI Ring Full Condition\n", i);
-@@ -851,6 +835,7 @@ const struct hci_io_ops mipi_i3c_hci_dma = {
+@@ -863,6 +847,7 @@ const struct hci_io_ops mipi_i3c_hci_dma = {
  	.cleanup		= hci_dma_cleanup,
  	.queue_xfer		= hci_dma_queue_xfer,
  	.dequeue_xfer		= hci_dma_dequeue_xfer,
@@ -134,5 +134,5 @@ index 53b1b881aa17..a10c3aac114e 100644
  			   const struct i3c_ibi_setup *req);
  	void (*free_ibi)(struct i3c_hci *hci, struct i3c_dev_desc *dev);
 -- 
-2.53.0-Meta
+2.53.1-Meta
 

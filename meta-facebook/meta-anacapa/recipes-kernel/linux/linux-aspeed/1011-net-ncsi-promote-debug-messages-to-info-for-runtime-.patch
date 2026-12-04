@@ -1,4 +1,4 @@
-From 35acb35c07ac61749e04d315d2adce07ecb3f3fb Mon Sep 17 00:00:00 2001
+From d56cbd6fcf8ddccc25073fde277ad0e3110e3d57 Mon Sep 17 00:00:00 2001
 From: Colin Huang <colin.huang2@amd.com>
 Date: Mon, 20 Apr 2026 10:19:14 +0800
 Subject: [PATCH] net: ncsi: promote debug messages to info for runtime
@@ -257,5 +257,5 @@ index 5b5ee2eead2d..93b6fe0bbd3c 100644
  			   *pchecksum, htonl(checksum));
  		return -EINVAL;
 -- 
-2.53.0-Meta
+2.53.1-Meta
 

@@ -1,4 +1,4 @@
-From 04b039f929f91f48d35aaa66b510c8bb525e616b Mon Sep 17 00:00:00 2001
+From 5f51ab0c828cd3fde8c78dc7f01894bbfb81746f Mon Sep 17 00:00:00 2001
 From: Colin Huang <colin.huang2@amd.com>
 Date: Tue, 7 Apr 2026 21:44:04 +0800
 Subject: [PATCH] dt-bindings: arm: aspeed: add Anacapa EVT1 EVT2 board
@@ -26,5 +26,5 @@ index 9ac4a7a8ede0..d6406e0f3a03 100644
                - facebook,catalina-bmc
                - facebook,clemente-bmc
 -- 
-2.53.0-Meta
+2.53.1-Meta
 

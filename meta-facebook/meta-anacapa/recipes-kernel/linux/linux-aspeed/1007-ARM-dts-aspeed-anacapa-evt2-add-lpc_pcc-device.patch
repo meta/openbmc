@@ -1,4 +1,4 @@
-From 313588f2582dc43dd16c8b36102c6b71927ce240 Mon Sep 17 00:00:00 2001
+From 4ba78d114a0f97237f878375111da68cbcda796d Mon Sep 17 00:00:00 2001
 From: Colin Huang <colin.huang2@amd.com>
 Date: Wed, 8 Apr 2026 15:44:47 +0800
 Subject: [PATCH] ARM: dts: aspeed: anacapa: evt2: add lpc_pcc device
@@ -35,5 +35,5 @@ index 6e1e51e6c3f2..855c3058fee2 100644
  	status = "okay";
  	pinctrl-names = "default";
 -- 
-2.52.0
+2.53.1-Meta
 

@@ -1,4 +1,4 @@
-From 93e71cf09b9c3a6d1b78d38c76c4f84c01bf8c36 Mon Sep 17 00:00:00 2001
+From b732ab98258563e9a5b249169c273db510c15402 Mon Sep 17 00:00:00 2001
 From: Chau Ly <chaul@amperecomputing.com>
 Date: Wed, 17 Sep 2025 02:37:21 +0000
 Subject: [PATCH] platform-mc: NumericSensor: Support File Size Monitoring
@@ -21,10 +21,10 @@ Signed-off-by: Chau Ly <chaul@amperecomputing.com>
  1 file changed, 7 insertions(+), 1 deletion(-)
 
 diff --git a/platform-mc/numeric_sensor.cpp b/platform-mc/numeric_sensor.cpp
-index 2b4e939..e3595db 100644
+index 0b1a757..f6cb156 100644
 --- a/platform-mc/numeric_sensor.cpp
 +++ b/platform-mc/numeric_sensor.cpp
-@@ -113,7 +113,13 @@ inline double getRangeFieldValue(uint8_t range_field_format,
+@@ -114,7 +114,13 @@ inline double getRangeFieldValue(uint8_t range_field_format,
  template <typename T>
  bool validateSupportedSensorType([[maybe_unused]] const std::shared_ptr<T> pdr)
  {
@@ -40,5 +40,5 @@ index 2b4e939..e3595db 100644
  }
  
 -- 
-2.53.0-Meta
+2.53.1-Meta
 

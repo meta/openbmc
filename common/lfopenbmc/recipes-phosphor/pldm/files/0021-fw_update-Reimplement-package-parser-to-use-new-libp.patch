@@ -1,4 +1,4 @@
-From d6b30b5a2990be3d5ac6f55f3b266471a9dc81a5 Mon Sep 17 00:00:00 2001
+From 0ebff2833039d84a4339e7080b7fe988fb6a72f9 Mon Sep 17 00:00:00 2001
 From: Rick Yazwinski <rickyaz@meta.com>
 Date: Fri, 27 Nov 2026 05:46:29 -0800
 Subject: [PATCH] fw_update: Reimplement package parser to use new libpldm API
@@ -2756,3 +2756,6 @@ index 91b0d0c..b192fb9 100644
  
      std::unordered_map<mctp_eid_t, std::unique_ptr<DeviceUpdater>>
          deviceUpdaterMap;
+-- 
+2.53.1-Meta
+

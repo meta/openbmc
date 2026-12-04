@@ -1,4 +1,4 @@
-From 72b26f988169c03ef747269a1c680d1b5a26f2c6 Mon Sep 17 00:00:00 2001
+From b4eb9a53dd27da0adc5c174fef5639c48fd1c4af Mon Sep 17 00:00:00 2001
 From: Rex Fu <Rex.Fu@amd.com>
 Date: Fri, 26 Jun 2026 16:34:40 +0800
 Subject: [PATCH] arm: dts: anacapa: Rename left PDB presence pin
@@ -33,5 +33,5 @@ index 1723e86bfa5a..e0ffa4b28324 100644
  	"PRSNT_CPU0_N", "",
  
 -- 
-2.52.0
+2.53.1-Meta
 

@@ -1,4 +1,4 @@
-From 523e6addf7d259f878df496edd423772041a8247 Mon Sep 17 00:00:00 2001
+From f06957935ae76511c1779c7f58679c2e0449d793 Mon Sep 17 00:00:00 2001
 From: Peter Delevoryas <pdel@fb.com>
 Date: Wed, 17 Aug 2022 10:14:07 +0200
 Subject: [PATCH] hw/misc/aspeed: Add fby35-sb-cpld
@@ -33,10 +33,10 @@ Signed-off-by: Peter Delevoryas <peter@pjd.dev>
  create mode 100644 hw/misc/fby35_sb_cpld.c
 
 diff --git a/MAINTAINERS b/MAINTAINERS
-index 15942aaba3..115316c725 100644
+index ad9dfc4389..1c3da91d0a 100644
 --- a/MAINTAINERS
 +++ b/MAINTAINERS
-@@ -1303,6 +1303,7 @@ F: tests/*/*aspeed*
+@@ -1301,6 +1301,7 @@ F: tests/*/*aspeed*
  F: tests/*/*ast2700*
  F: pc-bios/ast27x0_bootrom.bin
  F: roms/vbootrom

@@ -1,4 +1,4 @@
-From 35e9140c544f0d5c90fef92d316085345c57959e Mon Sep 17 00:00:00 2001
+From da20dcbfc60220929ea67e92e7e9e2152a3d9ff0 Mon Sep 17 00:00:00 2001
 From: Akshay Gupta <akshay.gupta@amd.com>
 Date: Fri, 8 May 2026 13:26:25 +0530
 Subject: [PATCH] arm: dts: anacapa: Modify the RMI/TSI device IDs
@@ -81,5 +81,5 @@ index c3ab9746d069..5dc4d9e6517b 100644
  
  &kcs2 {
 -- 
-2.52.0
+2.53.1-Meta
 

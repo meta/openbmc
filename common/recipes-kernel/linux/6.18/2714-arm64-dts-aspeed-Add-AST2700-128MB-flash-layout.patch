@@ -1,4 +1,4 @@
-From d7ebe1c77b8d4333446f835411196443518a86da Mon Sep 17 00:00:00 2001
+From 9aa528d5acd2096b37baff34d51638b529ca92ef Mon Sep 17 00:00:00 2001
 From: Bianca Giocas <bgiocas@arista.com>
 Date: Tue, 1 Sep 2026 00:00:00 +0000
 Subject: [PATCH] arm64: dts: aspeed: Add AST2700 128MB flash layout
@@ -16,7 +16,7 @@ Signed-off-by: Bianca Giocas <bgiocas@arista.com>
 
 diff --git a/arch/arm64/boot/dts/aspeed/facebook-bmc-flash-layout-128.dtsi b/arch/arm64/boot/dts/aspeed/facebook-bmc-flash-layout-128.dtsi
 new file mode 100644
-index 000000000000..a9de8aa3a9c0
+index 000000000000..52154f2023b0
 --- /dev/null
 +++ b/arch/arm64/boot/dts/aspeed/facebook-bmc-flash-layout-128.dtsi
 @@ -0,0 +1,58 @@
@@ -79,5 +79,5 @@ index 000000000000..a9de8aa3a9c0
 +	};
 +};
 -- 
-2.53.0-Meta
+2.53.1-Meta
 

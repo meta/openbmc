@@ -1,4 +1,4 @@
-From b1046409c3bfb0b4b2dba196a961a6dfd32c3d1d Mon Sep 17 00:00:00 2001
+From 506b546beacb5ee5c0eed0da20db1ddaf50311fe Mon Sep 17 00:00:00 2001
 From: Sora Su <baxiche@gmail.com>
 Date: Wed, 17 Sep 2025 16:05:34 +0800
 Subject: [PATCH] oem-meta: Add MCTP configuration discovery
@@ -650,10 +650,10 @@ index b8674e9..28f63ed 100644
   * @brief Check the IANA of the MCTP endpoint device that sent the OEM message.
   *
 diff --git a/pldmd/pldmd.cpp b/pldmd/pldmd.cpp
-index d63a459..0eb722e 100644
+index 9e362f3..eca8f1e 100644
 --- a/pldmd/pldmd.cpp
 +++ b/pldmd/pldmd.cpp
-@@ -343,7 +343,12 @@ int main(int argc, char** argv)
+@@ -340,7 +340,12 @@ int main(int argc, char** argv)
                                               instanceIdDb);
      MctpDiscovery mctpDiscoveryHandler(
          bus, std::initializer_list<MctpDiscoveryHandlerIntf*>{
@@ -667,5 +667,5 @@ index d63a459..0eb722e 100644
                       TID](IO& io, int fd, uint32_t revents) mutable {
          if (revents & (POLLHUP | POLLERR))
 -- 
-2.53.0-Meta
+2.53.1-Meta
 

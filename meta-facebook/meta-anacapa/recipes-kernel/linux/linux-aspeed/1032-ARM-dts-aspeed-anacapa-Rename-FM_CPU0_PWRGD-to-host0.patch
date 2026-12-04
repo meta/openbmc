@@ -1,4 +1,4 @@
-From 049da81b87c2ea55123c39b1b324a096ea8846de Mon Sep 17 00:00:00 2001
+From a64219a897aa32e09d8c42133abef6e671efda74 Mon Sep 17 00:00:00 2001
 From: Colin Huang <colin.huang2@amd.com>
 Date: Thu, 29 Oct 2026 13:20:52 +0800
 Subject: [PATCH] ARM: dts: aspeed: anacapa: Rename FM_CPU0_PWRGD to
@@ -19,7 +19,7 @@ Signed-off-by: Colin Huang <colin.huang2@amd.com>
  1 file changed, 1 insertion(+), 1 deletion(-)
 
 diff --git a/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-anacapa-evt2.dts b/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-anacapa-evt2.dts
-index 9561228b3b35..724aa1d2d1d3 100644
+index d82a48d22f1b..c505bb24321e 100644
 --- a/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-anacapa-evt2.dts
 +++ b/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-anacapa-evt2.dts
 @@ -1279,7 +1279,7 @@ &sgpiom0 {

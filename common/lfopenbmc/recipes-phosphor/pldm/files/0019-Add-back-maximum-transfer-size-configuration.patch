@@ -1,4 +1,4 @@
-From a38cf44c196ad28bb52f14975f7f72492f524a66 Mon Sep 17 00:00:00 2001
+From 3ffe18fc7d1fed47e95e52601a7ad6ef5ea1101c Mon Sep 17 00:00:00 2001
 From: James Athappilly <jamesatha@meta.com>
 Date: Tue, 21 Apr 2026 23:45:07 -0700
 Subject: [PATCH] Add back maximum transfer size configuration
@@ -19,10 +19,10 @@ Signed-off-by: James Athappilly <jamesatha@gmail.com>
  4 files changed, 12 insertions(+), 2 deletions(-)
 
 diff --git a/fw-update/item_update_manager.cpp b/fw-update/item_update_manager.cpp
-index a961a66..5cc665e 100644
+index a55f318..9fab35d 100644
 --- a/fw-update/item_update_manager.cpp
 +++ b/fw-update/item_update_manager.cpp
-@@ -85,7 +85,6 @@ bool ItemUpdateManager::processPackage()
+@@ -84,7 +84,6 @@ bool ItemUpdateManager::processPackage()
  
      const auto& fwDeviceIDRecords = parser->getFwDeviceIDRecords();
      const auto& compImageInfos = parser->getComponentImageInfos();
@@ -31,10 +31,10 @@ index a961a66..5cc665e 100644
      auto packageSpan = packageMap->getChars();
      packageDataStream =
 diff --git a/fw-update/update_manager.cpp b/fw-update/update_manager.cpp
-index 0166741..a263d36 100644
+index e081110..57bfb61 100644
 --- a/fw-update/update_manager.cpp
 +++ b/fw-update/update_manager.cpp
-@@ -195,7 +195,6 @@ void UpdateManager::processStream(std::istream& package, uintmax_t packageSize)
+@@ -196,7 +196,6 @@ void UpdateManager::processStream(std::istream& package, uintmax_t packageSize)
      const auto& fwDeviceIDRecords = parser->getFwDeviceIDRecords();
      const auto& compImageInfos = parser->getComponentImageInfos();
  
@@ -77,5 +77,5 @@ index ab87a51..244f6b2 100644
  option(
      'system-specific-bios-json',
 -- 
-2.53.0-Meta
+2.53.1-Meta
 

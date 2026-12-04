@@ -1,4 +1,4 @@
-From 129e4b75d9ea3d5e4dc18652caafb1e1b4b180be Mon Sep 17 00:00:00 2001
+From 9ee92e77cdb3b1e57d9a76068ddcb84e49e440a8 Mon Sep 17 00:00:00 2001
 From: Andy Chung <Andy.Chung@amd.com>
 Date: Thu, 5 Mar 2026 10:54:23 +0800
 Subject: [PATCH] ARM: dts: aspeed: anacapa: enable APML I3C bus
@@ -36,5 +36,5 @@ index 80147fe777e3..855834fce40e 100644
  	gpio-line-names =
  
 -- 
-2.52.0
+2.53.1-Meta
 

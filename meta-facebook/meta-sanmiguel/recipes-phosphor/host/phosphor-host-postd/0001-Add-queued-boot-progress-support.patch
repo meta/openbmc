@@ -1,4 +1,4 @@
-From b5d7d840d172f536359d9ec2eeefbb5624762576 Mon Sep 17 00:00:00 2001
+From 30554a7b7f1ce92582dd5f662b47c455346feea0 Mon Sep 17 00:00:00 2001
 From: Potin Lai <potin.lai@quantatw.com>
 Date: Mon, 26 Jan 2026 10:54:39 +0800
 Subject: [PATCH] Add queued-boot-progress support
@@ -7,7 +7,7 @@ Subject: [PATCH] Add queued-boot-progress support
 
 Change-Id: Idc0f7545fc6cbd045e87193d8487f5f1fd8e8e14
 ---
- meson.build                                   |  49 ++-
+ meson.build                                   |  38 +-
  meson.options                                 |  32 ++
  .../BootProgressApplication.cpp               | 264 +++++++++++++
  .../BootProgressApplication.hpp               |  86 +++++
@@ -24,7 +24,7 @@ Change-Id: Idc0f7545fc6cbd045e87193d8487f5f1fd8e8e14
  queued-boot-progress/PollingDevice.cpp        | 114 ++++++
  queued-boot-progress/PollingDevice.hpp        | 171 +++++++++
  queued-boot-progress/USBPollingDevice.cpp     | 276 ++++++++++++++
- 17 files changed, 2490 insertions(+), 6 deletions(-)
+ 17 files changed, 2484 insertions(+), 1 deletion(-)
  create mode 100644 queued-boot-progress/BootProgressApplication.cpp
  create mode 100644 queued-boot-progress/BootProgressApplication.hpp
  create mode 100644 queued-boot-progress/BootProgressMain.cpp
@@ -42,7 +42,7 @@ Change-Id: Idc0f7545fc6cbd045e87193d8487f5f1fd8e8e14
  create mode 100644 queued-boot-progress/USBPollingDevice.cpp
 
 diff --git a/meson.build b/meson.build
-index 0d9878a..11743ed 100644
+index 4309cef..958b3e2 100644
 --- a/meson.build
 +++ b/meson.build
 @@ -15,7 +15,9 @@ phosphor_dbus_interfaces = dependency('phosphor-dbus-interfaces')
@@ -90,17 +90,11 @@ index 0d9878a..11743ed 100644
  endif
  
  conf_data.set('SNOOPD_ARGS', snoopd_args)
-@@ -46,15 +76,22 @@ configure_file(
-     install_dir: systemd.get_variable('systemd_system_unit_dir'),
+@@ -69,10 +99,16 @@ snoopd_dep = declare_dependency(
+     dependencies: [sdbusplus, sdeventplus, phosphor_dbus_interfaces],
  )
  
-+snoopd_deps = [
-+    sdbusplus,
-+    sdeventplus,
-+    phosphor_dbus_interfaces,
-+    libgpiodcxx,
-+    phosphor_logging,
-+]
++snoopd_deps = [snoopd_dep, libgpiodcxx, phosphor_logging]
 +
 +if get_option('queued-boot-progress').allowed()
 +    snoopd_deps += libusb
@@ -109,12 +103,7 @@ index 0d9878a..11743ed 100644
  executable(
      'snoopd',
      snoopd_src,
--    dependencies: [
--        sdbusplus,
--        sdeventplus,
--        phosphor_dbus_interfaces,
--        libgpiodcxx,
--    ],
+-    dependencies: [snoopd_dep, libgpiodcxx],
 +    dependencies: snoopd_deps,
      install: true,
  )
@@ -2666,5 +2655,5 @@ index 0000000..7158652
 +    co_return;
 +}
 -- 
-2.52.0
+2.53.1-Meta
 

@@ -1,4 +1,4 @@
-From b24a2fc0b5a0deb342b8668b8587ece957bf34d0 Mon Sep 17 00:00:00 2001
+From 82708b393948405bbde734acb6fdd79a48b3c33f Mon Sep 17 00:00:00 2001
 From: Chau Ly <chaul@amperecomputing.com>
 Date: Mon, 5 May 2025 03:28:40 +0000
 Subject: [PATCH] platform-mc: Parse File Descriptor PDR
@@ -21,10 +21,10 @@ Signed-off-by: Chau Ly <chaul@amperecomputing.com>
  3 files changed, 253 insertions(+)
 
 diff --git a/common/types.hpp b/common/types.hpp
-index 298f426..70fe09d 100644
+index 3aa51b6..2ad6e88 100644
 --- a/common/types.hpp
 +++ b/common/types.hpp
-@@ -285,4 +285,26 @@ using Callback = std::function<void()>;
+@@ -295,4 +295,26 @@ using Callback = std::function<void()>;
  
  } // namespace bios
  
@@ -282,7 +282,7 @@ index aa2ff1b..e154d3c 100644
  } // namespace platform_mc
  } // namespace pldm
 diff --git a/platform-mc/terminus.hpp b/platform-mc/terminus.hpp
-index 3fb7efe..2bd63c6 100644
+index 2f29614..5db99be 100644
 --- a/platform-mc/terminus.hpp
 +++ b/platform-mc/terminus.hpp
 @@ -22,6 +22,18 @@ namespace platform_mc
@@ -345,5 +345,5 @@ index 3fb7efe..2bd63c6 100644
      SensorID sensorPdrIt = 0;
  };
 -- 
-2.53.0-Meta
+2.53.1-Meta
 

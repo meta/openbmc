@@ -1,4 +1,4 @@
-From 7865563ef66b67d2e87acc468377d2f987871920 Mon Sep 17 00:00:00 2001
+From d007b935eb4b7a8b679e0b26acc2bf3dafdf5c23 Mon Sep 17 00:00:00 2001
 From: Kevin Tung <kevin.tung@quantatw.com>
 Date: Wed, 8 Oct 2025 13:52:45 +0800
 Subject: [PATCH] i2cvr: pause sensor reads during CRC retrieval
@@ -21,10 +21,10 @@ Signed-off-by: Kevin Tung <kevin.tung.openbmc@gmail.com>
  1 file changed, 10 insertions(+)
 
 diff --git a/i2c-vr/i2cvr_software_manager.cpp b/i2c-vr/i2cvr_software_manager.cpp
-index ac2aad8..b69c011 100644
+index 3cc6d58..c140e64 100644
 --- a/i2c-vr/i2cvr_software_manager.cpp
 +++ b/i2c-vr/i2cvr_software_manager.cpp
-@@ -96,6 +96,13 @@ sdbusplus::async::task<bool> I2CVRSoftwareManager::initDevice(
+@@ -97,6 +97,13 @@ sdbusplus::async::task<bool> I2CVRSoftwareManager::initDevice(
          co_return false;
      }
  
@@ -38,7 +38,7 @@ index ac2aad8..b69c011 100644
      uint32_t sum;
      if (!(co_await i2cDevice->getVersion(&sum)))
      {
-@@ -103,6 +110,9 @@ sdbusplus::async::task<bool> I2CVRSoftwareManager::initDevice(
+@@ -104,6 +111,9 @@ sdbusplus::async::task<bool> I2CVRSoftwareManager::initDevice(
          co_return false;
      }
  
@@ -49,5 +49,5 @@ index ac2aad8..b69c011 100644
                           SoftwareInf::SoftwareVersion::VersionPurpose::Other);
  
 -- 
-2.52.0
+2.53.1-Meta
 

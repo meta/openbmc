@@ -1,4 +1,4 @@
-From aa4ffbb89a567bf4494defc8c364479096675b4b Mon Sep 17 00:00:00 2001
+From 4b042feb4729b472491d63411724a8ee1cde4bf5 Mon Sep 17 00:00:00 2001
 From: Manoj Kumar Prabakaran <manojkumar.prabakaran@arm.com>
 Date: Fri, 7 Aug 2026 18:33:11 +0530
 Subject: [PATCH] dsp: platform: Add tagged numeric sensor decode API
@@ -24,10 +24,10 @@ Signed-off-by: Manoj Kumar Prabakaran <manojkumar.prabakaran@arm.com>
  7 files changed, 335 insertions(+), 85 deletions(-)
 
 diff --git a/CHANGELOG.md b/CHANGELOG.md
-index ff4c441..b5fc086 100644
+index 37c88c8..637cfeb 100644
 --- a/CHANGELOG.md
 +++ b/CHANGELOG.md
-@@ -53,6 +53,7 @@ Change categories:
+@@ -73,6 +73,7 @@ Change categories:
  ### Added
  
  - fru: New constants for additional bound on GetFRURecordTable payload size
@@ -36,7 +36,7 @@ index ff4c441..b5fc086 100644
  - libpldm++ support for fw update pkg v1.2.0
  - libpldm++ support for fw update pkg v1.3.0
 diff --git a/include/libpldm/platform.h b/include/libpldm/platform.h
-index e835162..926a311 100644
+index 9bec375..37933db 100644
 --- a/include/libpldm/platform.h
 +++ b/include/libpldm/platform.h
 @@ -96,10 +96,11 @@ enum pldm_platform_transfer_flag {
@@ -113,7 +113,7 @@ index e835162..926a311 100644
  /** @struct pldm_value_pdr_hdr
   *
   *  Structure representing PLDM PDR header for unpacked value
-@@ -2303,6 +2334,29 @@ int decode_numeric_sensor_data(const uint8_t *sensor_data,
+@@ -2620,6 +2651,29 @@ int decode_numeric_sensor_data(const uint8_t *sensor_data,
  			       uint8_t *sensor_data_size,
  			       uint32_t *present_reading);
  
@@ -144,7 +144,7 @@ index e835162..926a311 100644
   *
   *  @param[in] pdr_data - pdr data for numeric sensor
 diff --git a/src/dsp/platform.c b/src/dsp/platform.c
-index 544ecad..e18cbcc 100644
+index 1fb420f..43d976b 100644
 --- a/src/dsp/platform.c
 +++ b/src/dsp/platform.c
 @@ -1721,93 +1721,98 @@ int decode_numeric_sensor_data(const uint8_t *sensor_data,
@@ -599,10 +599,10 @@ index 3b3b094..4a100bb 100644
  
  	return -PLDM_ERROR_INVALID_DATA;
 diff --git a/tests/unit/dsp/platform.cpp b/tests/unit/dsp/platform.cpp
-index 96a010e..3b7339d 100644
+index 772103b..5109a05 100644
 --- a/tests/unit/dsp/platform.cpp
 +++ b/tests/unit/dsp/platform.cpp
-@@ -2847,6 +2847,7 @@ TEST(PlatformEventMessage, testGoodNumericSensorEventDataDecodeRequest)
+@@ -3315,6 +3315,7 @@ TEST(PlatformEventMessage, testGoodNumericSensorEventDataDecodeRequest)
          eventDataArr{};
      struct pldm_sensor_event_numeric_sensor_state* sensorData =
          (struct pldm_sensor_event_numeric_sensor_state*)eventDataArr.data();
@@ -610,7 +610,7 @@ index 96a010e..3b7339d 100644
  
      size_t sensorDataLength =
          PLDM_SENSOR_EVENT_NUMERIC_SENSOR_STATE_32BIT_DATA_LENGTH;
-@@ -2869,10 +2870,8 @@ TEST(PlatformEventMessage, testGoodNumericSensorEventDataDecodeRequest)
+@@ -3337,10 +3338,8 @@ TEST(PlatformEventMessage, testGoodNumericSensorEventDataDecodeRequest)
      uint32_t retPresentReading;
  
      auto rc = decode_numeric_sensor_data(
@@ -623,7 +623,7 @@ index 96a010e..3b7339d 100644
      EXPECT_EQ(rc, PLDM_SUCCESS);
      EXPECT_EQ(retEventState, eventState);
      EXPECT_EQ(retPreviousEventState, previousEventState);
-@@ -2889,16 +2888,60 @@ TEST(PlatformEventMessage, testGoodNumericSensorEventDataDecodeRequest)
+@@ -3357,16 +3356,60 @@ TEST(PlatformEventMessage, testGoodNumericSensorEventDataDecodeRequest)
      sensorData->sensor_data_size = sensorDataSize;
      sensorDataLength = PLDM_SENSOR_EVENT_NUMERIC_SENSOR_STATE_16BIT_DATA_LENGTH;
  
@@ -689,7 +689,7 @@ index 96a010e..3b7339d 100644
  }
  
  TEST(PlatformEventMessage, testBadNumericSensorEventDataDecodeRequest)
-@@ -3479,7 +3522,7 @@ TEST(GetSensorReading, testBadEncodeResponse)
+@@ -3947,7 +3990,7 @@ TEST(GetSensorReading, testBadEncodeResponse)
          // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast)
          reinterpret_cast<uint8_t*>(&presentReading), response,
          responseMsg.size() - hdrSize);

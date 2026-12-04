@@ -1,4 +1,4 @@
-From 75fe5c8fbaa44cb5db77ecddb606a449ee776ee4 Mon Sep 17 00:00:00 2001
+From 12835532677b829dc08fff435cfceebbbdaaa39b Mon Sep 17 00:00:00 2001
 From: Chau Ly <chaul@amperecomputing.com>
 Date: Wed, 25 Feb 2026 09:42:41 +0000
 Subject: [PATCH] platform-mc: NumericSensor: Remove useMetricInterface member
@@ -359,3 +359,6 @@ index 8db316e..85346c7 100644
  
      /** @brief An internal mapping of thresholds and its associated log
       * entry. */
+-- 
+2.53.1-Meta
+

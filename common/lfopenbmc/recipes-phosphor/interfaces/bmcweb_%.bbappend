@@ -78,7 +78,7 @@ SRC_URI:append = " \
 
 # Match the dbus-sensors running association on the processor side.
 SRC_URI:append = " \
-    file://0445-processor-follow-items-running-association.patch \
+    file://0445-processor-follow-the-item-s-side-of-the-running-asso.patch \
 "
 
 # Route StorageController requests by the requested storageId instead of the

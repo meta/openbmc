@@ -1,4 +1,4 @@
-From fcb2fefb4a27c88d0c9e77c8070cd5cf9d6bbe39 Mon Sep 17 00:00:00 2001
+From 36006727fd39b34932f96004c4a525c98f7e0f72 Mon Sep 17 00:00:00 2001
 From: Akshay Gupta <Akshay.Gupta@amd.com>
 Date: Tue, 7 Apr 2026 13:08:32 +0530
 Subject: [PATCH] jtag: jtag-aspeed: Bring changes for Aspeed 26XX
@@ -16,7 +16,7 @@ Signed-off-by: Akshay Gupta <Akshay.Gupta@amd.com>
  1 file changed, 51 insertions(+)
 
 diff --git a/drivers/jtag/jtag-aspeed.c b/drivers/jtag/jtag-aspeed.c
-index e0a46fd12..a8959096e 100644
+index d351121aded7..81a5cb22d8cc 100644
 --- a/drivers/jtag/jtag-aspeed.c
 +++ b/drivers/jtag/jtag-aspeed.c
 @@ -20,6 +20,8 @@
@@ -113,5 +113,5 @@ index e0a46fd12..a8959096e 100644
  }
  
 -- 
-2.34.1
+2.53.1-Meta
 

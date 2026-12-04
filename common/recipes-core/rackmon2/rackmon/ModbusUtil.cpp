@@ -1,15 +1,22 @@
 // Copyright 2021-present Facebook. All Rights Reserved.
 #include <CLI/CLI.hpp>
+#include <fcntl.h>
 #include <sys/file.h>
+#include <sys/stat.h>
+#include <sys/sysmacros.h>
 #include <systemd/sd-bus.h>
 #include <unistd.h>
 #include <algorithm>
+#include <cerrno>
 #include <chrono>
 #include <filesystem>
 #include <iomanip>
 #include <iostream>
 #include <optional>
 #include <regex>
+#include <stdexcept>
+#include <string>
+#include <system_error>
 #include <thread>
 #include "InterfaceScanner.h"
 #include "Log.h"
@@ -321,6 +328,53 @@ struct PhosphorModbusExclusion : public ServiceExclusionBase {
   }
 };
 
+// Coordinate utility processes before changing monitoring state. Device
+// numbers make aliases of the same UART share one lock.
+struct ModbusUtilLock {
+  int fd = -1;
+
+  explicit ModbusUtilLock(
+      const std::string& device,
+      const std::string& lockDirectory = "/run") {
+    struct stat info{};
+    if (::stat(device.c_str(), &info) < 0) {
+      throw std::system_error(
+          errno, std::generic_category(), "Cannot stat " + device);
+    }
+    if (!S_ISCHR(info.st_mode)) {
+      throw std::runtime_error("Not a character device: " + device);
+    }
+    const auto path = lockDirectory + "/modbus-util-" +
+        std::to_string(major(info.st_rdev)) + "-" +
+        std::to_string(minor(info.st_rdev)) + ".lock";
+    fd = ::open(path.c_str(), O_CREAT | O_RDWR | O_CLOEXEC | O_NOFOLLOW, 0600);
+    if (fd < 0) {
+      throw std::system_error(
+          errno, std::generic_category(), "Cannot open lock " + path);
+    }
+    if (::flock(fd, LOCK_EX | LOCK_NB) < 0) {
+      const int error = errno;
+      ::close(fd);
+      fd = -1;
+      if (error == EWOULDBLOCK || error == EAGAIN) {
+        throw std::runtime_error(
+            "Serial port " + device +
+            " is busy (another modbus-util is running)");
+      }
+      throw std::system_error(
+          error, std::generic_category(), "Cannot lock " + device);
+    }
+  }
+
+  ModbusUtilLock(const ModbusUtilLock&) = delete;
+  ModbusUtilLock& operator=(const ModbusUtilLock&) = delete;
+
+  ~ModbusUtilLock() {
+    ::close(fd);
+    // Keep the file: unlinking could let processes lock different inodes.
+  }
+};
+
 struct ServiceExclusion {
   std::unique_ptr<RackmonExclusion> rackmonLock;
   std::unique_ptr<PhosphorModbusExclusion> modbusLock;
@@ -571,6 +625,8 @@ int main(int argc, char* argv[]) {
   CLI11_PARSE(app, argc, argv);
 
   try {
+    // Release the UART lock after ServiceExclusion attempts to restore monitoring.
+    ModbusUtilLock portLock(tty);
     // Scoped to the try so that any failure destroys it, resuming
     // monitoring, before we report the error and exit.
     ServiceExclusion serviceExclusion(tty);

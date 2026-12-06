@@ -1,4 +1,4 @@
-From e606d96a3c3fc80ea6f3bb601717fb28c22e9c2b Mon Sep 17 00:00:00 2001
+From 1b5d4a3d74cde58a7095caffb3952ee79d4bfdda Mon Sep 17 00:00:00 2001
 From: Jagpal Singh Gill <paligill@gmail.com>
 Date: Fri, 5 Jun 2026 14:16:47 -0700
 Subject: [PATCH] Add ResetRequired event to task messages
@@ -16,10 +16,10 @@ Signed-off-by: Jagpal Singh Gill <paligill@gmail.com>
  1 file changed, 34 insertions(+)
 
 diff --git a/redfish-core/lib/update_service.hpp b/redfish-core/lib/update_service.hpp
-index 15cae32b..5fa6b92c 100644
+index 25592329..6cbc702f 100644
 --- a/redfish-core/lib/update_service.hpp
 +++ b/redfish-core/lib/update_service.hpp
-@@ -245,6 +245,31 @@ inline std::string metadataValue(
+@@ -246,6 +246,31 @@ inline std::string metadataValue(
      return value != additionalData.end() ? value->second : std::string{};
  }
  
@@ -51,7 +51,7 @@ index 15cae32b..5fa6b92c 100644
  inline std::optional<nlohmann::json::object_t> updateEventToTaskMessage(
      const std::string& messageType,
      const std::unordered_map<std::string, std::string>& additionalData)
-@@ -298,6 +323,15 @@ inline std::optional<nlohmann::json::object_t> updateEventToTaskMessage(
+@@ -299,6 +324,15 @@ inline std::optional<nlohmann::json::object_t> updateEventToTaskMessage(
      {
          return messages::updateSuccessful(targetUri.buffer(), imageId);
      }
@@ -68,5 +68,5 @@ index 15cae32b..5fa6b92c 100644
  }
  
 -- 
-2.53.0-Meta
+2.53.1-Meta
 

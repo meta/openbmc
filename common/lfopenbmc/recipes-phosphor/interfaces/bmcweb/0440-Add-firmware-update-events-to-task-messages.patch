@@ -1,4 +1,4 @@
-From 70f89337df3b15b871fa250289d50026dc5b5a14 Mon Sep 17 00:00:00 2001
+From 5d1c33252a8d56ba1b8325c8a6a0d6c3b8cc363a Mon Sep 17 00:00:00 2001
 From: Jagpal Singh Gill <paligill@gmail.com>
 Date: Mon, 26 Oct 2026 15:04:31 -0700
 Subject: [PATCH] Add firmware update events to task messages
@@ -71,7 +71,7 @@ index ab8a1aff..cbc387e1 100644
      std::optional<Payload> payload;
      bool gave204 = false;
 diff --git a/redfish-core/lib/update_service.hpp b/redfish-core/lib/update_service.hpp
-index 086e350a..a760c3ac 100644
+index 0aeb351d..20542cb5 100644
 --- a/redfish-core/lib/update_service.hpp
 +++ b/redfish-core/lib/update_service.hpp
 @@ -23,6 +23,7 @@
@@ -80,9 +80,9 @@ index 086e350a..a760c3ac 100644
  #include "task_messages.hpp"
 +#include "update_messages.hpp"
  #include "utility.hpp"
+ #include "utils/chassis_utils.hpp"
  #include "utils/collection.hpp"
- #include "utils/dbus_utils.hpp"
-@@ -87,6 +88,67 @@ static std::unique_ptr<boost::asio::steady_timer> fwAvailableTimer;
+@@ -88,6 +89,67 @@ static std::unique_ptr<boost::asio::steady_timer> fwAvailableTimer;
  /* @brief String that indicates the Software Update D-Bus interface */
  constexpr const char* updateInterface = "xyz.openbmc_project.Software.Update";
  
@@ -150,7 +150,7 @@ index 086e350a..a760c3ac 100644
  struct MemoryFileDescriptor
  {
      int fd = -1;
-@@ -146,6 +208,119 @@ inline void activateImage(const std::string& objPath,
+@@ -147,6 +209,119 @@ inline void activateImage(const std::string& objPath,
          });
  }
  
@@ -270,7 +270,7 @@ index 086e350a..a760c3ac 100644
  inline bool handleCreateTask(const boost::system::error_code& ec2,
                               sdbusplus::message_t& msg,
                               const std::shared_ptr<task::TaskData>& taskData)
-@@ -249,7 +424,8 @@ inline bool handleCreateTask(const boost::system::error_code& ec2,
+@@ -250,7 +425,8 @@ inline bool handleCreateTask(const boost::system::error_code& ec2,
  
  inline void createTask(const std::shared_ptr<bmcweb::AsyncResp>& asyncResp,
                         task::Payload&& payload,
@@ -280,7 +280,7 @@ index 086e350a..a760c3ac 100644
  {
      std::shared_ptr<task::TaskData> task = task::TaskData::createTask(
          std::bind_front(handleCreateTask),
-@@ -259,6 +435,13 @@ inline void createTask(const std::shared_ptr<bmcweb::AsyncResp>& asyncResp,
+@@ -260,6 +436,13 @@ inline void createTask(const std::shared_ptr<bmcweb::AsyncResp>& asyncResp,
      task->startTimer(std::chrono::minutes(5));
      task->payload.emplace(std::move(payload));
      task->populateResp(asyncResp->res);
@@ -294,7 +294,7 @@ index 086e350a..a760c3ac 100644
  }
  
  // Note that asyncResp can be either a valid pointer or nullptr. If nullptr
-@@ -321,7 +504,7 @@ inline void softwareInterfaceAdded(
+@@ -322,7 +505,7 @@ inline void softwareInterfaceAdded(
                      activateImage(objPath.str, objInfo[0].first);
                      if (asyncResp)
                      {
@@ -303,7 +303,7 @@ index 086e350a..a760c3ac 100644
                      }
                      fwUpdateInProgress = false;
                  });
-@@ -424,7 +607,7 @@ inline void afterUpdateErrorMatcher(
+@@ -425,7 +608,7 @@ inline void afterUpdateErrorMatcher(
      for (const std::pair<std::string, dbus::utility::DBusPropertiesMap>&
               interface : interfacesProperties)
      {
@@ -312,7 +312,7 @@ index 086e350a..a760c3ac 100644
          {
              for (const std::pair<std::string, dbus::utility::DbusVariantType>&
                       value : interface.second)
-@@ -867,7 +1050,8 @@ inline void handleStartUpdate(
+@@ -868,7 +1051,8 @@ inline void handleStartUpdate(
  
      BMCWEB_LOG_INFO("Call to StartUpdate on {} Success, retPath = {}",
                      objectPath, retPath.str);
@@ -322,7 +322,7 @@ index 086e350a..a760c3ac 100644
  }
  
  inline void startUpdate(
-@@ -886,7 +1070,6 @@ inline void startUpdate(
+@@ -887,7 +1071,6 @@ inline void startUpdate(
          serviceName, objectPath, updateInterface, "StartUpdate",
          sdbusplus::message::unix_fd(memfd.fd), applyTime);
  }
@@ -331,5 +331,5 @@ index 086e350a..a760c3ac 100644
                        task::Payload payload, const MemoryFileDescriptor& memfd,
                        const std::string& applyTime, const std::string& target,
 -- 
-2.53.0-Meta
+2.53.1-Meta
 

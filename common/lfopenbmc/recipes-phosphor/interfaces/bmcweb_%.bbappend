@@ -91,7 +91,6 @@ SRC_URI:append = " \
 
 # Resolve firmware inventory RelatedItem links through D-Bus associations.
 SRC_URI:append = " \
-    file://0460-update-service-related-item-by-association.patch \
 "
 
 # bmcweb's D-Bus method calls default to sd-bus's 25 s timeout. On a busy BMC

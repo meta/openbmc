@@ -38,4 +38,6 @@ IMAGE_INSTALL += " \
     nftables-rules \
     iptables \
     eth0.4092-ip-fix \
+    amd-ras \
+    libgpiod-tools \
     "

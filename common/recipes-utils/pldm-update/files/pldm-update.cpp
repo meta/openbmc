@@ -345,7 +345,20 @@ pldm_update(const std::string& file)
             std::cout << "\rCurrent progress: "
                       << static_cast<int>(progress) << "/100 (" << time << "s)"
                       << std::flush;
+            // pldmd reports 100% progress for a failed update too, so only
+            // an Active activation state means the update succeeded
             if (progress == 100) {
+                auto activationState =
+                    getActivationStatus(pldmdBusName, softwareId);
+                std::cout << "\nActivation: " << activationState;
+                if (activationState !=
+                    "xyz.openbmc_project.Software.Activation.Activations.Active")
+                {
+                    std::cout << "\nUpdate of software ID " << softwareId
+                              << ": failed." << std::endl;
+                    delete_software_id(pldmdBusName, softwareId);
+                    return;
+                }
                 std::cout << "\nUpdate of software ID " << softwareId
                           << ": succeeded." << std::endl;
                 break;

@@ -217,21 +217,32 @@ for ((du_retry = 0; du_retry < MAX_RETRIES_DU; du_retry++)); do
         build_date=""
         if [ -n "$mfg_date" ] && [ "$mfg_date" != "Unknown" ]; then
             year=$(echo "$mfg_date" | sed -n 's/^\([0-9]\{4\}\).*/\1/p')
-            week=$(echo "$mfg_date" | sed -n 's/.*Week\([0-9]\{1,2\}\).*/\1/p')
-            if [ -n "$year" ] && [ -n "$week" ]; then
-                jan1_epoch=$(date -d "${year}-01-01 00:00:00" +%s 2>/dev/null) || true
-                if [ -n "$jan1_epoch" ]; then
-                    jan1_dow=$(date -d "@${jan1_epoch}" +%u 2>/dev/null) || true
-                    if [ -n "$jan1_dow" ]; then
-                        if [ "$jan1_dow" -le 4 ]; then
-                            w1_offset=$((1 - jan1_dow))
-                        else
-                            w1_offset=$((8 - jan1_dow))
-                        fi
-                        target_epoch=$((jan1_epoch + (w1_offset + (week - 1) * 7) * 86400))
-                        iso_date=$(date -d "@${target_epoch}" +%Y%m%dT000000Z 2>/dev/null) || true
-                        if [ -n "$iso_date" ]; then
-                            build_date="$iso_date"
+            # dimm-util prints the SPD BCD week with Week%02x, so a valid
+            # week is exactly two decimal digits. Anything else (Week00, a
+            # non-BCD byte such as Week5a, or Week53 in a 52-week year) is
+            # left without a BuildDate instead of publishing a wrong date.
+            week=$(echo "$mfg_date" | sed -n 's/.*Week\([0-9]\{2\}\)$/\1/p')
+            if [ -n "$year" ] && [ -n "$week" ] && [ $((10#$week)) -ge 1 ]; then
+                # December 28 always falls in the last ISO week of the year.
+                max_week=$(date -d "${year}-12-28" +%V 2>/dev/null) || true
+                if [ -n "$max_week" ] && [ $((10#$week)) -le $((10#$max_week)) ]; then
+                    # Work in UTC so a DST change between January and the
+                    # target week cannot move the result to the previous day.
+                    jan1_epoch=$(date -u -d "${year}-01-01 00:00:00" +%s 2>/dev/null) || true
+                    if [ -n "$jan1_epoch" ]; then
+                        jan1_dow=$(date -u -d "@${jan1_epoch}" +%u 2>/dev/null) || true
+                        if [ -n "$jan1_dow" ]; then
+                            if [ "$jan1_dow" -le 4 ]; then
+                                w1_offset=$((1 - jan1_dow))
+                            else
+                                w1_offset=$((8 - jan1_dow))
+                            fi
+                            # 10# keeps Bash from reading Week08/Week09 as octal.
+                            target_epoch=$((jan1_epoch + (w1_offset + (10#$week - 1) * 7) * 86400))
+                            iso_date=$(date -u -d "@${target_epoch}" +%Y%m%dT000000Z 2>/dev/null) || true
+                            if [ -n "$iso_date" ]; then
+                                build_date="$iso_date"
+                            fi
                         fi
                     fi
                 fi

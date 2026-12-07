@@ -1,0 +1,200 @@
+From 07d1a280b1df3e588e4c0a2817a074c4e869bd95 Mon Sep 17 00:00:00 2001
+From: Zane Li <zane.li.wiwynn@gmail.com>
+Date: Wed, 18 Nov 2026 07:03:35 +0000
+Subject: [PATCH] storage: Use contained_by association for Drive chassis link
+
+Resolve Links/Chassis of /redfish/v1/Systems/{SystemId}/Storage/1/
+Drives/{DriveId} from the drive's contained_by association instead of
+always pointing at the first chassis found in inventory.
+
+Before this change, getMainChassisId() returned the first object that
+implements a board/chassis interface, so on platforms with more than
+one board/chassis every drive linked to the same chassis, even when the
+drive belongs to another one.
+
+After this change, bmcweb looks up the chassis through the
+contained_by association on the drive object. If the drive has no
+association (EBADR from the mapper or an empty result), it falls back to
+getMainChassisId() and keeps the old behavior. A drive is expected to be
+contained by a single chassis, so if more than one chassis is
+associated, or the mapper call fails with any other error, an error is
+logged and InternalError is returned instead of linking an arbitrary
+chassis.
+
+Tested:
+'''
+Drive with contained_by association to board Yosemite5_Storage_Expansion_Board:
+root@bmc:~# busctl get-property xyz.openbmc_project.EntityManager /xyz/openbmc_project/inventory/system/board/ssd0 xyz.openbmc_project.Association.Definitions Associations
+a(sss) 2 "contained_by" "containing" "/xyz/openbmc_project/inventory/system/board/Yosemite5_Storage_Expansion_Board" "probing" "probed_by" "/xyz/openbmc_project/GPIODeviceDetected/ssd0"
+root@bmc:~# curl -k -s -u root:0penBmc https://192.168.0.66/redfish/v1/Systems/system/Storage/1/Drives/ssd0
+{
+  "@odata.id": "/redfish/v1/Systems/system/Storage/1/Drives/ssd0",
+  "@odata.type": "#Drive.v1_7_0.Drive",
+  "Actions": {
+    "#Drive.Reset": {
+      "@Redfish.ActionInfo": "/redfish/v1/Systems/system/Storage/1/Drives/ssd0/ResetActionInfo",
+      "target": "/redfish/v1/Systems/system/Storage/1/Drives/ssd0/Actions/Drive.Reset"
+    }
+  },
+  "Id": "ssd0",
+  "Links": {
+    "Chassis": {
+      "@odata.id": "/redfish/v1/Chassis/Yosemite5_Storage_Expansion_Board"
+    }
+  },
+  "Name": "ssd0",
+  "Status": {
+    "State": "Enabled"
+  }
+}
+
+Drive without association still links to the main chassis:
+root@bmc:~# busctl get-property xyz.openbmc_project.EntityManager /xyz/openbmc_project/inventory/system/board/ssd23 xyz.openbmc_project.Association.Definitions Associations
+a(sss) 1 "probing" "probed_by" "/xyz/openbmc_project/GPIODeviceDetected/ssd23"
+root@bmc:~# curl -k -s -u root:0penBmc https://192.168.0.66/redfish/v1/Systems/system/Storage/1/Drives/ssd23
+{
+  "@odata.id": "/redfish/v1/Systems/system/Storage/1/Drives/ssd23",
+  "@odata.type": "#Drive.v1_7_0.Drive",
+  "Actions": {
+    "#Drive.Reset": {
+      "@Redfish.ActionInfo": "/redfish/v1/Systems/system/Storage/1/Drives/ssd23/ResetActionInfo",
+      "target": "/redfish/v1/Systems/system/Storage/1/Drives/ssd23/Actions/Drive.Reset"
+    }
+  },
+  "Id": "ssd23",
+  "Links": {
+    "Chassis": {
+      "@odata.id": "/redfish/v1/Chassis/BMC_Storage_Module"
+    }
+  },
+  "Name": "ssd23",
+  "Status": {
+    "State": "Enabled"
+  }
+}
+
+Drive contained by more than one chassis returns InternalError:
+root@bmc:~# busctl get-property xyz.openbmc_project.EntityManager /xyz/openbmc_project/inventory/system/board/ssd0 xyz.openbmc_project.Association.Definitions Associations
+a(sss) 2 "contained_by" "containing" "/xyz/openbmc_project/inventory/system/board/Yosemite5_3KW_Paddle_Board" "contained_by" "containing" "/xyz/openbmc_project/inventory/system/board/Yosemite5_Storage_Expansion_Board"
+root@bmc:~# curl -k -s -u root:0penBmc https://192.168.0.66/redfish/v1/Systems/system/Storage/1/Drives/ssd0
+{
+  "@odata.id": "/redfish/v1/Systems/system/Storage/1/Drives/ssd0",
+  "@odata.type": "#Drive.v1_7_0.Drive",
+  "Actions": {
+    "#Drive.Reset": {
+      "@Redfish.ActionInfo": "/redfish/v1/Systems/system/Storage/1/Drives/ssd0/ResetActionInfo",
+      "target": "/redfish/v1/Systems/system/Storage/1/Drives/ssd0/Actions/Drive.Reset"
+    }
+  },
+  "Id": "ssd0",
+  "Name": "ssd0",
+  "Status": {
+    "State": "Enabled"
+  },
+  "error": {
+    "@Message.ExtendedInfo": [
+      {
+        "@odata.type": "#Message.v1_1_1.Message",
+        "Message": "The request failed due to an internal service error.  The service is still operational.",
+        "MessageArgs": [],
+        "MessageId": "Base.1.19.InternalError",
+        "MessageSeverity": "Critical",
+        "Resolution": "Resubmit the request.  If the problem persists, consider resetting the service."
+      }
+    ],
+    "code": "Base.1.19.InternalError",
+    "message": "The request failed due to an internal service error.  The service is still operational."
+  }
+root@bmc:~# journalctl | grep -i bmcweb
+Nov 25 17:03:13 bmc bmcweb[3503]: [storage_chassis.hpp:465] Drive is contained by 2 chassis, expected only one
+Nov 25 17:03:13 bmc bmcweb[3503]: [error_messages.cpp:1253] Internal Error /usr/src/debug/bmcweb/1.0+git/redfish-core/lib/storage_chassis.hpp(466:32) `void redfish::afterGetDriveChassis(const std::shared_ptr<bmcweb::AsyncResp>&, const boost::system::error_code&, const dbus::utility::MapperGetSubTreePathsResponse&)`:
+'''
+
+Change-Id: I335d862e090efd43c53b24a6ab0c960c8886a863
+Signed-off-by: Zane Li <zane.li.wiwynn@gmail.com>
+---
+ redfish-core/lib/storage_chassis.hpp | 61 +++++++++++++++++++++++++---
+ 1 file changed, 55 insertions(+), 6 deletions(-)
+
+diff --git a/redfish-core/lib/storage_chassis.hpp b/redfish-core/lib/storage_chassis.hpp
+index 7fb45b97..f3528ad2 100644
+--- a/redfish-core/lib/storage_chassis.hpp
++++ b/redfish-core/lib/storage_chassis.hpp
+@@ -316,6 +316,60 @@ inline void addAllDriveInfo(const std::shared_ptr<bmcweb::AsyncResp>& asyncResp,
+     }
+ }
+ 
++inline void setDriveChassisLink(
++    const std::string& chassisId,
++    const std::shared_ptr<bmcweb::AsyncResp>& asyncResp)
++{
++    asyncResp->res.jsonValue["Links"]["Chassis"]["@odata.id"] =
++        boost::urls::format("/redfish/v1/Chassis/{}", chassisId);
++}
++
++inline void afterGetDriveChassis(
++    const std::shared_ptr<bmcweb::AsyncResp>& asyncResp,
++    const boost::system::error_code& ec,
++    const dbus::utility::MapperGetSubTreePathsResponse& chassisPaths)
++{
++    if (ec && ec.value() != EBADR)
++    {
++        BMCWEB_LOG_ERROR("Drive contained_by association error: {}", ec);
++        messages::internalError(asyncResp->res);
++        return;
++    }
++    if (ec || chassisPaths.empty())
++    {
++        // No association for this drive, keep the legacy behavior
++        getMainChassisId(asyncResp, setDriveChassisLink);
++        return;
++    }
++    if (chassisPaths.size() > 1)
++    {
++        BMCWEB_LOG_ERROR("Drive is contained by {} chassis, expected only one",
++                         chassisPaths.size());
++        messages::internalError(asyncResp->res);
++        return;
++    }
++    std::string chassisId =
++        sdbusplus::object_path(chassisPaths.front()).filename();
++    if (chassisId.empty())
++    {
++        BMCWEB_LOG_ERROR("Can't parse chassis ID");
++        messages::internalError(asyncResp->res);
++        return;
++    }
++    setDriveChassisLink(chassisId, asyncResp);
++}
++
++inline void getDriveChassis(const std::shared_ptr<bmcweb::AsyncResp>& asyncResp,
++                            const std::string& drivePath)
++{
++    sdbusplus::object_path containedByPath(drivePath);
++    containedByPath /= "contained_by";
++    dbus::utility::getAssociatedSubTreePaths(
++        containedByPath,
++        sdbusplus::object_path("/xyz/openbmc_project/inventory"), 0,
++        chassisInterfaces, std::bind_front(afterGetDriveChassis, asyncResp));
++}
++
+ inline void afterGetSubtreeSystemsStorageDrive(
+     const std::shared_ptr<bmcweb::AsyncResp>& asyncResp,
+     const std::string& driveId, const boost::system::error_code& ec,
+@@ -360,12 +414,7 @@ inline void afterGetSubtreeSystemsStorageDrive(
+ 
+     name_utils::getPrettyName(asyncResp, connectionNames, path, driveId);
+ 
+-    getMainChassisId(
+-        asyncResp, [](const std::string& chassisId,
+-                      const std::shared_ptr<bmcweb::AsyncResp>& aRsp) {
+-            aRsp->res.jsonValue["Links"]["Chassis"]["@odata.id"] =
+-                boost::urls::format("/redfish/v1/Chassis/{}", chassisId);
+-        });
++    getDriveChassis(asyncResp, path);
+ 
+     // default it to Enabled
+     asyncResp->res.jsonValue["Status"]["State"] = resource::State::Enabled;
+-- 
+2.43.0
+

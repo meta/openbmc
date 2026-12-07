@@ -40,6 +40,7 @@ SRC_URI:append:openbmc-fb-lf = " \
     file://0032-platform-mc-drop-stale-discovery-work-on-endpoint-re.patch \
     file://0033-platform-mc-Add-option-to-control-terminus-D-Bus-obj.patch \
     file://0034-oem-arm-accept-events-from-indexed-PHX-termini.patch \
+    file://0039-fw-update-drop-responses-for-a-released-DeviceUpdate.patch \
 "
 
 # ARM crashlog support, PLDM file transfer dependencies, and compatibility fixes

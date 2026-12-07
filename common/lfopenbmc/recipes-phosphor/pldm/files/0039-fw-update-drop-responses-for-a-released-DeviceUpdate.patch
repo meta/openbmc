@@ -1,0 +1,345 @@
+From 25ca18166f94cd0497ff8e743808f61a526ed5e8 Mon Sep 17 00:00:00 2001
+From: P Arun Kumar Reddy <arunpapannagari23@gmail.com>
+Date: Fri, 9 Oct 2026 14:46:49 +0530
+Subject: [PATCH] fw-update: drop responses for a released DeviceUpdater
+
+The requester keeps the response handler of every outstanding request,
+and a DeviceUpdater registers CancelUpdateComponent when a component
+fails. Both update paths can destroy the updater while that request is
+outstanding: UpdateManager when the next StartUpdate resets the
+activation state, and ItemUpdateManager when it completes a failed
+targeted update. Removing an endpoint also destroys its
+ItemUpdateManager, and with it the updater, while any of the updater's
+requests can be outstanding. The response, or the instance ID expiry,
+is then delivered to a freed object.
+
+Route responses through a handler holding a weak reference to an empty
+lifetime token owned by the updater. Drop responses after release and
+recheck lifetime before canceling an unhandled response. Delete copy
+and move operations so callbacks cannot outlive their original address
+while another updater keeps the token alive.
+
+Tested: Unit tests pass. The released-updater tests, including one
+delivering a CancelUpdateComponent response, fail without the guard.
+
+Downstream note: upstream d2c4806, in this tree since the srcrev bump to
+d2c480667e, releases the package right after an update completes and
+relies on this change to drop the late CancelUpdateComponent response.
+Without it every failed firmware update crashes pldmd:
+
+  pldmd[1202]: Firmware update failed on eid 51
+  systemd[1]: pldmd.service: Main process exited, code=dumped, status=11/SEGV
+
+Drop this patch once the srcrev includes the upstream change.
+
+Upstream-Status: Submitted [https://gerrit.openbmc.org/c/openbmc/pldm/+/94534]
+
+Change-Id: I1c955efd6f0caa18d37510e9c2abe3e91911094b
+Signed-off-by: P Arun Kumar Reddy <arunpapannagari23@gmail.com>
+---
+ fw-update/device_updater.cpp           |  32 ++-----
+ fw-update/device_updater.hpp           |  53 +++++++++++-
+ fw-update/test/device_updater_test.cpp | 113 +++++++++++++++++++++++++
+ 3 files changed, 171 insertions(+), 27 deletions(-)
+
+diff --git a/fw-update/device_updater.cpp b/fw-update/device_updater.cpp
+index 03657f9..4cf8b99 100644
+--- a/fw-update/device_updater.cpp
++++ b/fw-update/device_updater.cpp
+@@ -175,9 +175,7 @@ void DeviceUpdater::startFwUpdateFlow()
+ 
+     rc = updateManager->handler.registerRequest(
+         eid, instanceId, PLDM_FWUP, PLDM_REQUEST_UPDATE, std::move(request),
+-        [this](mctp_eid_t eid, const pldm_msg* response, size_t respMsgLen) {
+-            this->requestUpdate(eid, response, respMsgLen);
+-        });
++        guarded(&DeviceUpdater::requestUpdate));
+     if (rc)
+     {
+         // Handle error scenario
+@@ -318,13 +316,7 @@ void DeviceUpdater::sendPassCompTableRequest(size_t offset)
+ 
+     rc = updateManager->handler.registerRequest(
+         eid, instanceId, PLDM_FWUP, PLDM_PASS_COMPONENT_TABLE,
+-        std::move(request),
+-        [this](mctp_eid_t eid, const pldm_msg* response, size_t respMsgLen) {
+-            if (!this->passCompTable(eid, response, respMsgLen))
+-            {
+-                failAndCancelUpdate();
+-            }
+-        });
++        std::move(request), guarded(&DeviceUpdater::passCompTable));
+     if (rc)
+     {
+         // Handle error scenario
+@@ -466,12 +458,7 @@ void DeviceUpdater::sendUpdateComponentRequest(size_t offset)
+ 
+     rc = updateManager->handler.registerRequest(
+         eid, instanceId, PLDM_FWUP, PLDM_UPDATE_COMPONENT, std::move(request),
+-        [this](mctp_eid_t eid, const pldm_msg* response, size_t respMsgLen) {
+-            if (!this->updateComponent(eid, response, respMsgLen))
+-            {
+-                failAndCancelUpdate();
+-            }
+-        });
++        guarded(&DeviceUpdater::updateComponent));
+     if (rc)
+     {
+         // Handle error scenario
+@@ -1006,9 +993,7 @@ void DeviceUpdater::sendActivateFirmwareRequest()
+ 
+     rc = updateManager->handler.registerRequest(
+         eid, instanceId, PLDM_FWUP, PLDM_ACTIVATE_FIRMWARE, std::move(request),
+-        [this](mctp_eid_t eid, const pldm_msg* response, size_t respMsgLen) {
+-            this->activateFirmware(eid, response, respMsgLen);
+-        });
++        guarded(&DeviceUpdater::activateFirmware));
+     if (rc)
+     {
+         error(
+@@ -1098,10 +1083,7 @@ void DeviceUpdater::sendCancelUpdateComponentRequest()
+ 
+     rc = updateManager->handler.registerRequest(
+         eid, instanceId, PLDM_FWUP, PLDM_CANCEL_UPDATE_COMPONENT,
+-        std::move(request),
+-        [this](mctp_eid_t eid, const pldm_msg* response, size_t respMsgLen) {
+-            this->cancelUpdateComponent(eid, response, respMsgLen);
+-        });
++        std::move(request), guarded(&DeviceUpdater::cancelUpdateComponent));
+     if (rc)
+     {
+         error(
+@@ -1215,9 +1197,7 @@ void DeviceUpdater::sendCancelUpdateRequest()
+ 
+     rc = updateManager->handler.registerRequest(
+         eid, instanceId, PLDM_FWUP, PLDM_CANCEL_UPDATE, std::move(request),
+-        [this](mctp_eid_t eid, const pldm_msg* response, size_t respMsgLen) {
+-            this->cancelUpdate(eid, response, respMsgLen);
+-        });
++        guarded(&DeviceUpdater::cancelUpdate));
+     if (rc)
+     {
+         error(
+diff --git a/fw-update/device_updater.hpp b/fw-update/device_updater.hpp
+index 7698b03..a6ff7c7 100644
+--- a/fw-update/device_updater.hpp
++++ b/fw-update/device_updater.hpp
+@@ -11,9 +11,13 @@
+ #include <sdeventplus/source/event.hpp>
+ 
+ #include <expected>
++#include <memory>
+ #include <optional>
+ #include <string>
+ #include <string_view>
++#include <type_traits>
++
++class DeviceUpdaterTest;
+ 
+ namespace pldm
+ {
+@@ -131,7 +135,7 @@ class DeviceUpdater
+   public:
+     DeviceUpdater() = delete;
+     DeviceUpdater(const DeviceUpdater&) = delete;
+-    DeviceUpdater(DeviceUpdater&&) = default;
++    DeviceUpdater(DeviceUpdater&&) = delete;
+     DeviceUpdater& operator=(const DeviceUpdater&) = delete;
+     DeviceUpdater& operator=(DeviceUpdater&&) = delete;
+     ~DeviceUpdater() = default;
+@@ -353,6 +357,45 @@ class DeviceUpdater
+      */
+     void createRequestFwDataTimer();
+ 
++    /** @brief Response handler for a request of this updater that drops
++     *         the response once the updater is gone. A released updater can
++     *         still have a request outstanding, for example the
++     *         CancelUpdateComponent sent after a failed transfer.
++     *         A bool handler returning false abandons the update only if
++     *         the updater is still alive after handling the response.
++     *
++     *  @param[in] method - the member function handling the response
++     *
++     *  @return handler to register with the requester
++     */
++    template <typename Result>
++    auto guarded(Result (DeviceUpdater::*method)(mctp_eid_t, const pldm_msg*,
++                                                 size_t))
++    {
++        static_assert(std::is_same_v<Result, void> ||
++                      std::is_same_v<Result, bool>);
++        return [this, method, alive = std::weak_ptr(aliveToken)](
++                   mctp_eid_t eid, const pldm_msg* response,
++                   size_t respMsgLen) {
++            if (alive.expired())
++            {
++                return;
++            }
++            if constexpr (std::is_same_v<Result, bool>)
++            {
++                const bool handled = (this->*method)(eid, response, respMsgLen);
++                if (!handled && !alive.expired())
++                {
++                    failAndCancelUpdate();
++                }
++            }
++            else
++            {
++                (this->*method)(eid, response, respMsgLen);
++            }
++        };
++    }
++
+     /** @brief Endpoint ID of the firmware device */
+     mctp_eid_t eid;
+ 
+@@ -422,6 +465,14 @@ class DeviceUpdater
+      *         applicable to this device
+      */
+     std::vector<UpdateProgress> progress;
++
++    /** @brief Expires with this non-copyable, non-movable updater */
++    struct LifetimeToken
++    {};
++    std::shared_ptr<LifetimeToken> aliveToken =
++        std::make_shared<LifetimeToken>();
++
++    friend class ::DeviceUpdaterTest;
+     /**
+      * @brief Whether this device has gone through application. Needed because
+      *        UpdateProgress handles each component but application happens at
+diff --git a/fw-update/test/device_updater_test.cpp b/fw-update/test/device_updater_test.cpp
+index 252c0d4..0d13635 100644
+--- a/fw-update/test/device_updater_test.cpp
++++ b/fw-update/test/device_updater_test.cpp
+@@ -8,6 +8,9 @@
+ 
+ #include <chrono>
+ #include <fstream>
++#include <memory>
++#include <optional>
++#include <type_traits>
+ 
+ #include <gmock/gmock.h>
+ #include <gtest/gtest.h>
+@@ -60,6 +63,24 @@ class DeviceUpdaterTest : public testing::Test
+                                     "VersionString3");
+         compInfo = {{std::make_pair(10, 100), 1}};
+     }
++
++
++    // Response handler the requester keeps for a request of the updater
++    static auto outstandingResponse(DeviceUpdater& deviceUpdater)
++    {
++        return deviceUpdater.guarded(&DeviceUpdater::requestUpdate);
++    }
++
++    static auto outstandingCheckedResponse(DeviceUpdater& deviceUpdater)
++    {
++        return deviceUpdater.guarded(&DeviceUpdater::passCompTable);
++    }
++
++    static auto outstandingCancelComponentResponse(DeviceUpdater& deviceUpdater)
++    {
++        return deviceUpdater.guarded(&DeviceUpdater::cancelUpdateComponent);
++    }
++
+     int fd = -1;
+     std::vector<uint8_t> compImage;
+     std::ifstream package;
+@@ -434,3 +455,95 @@ TEST_F(DeviceUpdaterTest, RequestFwDataOffsetWraparound)
+     EXPECT_EQ(response.size(), sizeof(pldm_msg_hdr) + sizeof(uint8_t));
+     EXPECT_EQ(response[sizeof(pldm_msg_hdr)], PLDM_FWUP_DATA_OUT_OF_RANGE);
+ }
++
++TEST_F(DeviceUpdaterTest, DropsResponsesForAReleasedUpdater)
++{
++    auto event = sdeventplus::Event::get_new();
++    TestInstanceIdDb instanceIdDb;
++    requester::Handler<requester::Request> reqHandler(
++        nullptr, event, instanceIdDb, false, std::chrono::seconds(1), 2,
++        std::chrono::milliseconds(100));
++    testing::StrictMock<TestUpdateManager> updateManager(event, reqHandler,
++                                                         instanceIdDb);
++    std::optional<DeviceUpdater> deviceUpdater(
++        std::in_place, 0, package, fwDeviceIDRecord, compImageInfos, compInfo,
++        512, &updateManager);
++    auto response = outstandingResponse(*deviceUpdater);
++    auto checkedResponse = outstandingCheckedResponse(*deviceUpdater);
++
++    // Reuse the same storage for a subsequent update. A late callback must
++    // neither complete that update nor schedule CancelUpdate for it. Reusing
++    // live storage also makes a missing guard observable without a sanitizer.
++    deviceUpdater.reset();
++    deviceUpdater.emplace(0, package, fwDeviceIDRecord, compImageInfos,
++                          compInfo, 512, &updateManager);
++
++    response(0, nullptr, 0);
++    checkedResponse(0, nullptr, 0);
++    EXPECT_EQ(sd_event_run(event.get(), 0), 0);
++}
++
++TEST_F(DeviceUpdaterTest, DropsCancelUpdateComponentResponseForAReleasedUpdater)
++{
++    auto event = sdeventplus::Event::get_new();
++    TestInstanceIdDb instanceIdDb;
++    requester::Handler<requester::Request> reqHandler(
++        nullptr, event, instanceIdDb, false, std::chrono::seconds(1), 2,
++        std::chrono::milliseconds(100));
++    testing::StrictMock<TestUpdateManager> updateManager(event, reqHandler,
++                                                         instanceIdDb);
++    std::optional<DeviceUpdater> deviceUpdater(
++        std::in_place, 0, package, fwDeviceIDRecord, compImageInfos, compInfo,
++        512, &updateManager);
++    auto response = outstandingCancelComponentResponse(*deviceUpdater);
++
++    deviceUpdater.reset();
++    deviceUpdater.emplace(0, package, fwDeviceIDRecord, compImageInfos,
++                          compInfo, 512, &updateManager);
++
++    // Delivered, it would abandon the subsequent update with CancelUpdate
++    constexpr std::array<uint8_t, sizeof(pldm_msg_hdr) + 1> cancelCompResp{
++        0x0A, 0x05, PLDM_CANCEL_UPDATE_COMPONENT, PLDM_SUCCESS};
++    response(0, reinterpret_cast<const pldm_msg*>(cancelCompResp.data()),
++             cancelCompResp.size() - sizeof(pldm_msg_hdr));
++    EXPECT_EQ(sd_event_run(event.get(), 0), 0);
++}
++
++TEST_F(DeviceUpdaterTest, DeliversResponsesForALiveUpdater)
++{
++    auto event = sdeventplus::Event::get_new();
++    TestInstanceIdDb instanceIdDb;
++    requester::Handler<requester::Request> reqHandler(
++        nullptr, event, instanceIdDb, false, std::chrono::seconds(1), 2,
++        std::chrono::milliseconds(100));
++    testing::StrictMock<TestUpdateManager> updateManager(event, reqHandler,
++                                                         instanceIdDb);
++    DeviceUpdater deviceUpdater(0, package, fwDeviceIDRecord, compImageInfos,
++                                compInfo, 512, &updateManager);
++
++    EXPECT_CALL(updateManager, updateDeviceCompletion(0, false));
++    outstandingResponse(deviceUpdater)(0, nullptr, 0);
++}
++
++TEST_F(DeviceUpdaterTest, CancelsAfterAnUnhandledResponseForALiveUpdater)
++{
++    auto event = sdeventplus::Event::get_new();
++    TestInstanceIdDb instanceIdDb;
++    requester::Handler<requester::Request> reqHandler(
++        nullptr, event, instanceIdDb, false, std::chrono::seconds(1), 2,
++        std::chrono::milliseconds(100));
++    testing::StrictMock<TestUpdateManager> updateManager(event, reqHandler,
++                                                         instanceIdDb);
++    DeviceUpdater deviceUpdater(0, package, fwDeviceIDRecord, compImageInfos,
++                                compInfo, 512, &updateManager);
++
++    outstandingCheckedResponse(deviceUpdater)(0, nullptr, 0);
++    // CancelUpdate is deferred; with no transport, its send reports failure.
++    EXPECT_CALL(updateManager, updateDeviceCompletion(0, false));
++    EXPECT_GT(sd_event_run(event.get(), 0), 0);
++}
++
++static_assert(!std::is_copy_constructible_v<DeviceUpdater>);
++static_assert(!std::is_move_constructible_v<DeviceUpdater>);
++static_assert(!std::is_copy_assignable_v<DeviceUpdater>);
++static_assert(!std::is_move_assignable_v<DeviceUpdater>);

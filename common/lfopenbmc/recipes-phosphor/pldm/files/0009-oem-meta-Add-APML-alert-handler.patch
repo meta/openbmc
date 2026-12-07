@@ -1,4 +1,4 @@
-From 3870d863a56fe9b1fc131d171915b26288b939df Mon Sep 17 00:00:00 2001
+From 061c29afe2d4bc9291203b66d943f4335c866a45 Mon Sep 17 00:00:00 2001
 From: Sora Su <baxiche@gmail.com>
 Date: Thu, 23 Oct 2025 14:18:22 +0800
 Subject: [PATCH] oem-meta: Add APML alert handler
@@ -6,19 +6,23 @@ Subject: [PATCH] oem-meta: Add APML alert handler
 Add APML alert handler. Keep the implementation for the amd-ras tool
 downstream, as it is not supported upstream.
 
+Reject payloads whose size is not 16 bytes, and dispatch amd-ras under
+/usr/bin/flock -n -o --verbose on a per-FRU lock in the background so
+pldmd does not block its event loop during crashdump collection.
+
 Change-Id: I235413a1e700e0c4c5b2e8239edf1837cc67dc5f
 Signed-off-by: Sora Su <baxiche@gmail.com>
 ---
  oem/meta/libpldmresponder/file_io.cpp         |  3 +
- .../file_io_type_apml_alert.cpp               | 86 +++++++++++++++++++
+ .../file_io_type_apml_alert.cpp               | 95 +++++++++++++++++++
  .../file_io_type_apml_alert.hpp               | 36 ++++++++
  oem/meta/libpldmresponder/meson.build         |  1 +
- 4 files changed, 126 insertions(+)
+ 4 files changed, 135 insertions(+)
  create mode 100644 oem/meta/libpldmresponder/file_io_type_apml_alert.cpp
  create mode 100644 oem/meta/libpldmresponder/file_io_type_apml_alert.hpp
 
 diff --git a/oem/meta/libpldmresponder/file_io.cpp b/oem/meta/libpldmresponder/file_io.cpp
-index 30705f4..b4400d8 100644
+index 30705f486..b4400d8cb 100644
 --- a/oem/meta/libpldmresponder/file_io.cpp
 +++ b/oem/meta/libpldmresponder/file_io.cpp
 @@ -1,5 +1,6 @@
@@ -39,17 +43,21 @@ index 30705f4..b4400d8 100644
          case FileIOType::CRASH_DUMP:
 diff --git a/oem/meta/libpldmresponder/file_io_type_apml_alert.cpp b/oem/meta/libpldmresponder/file_io_type_apml_alert.cpp
 new file mode 100644
-index 0000000..b25edfb
+index 000000000..7645df1df
 --- /dev/null
 +++ b/oem/meta/libpldmresponder/file_io_type_apml_alert.cpp
-@@ -0,0 +1,86 @@
+@@ -0,0 +1,95 @@
 +#include "file_io_type_apml_alert.hpp"
 +
-+#include <fcntl.h>
-+#include <sys/file.h>
-+#include <unistd.h>
++#include <sys/wait.h>
 +
 +#include <phosphor-logging/lg2.hpp>
++
++#include <cerrno>
++#include <cstdlib>
++#include <format>
++#include <string>
++#include <system_error>
 +
 +constexpr auto CPUID_SIZE = 16;
 +
@@ -59,13 +67,13 @@ index 0000000..b25edfb
 +
 +int APMLAlertHandler::write(const message& data)
 +{
-+    FILE* fp;
-+    char buffer[1024];
 +    auto fru = tid / 10;
 +
 +    if (data.size() != CPUID_SIZE)
 +    {
-+        error("Invalid length for CPUID");
++        error("Invalid length {LEN} for CPUID from TID {TID}", "LEN",
++              data.size(), "TID", tid);
++        return PLDM_ERROR;
 +    }
 +
 +    // Convert to hex string
@@ -82,56 +90,61 @@ index 0000000..b25edfb
 +    auto command = "amd-ras --fru " + std::to_string(fru) + " --ncpu 1 --cid " +
 +                   CPUIDString;
 +
-+    auto lock_file = "/tmp/amd-ras" + std::to_string(fru) + ".lock";
-+    int fd = open(lock_file.c_str(), O_CREAT | O_RDWR, 0666);
-+    if (fd == -1)
++    const auto lockFile = "/tmp/amd-ras" + std::to_string(fru) + ".lock";
++    const auto flockCmd = "/usr/bin/flock -n -o --verbose " + lockFile;
++    const auto precheckCmd = flockCmd + " -c ':' </dev/null >/dev/null";
++    const int precheckStatus = std::system(precheckCmd.c_str());
++    if (precheckStatus != 0)
 +    {
-+        perror("open lock for amd-ras failed");
++        error(
++            "amd-ras lock precheck failed for FRU {FRU} (TID {TID}), wait status {STATUS}",
++            "FRU", fru, "TID", tid, "STATUS", precheckStatus);
 +        return PLDM_ERROR;
 +    }
 +
-+    // obtain lock
-+    if (flock(fd, LOCK_EX) == -1)
++    const auto bgCmd = flockCmd + " " + command + " </dev/null >/dev/null &";
++    info("Dispatching amd-ras in background for FRU {FRU} (TID {TID})", "FRU",
++         fru, "TID", tid);
++    int rc = std::system(bgCmd.c_str());
++    if (rc != 0)
 +    {
-+        perror("flock for amd-ras failed");
-+        close(fd);
++        if (rc == -1)
++        {
++            const int err = errno;
++            error(
++                "Failed to dispatch background amd-ras for FRU {FRU} (TID {TID}), errno {ERRNO}: {ERR}",
++                "FRU", fru, "TID", tid, "ERRNO", err, "ERR",
++                std::system_category().message(err));
++        }
++        else if (WIFEXITED(rc))
++        {
++            error(
++                "Failed to dispatch background amd-ras for FRU {FRU} (TID {TID}), shell exit {STATUS}",
++                "FRU", fru, "TID", tid, "STATUS", WEXITSTATUS(rc));
++        }
++        else if (WIFSIGNALED(rc))
++        {
++            error(
++                "Failed to dispatch background amd-ras for FRU {FRU} (TID {TID}), shell signal {SIGNAL}",
++                "FRU", fru, "TID", tid, "SIGNAL", WTERMSIG(rc));
++        }
++        else
++        {
++            error(
++                "Failed to dispatch background amd-ras for FRU {FRU} (TID {TID}), wait status {RC}",
++                "FRU", fru, "TID", tid, "RC", rc);
++        }
 +        return PLDM_ERROR;
 +    }
 +
-+    // run amd-ras
-+    fp = popen(command.c_str(), "r");
-+    if (fp == NULL)
-+    {
-+        perror("popen() failed for amd-ras");
-+        flock(fd, LOCK_UN);
-+        close(fd);
-+        return PLDM_ERROR;
-+    }
-+
-+    std::string output;
-+    while (fgets(buffer, sizeof(buffer), fp) != NULL)
-+    {
-+        output += buffer;
-+    }
-+    pclose(fp);
-+
-+    // release lock
-+    if (flock(fd, LOCK_UN) == -1)
-+    {
-+        perror("flock for amd-ras failed");
-+        close(fd);
-+        return PLDM_ERROR;
-+    }
-+
-+    close(fd);
-+
++    // Acknowledge shell dispatch without waiting for the harvest result.
 +    return PLDM_SUCCESS;
 +}
 +
 +} // namespace pldm::responder::oem_meta
 diff --git a/oem/meta/libpldmresponder/file_io_type_apml_alert.hpp b/oem/meta/libpldmresponder/file_io_type_apml_alert.hpp
 new file mode 100644
-index 0000000..dd75653
+index 000000000..dd756531b
 --- /dev/null
 +++ b/oem/meta/libpldmresponder/file_io_type_apml_alert.hpp
 @@ -0,0 +1,36 @@
@@ -172,7 +185,7 @@ index 0000000..dd75653
 +
 +} // namespace pldm::responder::oem_meta
 diff --git a/oem/meta/libpldmresponder/meson.build b/oem/meta/libpldmresponder/meson.build
-index fb5ba14..cff4ca7 100644
+index fb5ba14fd..cff4ca735 100644
 --- a/oem/meta/libpldmresponder/meson.build
 +++ b/oem/meta/libpldmresponder/meson.build
 @@ -1,5 +1,6 @@
@@ -182,6 +195,3 @@ index fb5ba14..cff4ca7 100644
      'file_io_type_bios_version.cpp',
      'file_io_type_crash_dump.cpp',
      'file_io_type_event_log.cpp',
--- 
-2.53.0-Meta
-

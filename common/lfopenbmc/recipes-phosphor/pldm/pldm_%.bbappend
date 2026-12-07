@@ -1,5 +1,7 @@
 FILESEXTRAPATHS:prepend:openbmc-fb-lf := "${THISDIR}/files:"
 
+RDEPENDS:${PN}:append:openbmc-fb-lf = " util-linux-flock"
+
 # EXTRA_OEMESON:append:openbmc-fb-lf = " -Doem-meta=enabled"
 
 PACKAGECONFIG[oem-arm] = "-Doem-arm=enabled, -Doem-arm=disabled"

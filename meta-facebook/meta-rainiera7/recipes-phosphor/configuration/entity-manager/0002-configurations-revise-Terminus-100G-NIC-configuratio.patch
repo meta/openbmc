@@ -39,7 +39,7 @@ index e4f92d7..46112a1 100644
              "Thresholds": [
 +                {
 +                    "Direction": "less than",
-+                    "Index": 2,
++                    "Index": 1,
 +                    "Name": "lower critical",
 +                    "Severity": 1,
 +                    "Value": 5

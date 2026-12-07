@@ -1,5 +1,6 @@
 import asyncio
 import fcntl
+import json
 import pathlib
 
 import jsonschema_lite as jsonschema
@@ -12,6 +13,10 @@ except ImportError:
 import aiohttp.web
 
 FLOCK_SOLITON_BEAM = "/tmp/modbus_dynamo_solitonbeam.lock"
+# Max wait for the modbus lock before 503. Waiters hold no thread or fd, so this
+# only bounds the backlog; 30 s fits slow callers (hwcontrol read_file: 35 s).
+FLOCK_TIMEOUT_SEC = 30
+FLOCK_RETRY_INTERVAL_SEC = 0.05
 RACKMOND_SOCKET = "/var/run/rackmond.sock"
 RACKMOND_MAX_RESPONSE_LEN = 4096
 
@@ -269,16 +274,36 @@ async def post_modbus_control(request: aiohttp.web.Request) -> aiohttp.web.Respo
 
 
 class SolitonBeamFlock:
-    async def __aenter__(self):
-        self.lock_file = self._open_lock_file()
+    # Poll with non-blocking flock() instead of blocking in the default
+    # executor: the lock holder needs that executor for its pyrmd call, and
+    # blocked waiters can starve it (5 threads on 1-CPU BMCs) -> deadlock.
+    def __init__(self, timeout: float = FLOCK_TIMEOUT_SEC):
+        self.timeout = timeout
 
-        # Call flock inside thread executor so we don't hold the event loop
-        await asyncio.get_running_loop().run_in_executor(
-            None, fcntl.flock, self.lock_file.fileno(), fcntl.LOCK_EX
-        )
+    async def __aenter__(self):
+        loop = asyncio.get_running_loop()
+        deadline = loop.time() + self.timeout
+        while True:
+            self.lock_file = self._open_lock_file()
+            try:
+                fcntl.flock(self.lock_file.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+                return self
+            except BlockingIOError:
+                self.lock_file.close()
+            if loop.time() >= deadline:
+                raise aiohttp.web.HTTPServiceUnavailable(
+                    text=json.dumps(
+                        {
+                            "status": "Service Unavailable",
+                            "details": "Timed out waiting for the modbus lock",
+                        }
+                    ),
+                    content_type="application/json",
+                )
+            await asyncio.sleep(FLOCK_RETRY_INTERVAL_SEC)
 
     async def __aexit__(self, exc_type, exc, tb):
-        self.lock_file.close()
+        self.lock_file.close()  # releases the flock
 
     @staticmethod
     def _open_lock_file():

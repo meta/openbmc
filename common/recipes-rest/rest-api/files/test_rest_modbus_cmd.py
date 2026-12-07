@@ -1,5 +1,11 @@
 import asyncio
+import concurrent.futures
+import fcntl
+import json
+import os
+import tempfile
 import unittest
+import unittest.mock
 from typing import Any, List  # noqa: F401
 
 import aiohttp.web
@@ -230,3 +236,52 @@ class MockAsyncContextManager:
 
     async def __aexit__(self, exc_type, exc, tb):
         self.exited = True
+
+
+class TestSolitonBeamFlock(unittest.TestCase):
+    def setUp(self):
+        self.loop = asyncio.new_event_loop()
+        self.addCleanup(self.loop.close)
+        tmpdir = tempfile.TemporaryDirectory()
+        self.addCleanup(tmpdir.cleanup)
+        self.lock_path = os.path.join(tmpdir.name, "modbus.lock")
+        patch = unittest.mock.patch(
+            "rest_modbus_cmd.FLOCK_SOLITON_BEAM", self.lock_path
+        )
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def run_async(self, coro):
+        return self.loop.run_until_complete(asyncio.wait_for(coro, 10))
+
+    def test_waiters_do_not_starve_lock_holder(self):
+        # Regression: waiters blocked in flock() in the executor starved the
+        # holder's own executor call, so the lock was never released.
+        self.loop.set_default_executor(concurrent.futures.ThreadPoolExecutor(1))
+
+        async def request(delay):
+            await asyncio.sleep(delay)
+            async with rest_modbus_cmd.SolitonBeamFlock():
+                await asyncio.sleep(0.1)
+                await asyncio.get_running_loop().run_in_executor(None, sum, [1])
+
+        async def run():
+            await asyncio.gather(request(0), *(request(0.05) for _ in range(5)))
+
+        self.run_async(run())
+
+    def test_timeout_returns_503_without_fd_leak(self):
+        with open(self.lock_path, "a") as holder:
+            fcntl.flock(holder.fileno(), fcntl.LOCK_EX)
+            fds_before = len(os.listdir("/proc/self/fd"))
+
+            async def run():
+                async with rest_modbus_cmd.SolitonBeamFlock(timeout=0.2):
+                    pass
+
+            with self.assertRaises(aiohttp.web.HTTPServiceUnavailable) as cm:
+                self.run_async(run())
+            self.assertEqual(
+                json.loads(cm.exception.text)["status"], "Service Unavailable"
+            )
+            self.assertEqual(len(os.listdir("/proc/self/fd")), fds_before)

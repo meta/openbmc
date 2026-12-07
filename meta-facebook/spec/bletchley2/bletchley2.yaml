@@ -1,0 +1,36 @@
+name: Bletchley2
+tags:
+  - bletchley2
+  - bletchley
+  - mac-mini
+  - mac-studio
+  - lf-openbmc
+sections:
+  - overview
+  - features
+feature_list:
+  - common
+  # PLATFORM-FEATURES.yaml supplies BMC Hardware Support (AST2700), in place
+  # of the AST2620 entry in the shared ASPEED.yaml.
+  - platform-features
+status:
+  # The Mac hosts expose no BIOS, POST codes, host serial console,
+  # SMBIOS/IPMI, or CPU debug interface to the BMC.
+  Power Control:
+    Boot Source Override: unsupported
+  FRU Information:
+    Processor Inventory: unsupported
+    Memory Inventory: unsupported
+    PCIe Inventory: unsupported
+  Firmware Update:
+    GPU Accelerator Update: unsupported
+  Serial-Over-Lan:
+    Host SOL Access: unsupported
+    SOL Console History: unsupported
+    SOL Host Log Streaming: unsupported
+  System Logging:
+    POST Codes: unsupported
+  Miscellaneous:
+    CMOS Reset: unsupported
+  Diagnostics:
+    CPU Debug: unsupported

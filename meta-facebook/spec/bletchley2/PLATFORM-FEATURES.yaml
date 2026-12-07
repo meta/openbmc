@@ -1,0 +1,46 @@
+BMC Hardware Support:
+  Aspeed AST2700:
+    file: aspeed-ast2700.md
+    priority: P0
+Sled Management:
+  Power Button Control:
+    file: power-button-control.md
+    priority: P0
+    short: Press and hold the Mac power button with the sled's button actuator and report its status.
+  Mac USB Connection:
+    file: mac-usb-connection.md
+    priority: P1
+    short: Connect the BMC to the Mac's USB-C port and confirm enumeration.
+  DFU and Recovery Mode:
+    file: dfu-and-recovery-mode.md
+    priority: P1
+    short: Put the Mac into DFU or recovery mode from any power state and confirm entry.
+  Automated Restore:
+    file: automated-restore.md
+    priority: P2
+    short: Restore the Mac from a locally cached IPSW image over USB.
+Hardware Health Tooling:
+  OOB Reachability:
+    file: oob-reachability.md
+    priority: P0
+    short: Answer ping and SSH on the OOB management interface.
+  BMC Version Query:
+    file: bmc-version-query.md
+    priority: P1
+    short: Report the running BMC version over SSH in the format fleet tooling parses.
+  Control Capability Probe:
+    file: control-capability-probe.md
+    priority: P1
+    short: Probe the power, power-button, and USB paths without changing the Mac's state.
+  Power Command Results:
+    file: power-command-results.md
+    priority: P2
+    short: Report the real outcome of power commands, with no false success.
+  Sensor Event Reporting:
+    file: sensor-event-reporting.md
+    priority: P3
+    short: Report unreadable sensors and threshold crossings as standard Redfish sensor events.
+  BMC Storage Health:
+    file: bmc-storage-health.md
+    priority: P3
+    short: Detect and log a read-only persistent partition.

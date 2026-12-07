@@ -24,7 +24,6 @@ DBUS_SERVICE:${PN}-base:append = " \
 "
 
 EXTRA_OEMESON:append = " \
-  -Damd-event-log=enabled \
   -Dcper-processor=enabled \
   -Druntime-metadata-plugin=xyz.openbmc_project.Logging.Extension.CPER.Processed \
 "

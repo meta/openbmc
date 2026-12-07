@@ -47,6 +47,16 @@ DUMP_DIAG_TYPE_LIST=(
     "oem-erot"
     "oem-rot"
     "oem-sma"
+    "oem-cpu0"
+    "oem-cpu1"
+    "oem-gpu0"
+    "oem-gpu1"
+    "oem-gpu2"
+    "oem-gpu3"
+    "oem-netir-gpu0"
+    "oem-netir-gpu1"
+    "oem-netir-gpu2"
+    "oem-netir-gpu3"
 )
 
 is_hmc_managed_fw_comp()
@@ -347,6 +357,36 @@ hmc_dump_diag()
     elif [ "$DIAG_TYPE" = "oem-sma" ]; then
         DIAG_URL="${SYSTEMS_BASEBOARD_DIAG_URL}"
         INPUT_DATA="{\"DiagnosticDataType\": \"OEM\", \"OEMDiagnosticDataType\":\"DiagnosticType=SMA\"}"
+    elif [ "$DIAG_TYPE" = "oem-cpu0" ]; then
+        DIAG_URL="${SYSTEMS_BASEBOARD_DIAG_URL}"
+        INPUT_DATA="{\"DiagnosticDataType\": \"OEM\", \"OEMDiagnosticDataType\":\"DiagnosticType=CPUDiagnosticsData;DeviceType=CPU_0\"}"
+    elif [ "$DIAG_TYPE" = "oem-cpu1" ]; then
+        DIAG_URL="${SYSTEMS_BASEBOARD_DIAG_URL}"
+        INPUT_DATA="{\"DiagnosticDataType\": \"OEM\", \"OEMDiagnosticDataType\":\"DiagnosticType=CPUDiagnosticsData;DeviceType=CPU_1\"}"
+    elif [ "$DIAG_TYPE" = "oem-gpu0" ]; then
+        DIAG_URL="${SYSTEMS_BASEBOARD_DIAG_URL}"
+        INPUT_DATA="{\"DiagnosticDataType\": \"OEM\", \"OEMDiagnosticDataType\":\"DiagnosticType=GPUDeviceDiagnostics;DeviceType=GPU_0\"}"
+    elif [ "$DIAG_TYPE" = "oem-gpu1" ]; then
+        DIAG_URL="${SYSTEMS_BASEBOARD_DIAG_URL}"
+        INPUT_DATA="{\"DiagnosticDataType\": \"OEM\", \"OEMDiagnosticDataType\":\"DiagnosticType=GPUDeviceDiagnostics;DeviceType=GPU_1\"}"
+    elif [ "$DIAG_TYPE" = "oem-gpu2" ]; then
+        DIAG_URL="${SYSTEMS_BASEBOARD_DIAG_URL}"
+        INPUT_DATA="{\"DiagnosticDataType\": \"OEM\", \"OEMDiagnosticDataType\":\"DiagnosticType=GPUDeviceDiagnostics;DeviceType=GPU_2\"}"
+    elif [ "$DIAG_TYPE" = "oem-gpu3" ]; then
+        DIAG_URL="${SYSTEMS_BASEBOARD_DIAG_URL}"
+        INPUT_DATA="{\"DiagnosticDataType\": \"OEM\", \"OEMDiagnosticDataType\":\"DiagnosticType=GPUDeviceDiagnostics;DeviceType=GPU_3\"}"
+    elif [ "$DIAG_TYPE" = "oem-netir-gpu0" ]; then
+        DIAG_URL="${SYSTEMS_BASEBOARD_DIAG_URL}"
+        INPUT_DATA="{\"DiagnosticDataType\": \"OEM\", \"OEMDiagnosticDataType\":\"DiagnosticType=NetIR;DeviceType=GPU_0\"}"
+    elif [ "$DIAG_TYPE" = "oem-netir-gpu1" ]; then
+        DIAG_URL="${SYSTEMS_BASEBOARD_DIAG_URL}"
+        INPUT_DATA="{\"DiagnosticDataType\": \"OEM\", \"OEMDiagnosticDataType\":\"DiagnosticType=NetIR;DeviceType=GPU_1\"}"
+    elif [ "$DIAG_TYPE" = "oem-netir-gpu2" ]; then
+        DIAG_URL="${SYSTEMS_BASEBOARD_DIAG_URL}"
+        INPUT_DATA="{\"DiagnosticDataType\": \"OEM\", \"OEMDiagnosticDataType\":\"DiagnosticType=NetIR;DeviceType=GPU_2\"}"
+    elif [ "$DIAG_TYPE" = "oem-netir-gpu3" ]; then
+        DIAG_URL="${SYSTEMS_BASEBOARD_DIAG_URL}"
+        INPUT_DATA="{\"DiagnosticDataType\": \"OEM\", \"OEMDiagnosticDataType\":\"DiagnosticType=NetIR;DeviceType=GPU_3\"}"
     else
         echo "failed: invalid diag type"
         return 1
@@ -386,7 +426,7 @@ hmc_dump_diag()
         return 1
     fi
 
-    DUMP_FILEPATH="/tmp/hmc-dump-${DUMP_TYPE}-$(date +"%Y%m%d%H%M%S")_${ENTRY_ID}.tar.xz"
+    DUMP_FILEPATH="/tmp/hmc-dump-${DIAG_TYPE}-$(date +"%Y%m%d%H%M%S")_${ENTRY_ID}.tar.xz"
     CURL_CMD="curl --connect-timeout ${CURL_CONNECT_TIMEOUT} -s http://${HMC_IP}${LOCATION}/attachment -o ${DUMP_FILEPATH}"
 
     if ! $CURL_CMD; then

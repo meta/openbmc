@@ -17,7 +17,7 @@ diff --git a/configurations/amd/vulcano_1O800_800g_ocp.json b/configurations/amd
 index 84ecebc..2d211ad 100644
 --- a/configurations/amd/vulcano_1O800_800g_ocp.json
 +++ b/configurations/amd/vulcano_1O800_800g_ocp.json
-@@ -1,19 +1,1433 @@
+@@ -1,19 +1,1559 @@
 -{
 -    "Exposes": [
 -        {
@@ -141,6 +141,20 @@ index 84ecebc..2d211ad 100644
 +                "MinValue": -255,
 +                "Name": "NIC0 OSFP_TEMP_C",
 +                "Timeout": 30.0,
++                "Thresholds": [
++                    {
++                        "Direction": "greater than",
++                        "Name": "upper critical",
++                        "Severity": 1,
++                        "Value": 65
++                    },
++                    {
++                        "Direction": "greater than",
++                        "Name": "upper non recoverable",
++                        "Severity": 4,
++                        "Value": 70
++                    }
++                ],
 +                "Type": "ExternalSensor",
 +                "Units": "DegreesC"
 +            },
@@ -300,6 +314,20 @@ index 84ecebc..2d211ad 100644
 +                "MinValue": -255,
 +                "Name": "NIC1 OSFP_TEMP_C",
 +                "Timeout": 30.0,
++                "Thresholds": [
++                    {
++                        "Direction": "greater than",
++                        "Name": "upper critical",
++                        "Severity": 1,
++                        "Value": 65
++                    },
++                    {
++                        "Direction": "greater than",
++                        "Name": "upper non recoverable",
++                        "Severity": 4,
++                        "Value": 70
++                    }
++                ],
 +                "Type": "ExternalSensor",
 +                "Units": "DegreesC"
 +            },
@@ -459,6 +487,20 @@ index 84ecebc..2d211ad 100644
 +                "MinValue": -255,
 +                "Name": "NIC2 OSFP_TEMP_C",
 +                "Timeout": 30.0,
++                "Thresholds": [
++                    {
++                        "Direction": "greater than",
++                        "Name": "upper critical",
++                        "Severity": 1,
++                        "Value": 65
++                    },
++                    {
++                        "Direction": "greater than",
++                        "Name": "upper non recoverable",
++                        "Severity": 4,
++                        "Value": 70
++                    }
++                ],
 +                "Type": "ExternalSensor",
 +                "Units": "DegreesC"
 +            },
@@ -618,6 +660,20 @@ index 84ecebc..2d211ad 100644
 +                "MinValue": -255,
 +                "Name": "NIC3 OSFP_TEMP_C",
 +                "Timeout": 30.0,
++                "Thresholds": [
++                    {
++                        "Direction": "greater than",
++                        "Name": "upper critical",
++                        "Severity": 1,
++                        "Value": 65
++                    },
++                    {
++                        "Direction": "greater than",
++                        "Name": "upper non recoverable",
++                        "Severity": 4,
++                        "Value": 70
++                    }
++                ],
 +                "Type": "ExternalSensor",
 +                "Units": "DegreesC"
 +            },
@@ -777,6 +833,20 @@ index 84ecebc..2d211ad 100644
 +                "MinValue": -255,
 +                "Name": "NIC4 OSFP_TEMP_C",
 +                "Timeout": 30.0,
++                "Thresholds": [
++                    {
++                        "Direction": "greater than",
++                        "Name": "upper critical",
++                        "Severity": 1,
++                        "Value": 65
++                    },
++                    {
++                        "Direction": "greater than",
++                        "Name": "upper non recoverable",
++                        "Severity": 4,
++                        "Value": 70
++                    }
++                ],
 +                "Type": "ExternalSensor",
 +                "Units": "DegreesC"
 +            },
@@ -936,6 +1006,20 @@ index 84ecebc..2d211ad 100644
 +                "MinValue": -255,
 +                "Name": "NIC5 OSFP_TEMP_C",
 +                "Timeout": 30.0,
++                "Thresholds": [
++                    {
++                        "Direction": "greater than",
++                        "Name": "upper critical",
++                        "Severity": 1,
++                        "Value": 65
++                    },
++                    {
++                        "Direction": "greater than",
++                        "Name": "upper non recoverable",
++                        "Severity": 4,
++                        "Value": 70
++                    }
++                ],
 +                "Type": "ExternalSensor",
 +                "Units": "DegreesC"
 +            },
@@ -1095,6 +1179,20 @@ index 84ecebc..2d211ad 100644
 +                "MinValue": -255,
 +                "Name": "NIC6 OSFP_TEMP_C",
 +                "Timeout": 30.0,
++                "Thresholds": [
++                    {
++                        "Direction": "greater than",
++                        "Name": "upper critical",
++                        "Severity": 1,
++                        "Value": 65
++                    },
++                    {
++                        "Direction": "greater than",
++                        "Name": "upper non recoverable",
++                        "Severity": 4,
++                        "Value": 70
++                    }
++                ],
 +                "Type": "ExternalSensor",
 +                "Units": "DegreesC"
 +            },
@@ -1254,6 +1352,20 @@ index 84ecebc..2d211ad 100644
 +                "MinValue": -255,
 +                "Name": "NIC7 OSFP_TEMP_C",
 +                "Timeout": 30.0,
++                "Thresholds": [
++                    {
++                        "Direction": "greater than",
++                        "Name": "upper critical",
++                        "Severity": 1,
++                        "Value": 65
++                    },
++                    {
++                        "Direction": "greater than",
++                        "Name": "upper non recoverable",
++                        "Severity": 4,
++                        "Value": 70
++                    }
++                ],
 +                "Type": "ExternalSensor",
 +                "Units": "DegreesC"
 +            },
@@ -1413,6 +1525,20 @@ index 84ecebc..2d211ad 100644
 +                "MinValue": -255,
 +                "Name": "NIC8 OSFP_TEMP_C",
 +                "Timeout": 30.0,
++                "Thresholds": [
++                    {
++                        "Direction": "greater than",
++                        "Name": "upper critical",
++                        "Severity": 1,
++                        "Value": 65
++                    },
++                    {
++                        "Direction": "greater than",
++                        "Name": "upper non recoverable",
++                        "Severity": 4,
++                        "Value": 70
++                    }
++                ],
 +                "Type": "ExternalSensor",
 +                "Units": "DegreesC"
 +            },
@@ -1516,6 +1642,5 @@ index c80209c..a3c157d 100644
      "Probe": "xyz.openbmc_project.FruDevice({'BOARD_PRODUCT_NAME': 'Broadcom BCM957708 1x800G OCP', 'BOARD_MANUFACTURER': 'Broadcom'})",
      "Type": "Board",
      "xyz.openbmc_project.Inventory.Decorator.Asset": {
--- 
+--
 2.53.0-Meta
-

@@ -1,0 +1,24 @@
+#!/bin/bash
+
+jq --raw-output '
+  [["software", "version"]] +
+  (to_entries | map(
+    .key as $device |
+    if (.value | type) == "object" then
+      .value | to_entries | map([
+        (if .key == $device then $device else "\($device)/\(.key)" end),
+        .value
+      ])[]
+    else
+      [$device, .value]
+    end
+  )) | transpose |
+  map(
+    map(tostring) | (map(length) | max) as $max |
+    map(. + (" " * ($max - length)))
+  ) | transpose |
+  .[0],
+  (.[0] | map(length * "-")),
+  .[1:][] |
+  @tsv
+'

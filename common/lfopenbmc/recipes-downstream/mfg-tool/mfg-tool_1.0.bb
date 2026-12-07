@@ -35,5 +35,6 @@ do_install:append() {
     install -m 755 ${UNPACKDIR}/scripts/table-leakdetector-display ${D}${bindir}/table-leakdetector-display
     install -m 755 ${UNPACKDIR}/scripts/table-log-display ${D}${bindir}/table-log-display
     install -m 755 ${UNPACKDIR}/scripts/table-inventory-display ${D}${bindir}/table-inventory-display
+    install -m 755 ${UNPACKDIR}/scripts/table-version-display ${D}${bindir}/table-version-display
     install -m 755 ${UNPACKDIR}/scripts/sort-log-entry ${D}${bindir}/sort-log-entry
 }

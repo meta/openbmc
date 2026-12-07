@@ -68,7 +68,6 @@ private:
 
     void setReq(uint8_t cxlId, uint32_t dataOffset,
                 uint16_t dataLen, TransferFlag flag);
-    std::string buildPldmCmd() const;
     bool sendReq();
     bool checkIana(size_t offset) const;
     bool parseHeader(CoredumpHeader& header) const;

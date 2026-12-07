@@ -11,6 +11,7 @@ RDEPENDS:${PN} += "bash expect"
 
 DEPENDS += " \
     cli11 \
+    libpldm \
 "
 
 inherit meson pkgconfig

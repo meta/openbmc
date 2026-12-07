@@ -17,9 +17,11 @@ src = [
 ]
 
 cli11_dep = dependency('CLI11')
+libpldm_dep = dependency('libpldm')
 
 dep_libs = [
   cli11_dep,
+  libpldm_dep,
 ]
 executable(
   'cxl-coredump-collection-qspi',

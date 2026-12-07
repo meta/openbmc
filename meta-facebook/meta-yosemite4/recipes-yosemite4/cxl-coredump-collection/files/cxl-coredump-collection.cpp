@@ -1,16 +1,22 @@
 #include "cxl-coredump-collection.hpp"
 
 #include <CLI/CLI.hpp>
+#include <libpldm/base.h>
+#include <libpldm/instance-id.h>
+#include <libpldm/transport.h>
+#include <libpldm/transport/af-mctp.h>
 
 #include <algorithm>
+#include <cerrno>
+#include <chrono>
 #include <csignal>
-#include <cstdio>
 #include <cstdlib>
 #include <ctime>
 #include <filesystem>
 #include <fstream>
-#include <initializer_list>
+#include <memory>
 #include <regex>
+#include <thread>
 #include <utility>
 
 bool debugFlag = false;
@@ -35,41 +41,41 @@ constexpr uint32_t expectedSig         = 0xCDCD0100;
 constexpr uint16_t chunkSize           = 0x01f4;
 constexpr uint16_t headerSize          = 16;
 constexpr const char* coredumpDir      = "/var/log/cxl_crashdump/";
+constexpr auto iidAllocTimeout         = std::chrono::seconds(1);
+constexpr auto iidAllocRetryDelay      = std::chrono::milliseconds(10);
 
-//Convert pldmtool RX data to hex bytes
-std::vector<uint8_t> hexToBytes(std::string_view str)
+pldm_instance_db* cxlPldmInstanceDb()
 {
-    auto hex_val = [](char c) -> uint8_t {
-        if (c >= '0' && c <= '9') return c - '0';
-        if (c >= 'a' && c <= 'f') return c - 'a' + 10;
-        if (c >= 'A' && c <= 'F') return c - 'A' + 10;
-        throw std::runtime_error("invalid hex");
-    };
-
-    std::vector<uint8_t> result;
-    int high = -1;
-
-    for (char c : str) {
-        if (!std::isxdigit(static_cast<unsigned char>(c))) {
-            continue;
+    static std::unique_ptr<pldm_instance_db,
+                           decltype(&pldm_instance_db_destroy)>
+        db(nullptr, pldm_instance_db_destroy);
+    if (!db)
+    {
+        pldm_instance_db* raw = nullptr;
+        const int rc = pldm_instance_db_init_default(&raw);
+        if (rc || !raw)
+        {
+            std::cerr << "pldm_instance_db_init_default failed: " << rc
+                      << std::endl;
+            return nullptr;
         }
+        db.reset(raw);
+    }
+    return db.get();
+}
 
-        uint8_t val = hex_val(c);
-
-        if (high == -1) {
-            high = val;
-        } else {
-            uint8_t byte = (high << 4) | val;
-            result.push_back(byte);
-            high = -1;
+int allocPldmIid(pldm_instance_db* db, uint8_t eid, pldm_instance_id_t* iid)
+{
+    const auto deadline = std::chrono::steady_clock::now() + iidAllocTimeout;
+    while (true)
+    {
+        const int rc = pldm_instance_id_alloc(db, eid, iid);
+        if (rc != -EAGAIN || std::chrono::steady_clock::now() >= deadline)
+        {
+            return rc;
         }
+        std::this_thread::sleep_for(iidAllocRetryDelay);
     }
-
-    if (high != -1) {
-        throw std::runtime_error("odd number of hex digits");
-    }
-
-    return result;
 }
 
 template <typename T>
@@ -97,19 +103,6 @@ uint32_t calChecksum(const std::vector<uint8_t>& payload)
     for (auto b : payload)
         sum += b;
     return sum & 0x0000FFFF;
-}
-
-std::string formatHexBytes(std::initializer_list<uint8_t> bytes)
-{
-    std::string result;
-    result.reserve(bytes.size() * 5);
-    char buf[6];
-    for (auto b : bytes)
-    {
-        std::snprintf(buf, sizeof(buf), " 0x%02X", b);
-        result += buf;
-    }
-    return result;
 }
 
 uint8_t calculateProgressPercent(size_t completed, size_t total)
@@ -299,7 +292,7 @@ bool CxlCoredumpCollector::readPayload(std::vector<uint8_t>& payload,
                             static_cast<unsigned>(offset));
                 continue;
             }
-            if (resp_.size() <= CC_OFFSET || resp_[CC_OFFSET] != 0x00)
+            if (resp_.size() <= CC_OFFSET || resp_[CC_OFFSET] != PLDM_SUCCESS)
             {
                 debugPrint("Bad completion_code at offset 0x",
                             static_cast<unsigned>(offset));
@@ -358,73 +351,117 @@ void CxlCoredumpCollector::setReq(uint8_t cxlId, uint32_t dataOffset,
     req_.flag       = static_cast<uint8_t>(flag);
 }
 
-std::string CxlCoredumpCollector::buildPldmCmd() const
-{
-    auto off = toLEBytes<uint32_t>(req_.dataOffset);
-    auto len = toLEBytes<uint16_t>(req_.dataLen);
-    return "pldmtool raw -m " + std::to_string(eid_) + " -d" +
-           formatHexBytes({
-               0x80, 0x3F, req_.readFlashCmd,
-               req_.iana[0], req_.iana[1], req_.iana[2],
-               req_.flag, req_.cxlCompId,
-               off[0], off[1], off[2], off[3],
-               len[0], len[1]
-           }) + " 2>/dev/null";
-}
-
 bool CxlCoredumpCollector::sendReq()
 {
     resp_.clear();
-    std::string cmd = buildPldmCmd();
-
-    FILE* fp = popen(cmd.c_str(), "r");
-    if (!fp)
+    pldm_instance_db* db = cxlPldmInstanceDb();
+    if (!db)
     {
-        debugPrint("popen failed: ", cmd);
+        return false;
+    }
+    pldm_instance_id_t iid = 0;
+    const int allocRc = allocPldmIid(db, eid_, &iid);
+    if (allocRc)
+    {
+        std::cerr << "pldm_instance_id_alloc failed for EID "
+                  << static_cast<unsigned>(eid_) << ": " << allocRc
+                  << std::endl;
+        return false;
+    }
+    auto freeIid = [db, eid = eid_](pldm_instance_id_t* id) {
+        const int freeRc = pldm_instance_id_free(db, eid, *id);
+        if (freeRc)
+        {
+            std::cerr << "pldm_instance_id_free failed for EID "
+                      << static_cast<unsigned>(eid) << ": " << freeRc
+                      << std::endl;
+        }
+    };
+    std::unique_ptr<pldm_instance_id_t, decltype(freeIid)> iidOwner(&iid,
+                                                                   freeIid);
+    auto off = toLEBytes<uint32_t>(req_.dataOffset);
+    auto len = toLEBytes<uint16_t>(req_.dataLen);
+    std::array<uint8_t, 14> request = {
+        static_cast<uint8_t>(0x80 | iid), 0x3F, req_.readFlashCmd,
+        req_.iana[0], req_.iana[1], req_.iana[2],
+        req_.flag, req_.cxlCompId,
+        off[0], off[1], off[2], off[3],
+        len[0], len[1]
+    };
+
+    pldm_transport_af_mctp* raw = nullptr;
+    const int initRc = pldm_transport_af_mctp_init(&raw);
+    std::unique_ptr<pldm_transport_af_mctp,
+                    decltype(&pldm_transport_af_mctp_destroy)>
+        context(raw, pldm_transport_af_mctp_destroy);
+    if (initRc != PLDM_REQUESTER_SUCCESS || !context)
+    {
+        std::cerr << "pldm_transport_af_mctp_init failed: rc=" << initRc
+                  << '\n';
+        return false;
+    }
+    const int mapRc = pldm_transport_af_mctp_map_tid(context.get(), eid_, eid_);
+    if (mapRc != PLDM_REQUESTER_SUCCESS)
+    {
+        std::cerr << "pldm_transport_af_mctp_map_tid failed for EID "
+                  << static_cast<unsigned>(eid_) << ": rc=" << mapRc << '\n';
+        return false;
+    }
+    auto* transport = pldm_transport_af_mctp_core(context.get());
+    if (!transport)
+    {
+        std::cerr << "pldm_transport_af_mctp_core returned null\n";
         return false;
     }
 
-    char line[512]   = {};
-    std::string rxLine;
-    std::string currentRx;
-    bool collectingRx = false;
-
-    while (fgets(line, sizeof(line), fp))
+    void* rawResponse = nullptr;
+    size_t responseLength = 0;
+    const int rc = pldm_transport_send_recv_msg(
+        transport, eid_, request.data(), request.size(), &rawResponse,
+        &responseLength);
+    if (rc != PLDM_REQUESTER_SUCCESS)
     {
-        std::string s(line);
-        size_t rxPos = s.find("Rx:");
-        if (rxPos != std::string::npos)
-        {
-            currentRx    = s.substr(rxPos + 3);
-            collectingRx = (s.find('\n') == std::string::npos);
-            if (!collectingRx)
-                rxLine = currentRx;
-            continue;
-        }
-        if (collectingRx)
-        {
-            currentRx += s;
-            if (s.find('\n') != std::string::npos)
-            {
-                collectingRx = false;
-                rxLine       = currentRx;
-            }
-        }
-    }
-    if (collectingRx && !currentRx.empty())
-        rxLine = currentRx;
-
-    pclose(fp);
-
-    if (rxLine.empty())
-    {
-        debugPrint("No 'Rx:' found");
+        std::cerr << "pldm_transport_send_recv_msg failed: rc=" << rc << '\n';
         return false;
     }
-    resp_ = hexToBytes(rxLine);
-    if (resp_.empty())
+    std::unique_ptr<void, decltype(&std::free)> owner(rawResponse, std::free);
+    if (!owner || responseLength < CC_OFFSET + 1)
     {
-        debugPrint("Parsed Rx is empty.");
+        std::cerr << "Invalid or short PLDM response: len=" << responseLength
+                  << '\n';
+        return false;
+    }
+
+    const auto* bytes = static_cast<const uint8_t*>(owner.get());
+    if (bytes[0] != iid || bytes[1] != 0x3F ||
+        bytes[2] != req_.readFlashCmd ||
+        bytes[CC_OFFSET] != PLDM_SUCCESS)
+    {
+        std::cerr << "Unexpected PLDM response header or completion code: cc=0x"
+                  << std::hex << static_cast<unsigned>(bytes[CC_OFFSET])
+                  << std::dec << '\n';
+        return false;
+    }
+    if (responseLength < DATA_OFFSET)
+    {
+        std::cerr << "PLDM response shorter than DATA_OFFSET: len="
+                  << responseLength << '\n';
+        return false;
+    }
+    resp_.assign(bytes, bytes + responseLength);
+    if (!checkIana(IANA_OFFSET))
+    {
+        std::cerr << "IANA mismatch in response\n";
+        resp_.clear();
+        return false;
+    }
+    const auto respDataLen = readLE<uint16_t>(resp_.data(), 7);
+    if (respDataLen != req_.dataLen ||
+        responseLength < DATA_OFFSET + static_cast<size_t>(req_.dataLen))
+    {
+        std::cerr << "Response data_len mismatch: expected=" << req_.dataLen
+                  << " got=" << respDataLen << '\n';
+        resp_.clear();
         return false;
     }
     return true;
@@ -444,7 +481,7 @@ bool CxlCoredumpCollector::parseHeader(CoredumpHeader& header) const
         debugPrint("Rx too short to contain completion_code");
         return false;
     }
-    if (resp_[CC_OFFSET] != 0x00)
+    if (resp_[CC_OFFSET] != PLDM_SUCCESS)
     {
         debugPrint("PLDM completion_code error: 0x",
                     static_cast<unsigned>(resp_[CC_OFFSET]));
@@ -520,19 +557,27 @@ int main(int argc, char** argv)
 
     CxlCoredumpCollector collector{wfEid, cxlCompId};
 
-    if (!collector.switchMuxToWf())
-    {
-        std::cerr << "Failed to switch slot " << slot
-                  << " CXL MUX " << cxlDevice << std::endl;
-        return 1;
-    }
-
-    // Register signal handlers to restore MUX on interruption
+    // A signal before or during START sends END, so an interrupted START
+    // does not leave the QSPI MUX at WF BIC.
     g_collector = &collector;
     std::signal(SIGINT, signalHandler);
     std::signal(SIGTERM, signalHandler);
 
-    // MUX switches back to CXL automatically on every exit path
+    // Intentionally no END when START fails. WF BIC switches the QSPI MUX
+    // to WF before it initializes the CXL flash, so a flash init failure
+    // keeps the MUX at WF BIC for debugging the flash from the WF BIC
+    // console. MuxGuard is constructed only after START succeeds, and
+    // g_collector is cleared so a later signal does not send END either.
+    if (!collector.switchMuxToWf())
+    {
+        g_collector = nullptr;
+        std::cerr << "Failed to switch slot " << slot
+                  << " CXL MUX " << cxlDevice
+                  << ", QSPI MUX may remain at WF BIC" << std::endl;
+        return 1;
+    }
+
+    // From here on, MuxGuard sends END on every return path
     MuxGuard guard{collector};
     // Read Header and check signature
     CoredumpHeader header{};

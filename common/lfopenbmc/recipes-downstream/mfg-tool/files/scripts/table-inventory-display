@@ -1,0 +1,25 @@
+#!/bin/bash
+
+jq --raw-output '
+  def optional: if . then . else "N/A" end;
+  [["inventory", "manufacturer", "model", "part-number", "serial-number", "spare-part-number", "build-date", "version", "asset-tag"]] +
+  (to_entries | map([
+    .key,
+    (.value."Decorator.Asset".Manufacturer | optional),
+    (.value."Decorator.Asset".Model | optional),
+    (.value."Decorator.Asset".PartNumber | optional),
+    (.value."Decorator.Asset".SerialNumber | optional),
+    (.value."Decorator.Asset".SparePartNumber | optional),
+    (.value."Decorator.Asset".BuildDate | optional),
+    (.value."Decorator.Revision".Version | optional),
+    (.value."Decorator.AssetTag".AssetTag | optional)
+  ])) | transpose |
+  map(
+    map(tostring) | (map(length) | max) as $max |
+    map(. + (" " * ($max - length)))
+  ) | transpose |
+  .[0],
+  (.[0] | map(length * "-")),
+  .[1:][] |
+  @tsv
+'

@@ -1,0 +1,224 @@
+From 1534ea105376855f59fed88fc14397e5fde94d0e Mon Sep 17 00:00:00 2001
+From: Colin Huang <colin.huang2@amd.com>
+Date: Mon, 7 Dec 2026 18:12:41 +0800
+Subject: [PATCH] configurations: sandisk: Add SN861 E1.S naming
+
+Define the E1.S slot name for each SN861 I2C bus to provide
+consistent inventory and temperature sensor naming.
+
+Signed-off-by: Colin Huang <colin.huang2@amd.com>
+---
+ configurations/sandisk/sn861.json | 203 +++++++++++++++++++++++++++---
+ 1 file changed, 184 insertions(+), 19 deletions(-)
+
+diff --git a/configurations/sandisk/sn861.json b/configurations/sandisk/sn861.json
+index 3d71e51..597770e 100644
+--- a/configurations/sandisk/sn861.json
++++ b/configurations/sandisk/sn861.json
+@@ -1,22 +1,187 @@
+-{
+-    "Exposes": [
+-        {
+-            "Address": "0x6a",
+-            "Bus": "$bus",
+-            "Name": "SN861 $index Temp",
+-            "Type": "NVME1000"
++[
++    {
++        "Exposes": [
++            {
++                "Address": "0x6a",
++                "Bus": "$bus",
++                "Name": "E1S_BOOT_TEMP_C",
++                "PowerState": "On",
++                "Thresholds": [
++                    {
++                        "Direction": "less than",
++                        "Name": "lower critical",
++                        "Severity": 1,
++                        "Value": 0
++                    },
++                    {
++                        "Direction": "greater than",
++                        "Name": "upper critical",
++                        "Severity": 1,
++                        "Value": 70
++                    }
++                ],
++                "Type": "NVME1000"
++            }
++        ],
++        "Name": "E1S_BOOT",
++        "Probe": "xyz.openbmc_project.NvmeDevice({'BUS': 24, 'VendorID': 7062, 'ModelNumber': '(WUS6A7676PJP8X7|WUL6BA176O9P8X7|WUS6A762TP9P8X7)'})",
++        "Type": "NVMe",
++        "xyz.openbmc_project.Inventory.Decorator.Asset": {
++            "Manufacturer": "SanDisk",
++            "Model": "DC SN861",
++            "PartNumber": "$ModelNumber",
++            "SerialNumber": "$SerialNumber"
++        },
++        "xyz.openbmc_project.Inventory.Item.Chassis": {
++            "Type": "xyz.openbmc_project.Inventory.Item.Chassis.ChassisType.Module"
+         }
+-    ],
+-    "Name": "SN861 $index",
+-    "Probe": "xyz.openbmc_project.NvmeDevice({'VendorID': 7062, 'ModelNumber': '(WUS6A7676PJP8X7|WUL6BA176O9P8X7|WUS6A762TP9P8X7)'})",
+-    "Type": "NVMe",
+-    "xyz.openbmc_project.Inventory.Decorator.Asset": {
+-        "Manufacturer": "SanDisk",
+-        "Model": "DC SN861",
+-        "PartNumber": "$ModelNumber",
+-        "SerialNumber": "$SerialNumber"
+     },
+-    "xyz.openbmc_project.Inventory.Item.Chassis": {
+-        "Type": "xyz.openbmc_project.Inventory.Item.Chassis.ChassisType.Module"
++    {
++        "Exposes": [
++            {
++                "Address": "0x6a",
++                "Bus": "$bus",
++                "Name": "E1S0_TEMP_C",
++                "PowerState": "On",
++                "Thresholds": [
++                    {
++                        "Direction": "less than",
++                        "Name": "lower critical",
++                        "Severity": 1,
++                        "Value": 0
++                    },
++                    {
++                        "Direction": "greater than",
++                        "Name": "upper critical",
++                        "Severity": 1,
++                        "Value": 70
++                    }
++                ],
++                "Type": "NVME1000"
++            }
++        ],
++        "Name": "L_E1S0",
++        "Probe": "xyz.openbmc_project.NvmeDevice({'BUS': 25, 'VendorID': 7062, 'ModelNumber': '(WUS6A7676PJP8X7|WUL6BA176O9P8X7|WUS6A762TP9P8X7)'})",
++        "Type": "NVMe",
++        "xyz.openbmc_project.Inventory.Decorator.Asset": {
++            "Manufacturer": "SanDisk",
++            "Model": "DC SN861",
++            "PartNumber": "$ModelNumber",
++            "SerialNumber": "$SerialNumber"
++        },
++        "xyz.openbmc_project.Inventory.Item.Chassis": {
++            "Type": "xyz.openbmc_project.Inventory.Item.Chassis.ChassisType.Module"
++        }
++    },
++    {
++        "Exposes": [
++            {
++                "Address": "0x6a",
++                "Bus": "$bus",
++                "Name": "E1S1_TEMP_C",
++                "PowerState": "On",
++                "Thresholds": [
++                    {
++                        "Direction": "less than",
++                        "Name": "lower critical",
++                        "Severity": 1,
++                        "Value": 0
++                    },
++                    {
++                        "Direction": "greater than",
++                        "Name": "upper critical",
++                        "Severity": 1,
++                        "Value": 70
++                    }
++                ],
++                "Type": "NVME1000"
++            }
++        ],
++        "Name": "L_E1S1",
++        "Probe": "xyz.openbmc_project.NvmeDevice({'BUS': 26, 'VendorID': 7062, 'ModelNumber': '(WUS6A7676PJP8X7|WUL6BA176O9P8X7|WUS6A762TP9P8X7)'})",
++        "Type": "NVMe",
++        "xyz.openbmc_project.Inventory.Decorator.Asset": {
++            "Manufacturer": "SanDisk",
++            "Model": "DC SN861",
++            "PartNumber": "$ModelNumber",
++            "SerialNumber": "$SerialNumber"
++        },
++        "xyz.openbmc_project.Inventory.Item.Chassis": {
++            "Type": "xyz.openbmc_project.Inventory.Item.Chassis.ChassisType.Module"
++        }
++    },
++    {
++        "Exposes": [
++            {
++                "Address": "0x6a",
++                "Bus": "$bus",
++                "Name": "E1S2_TEMP_C",
++                "PowerState": "On",
++                "Thresholds": [
++                    {
++                        "Direction": "less than",
++                        "Name": "lower critical",
++                        "Severity": 1,
++                        "Value": 0
++                    },
++                    {
++                        "Direction": "greater than",
++                        "Name": "upper critical",
++                        "Severity": 1,
++                        "Value": 70
++                    }
++                ],
++                "Type": "NVME1000"
++            }
++        ],
++        "Name": "R_E1S2",
++        "Probe": "xyz.openbmc_project.NvmeDevice({'BUS': 27, 'VendorID': 7062, 'ModelNumber': '(WUS6A7676PJP8X7|WUL6BA176O9P8X7|WUS6A762TP9P8X7)'})",
++        "Type": "NVMe",
++        "xyz.openbmc_project.Inventory.Decorator.Asset": {
++            "Manufacturer": "SanDisk",
++            "Model": "DC SN861",
++            "PartNumber": "$ModelNumber",
++            "SerialNumber": "$SerialNumber"
++        },
++        "xyz.openbmc_project.Inventory.Item.Chassis": {
++            "Type": "xyz.openbmc_project.Inventory.Item.Chassis.ChassisType.Module"
++        }
++    },
++    {
++        "Exposes": [
++            {
++                "Address": "0x6a",
++                "Bus": "$bus",
++                "Name": "E1S3_TEMP_C",
++                "PowerState": "On",
++                "Thresholds": [
++                    {
++                        "Direction": "less than",
++                        "Name": "lower critical",
++                        "Severity": 1,
++                        "Value": 0
++                    },
++                    {
++                        "Direction": "greater than",
++                        "Name": "upper critical",
++                        "Severity": 1,
++                        "Value": 70
++                    }
++                ],
++                "Type": "NVME1000"
++            }
++        ],
++        "Name": "R_E1S3",
++        "Probe": "xyz.openbmc_project.NvmeDevice({'BUS': 28, 'VendorID': 7062, 'ModelNumber': '(WUS6A7676PJP8X7|WUL6BA176O9P8X7|WUS6A762TP9P8X7)'})",
++        "Type": "NVMe",
++        "xyz.openbmc_project.Inventory.Decorator.Asset": {
++            "Manufacturer": "SanDisk",
++            "Model": "DC SN861",
++            "PartNumber": "$ModelNumber",
++            "SerialNumber": "$SerialNumber"
++        },
++        "xyz.openbmc_project.Inventory.Item.Chassis": {
++            "Type": "xyz.openbmc_project.Inventory.Item.Chassis.ChassisType.Module"
++        }
+     }
+-}
++]

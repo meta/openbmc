@@ -1,0 +1,1538 @@
+From df78f5b8c76dd00406d4848ed2d80502d0ba1aa4 Mon Sep 17 00:00:00 2001
+From: Colin Huang <colin.huang2@amd.com>
+Date: Wed, 25 Nov 2026 19:00:37 +0800
+Subject: [PATCH] nvme-device: Add NVMe-MI inventory daemon
+
+Gerrit: https://gerrit.openbmc.org/c/openbmc/entity-manager/+/97766
+
+Some NVMe SSDs do not expose inventory information through the SMBus
+VPD/FRU interface. For example, SanDisk SN681 does not provide VPD/FRU
+EEPROM data, so its inventory cannot be discovered by fru-device.
+nvme-device addresses this by retrieving static information via the
+NVMe-MI.
+
+Add an optional nvme-device daemon that discovers NVMe drives on the
+I2C buses listed in a JSON configuration file. Read the vendor ID and
+serial number over NVMe Basic Management, then publish the results on
+D-Bus for Entity Manager to probe.
+
+Read the OCP data format [1] GUID, maximum power, total NVM capacity,
+firmware version, security version, model number and data format
+version. Validate response lengths and SMBus PEC before publishing.
+
+The xyz.openbmc_project.NvmeDevice interface provides these read-only
+properties on /xyz/openbmc_project/NvmeDevice/<Name>:
+
+  ADDRESS
+  BUS
+  VendorID
+  VendorName
+  SerialNumber
+  OcpDataFormatGuid
+  MaxPowerWatts
+  TotalNvmCapacityGB
+  FirmwareVersion
+  ModelNumber
+  SecurityVersion
+  DataFormatVersion
+
+OCP properties are present when their commands have been read and
+validated.
+
+The xyz.openbmc_project.NvmeDeviceManager interface is available on
+/xyz/openbmc_project/NvmeDevice and provides:
+
+  ReScan()              Schedule a scan of all configured buses
+  ReScanBus(uint16 bus)  Scan the specified configured bus
+
+Scan at startup, on host transitions to Running, or when requested
+through these methods. Remove a device on identity read failure and
+OCP data on transient reads for the same identity.
+
+By default, read /usr/share/entity-manager/nvme_device.json. Each entry
+requires an Index and BusID; Name is optional and defaults to
+nvme<Index>.
+For example:
+
+  {
+    "config": [
+      {"Index": 4, "Name": "E1S_BOOT", "BusID": 24},
+      {"Index": 0, "BusID": 25}
+    ]
+  }
+
+An alternate configuration path may be passed as the first argument.
+Build the daemon with the optional nvme-device Meson option and install
+its systemd service.
+
+Tested:
+tested with module:
+ * SanDisk | WUS6A762TP9P8X7 (SN861)
+ * SanDisk | WUL6BA176O9P8X7 (SN861)
+ * SanDisk | WUS6A7676PJP8X7 (SN861)
+ * Samsung | MZOL615THBLF-00AFB (PM9D3a)
+
+Following config
+cat /usr/share/entity-manager/nvme_device.json
+{
+  "config": [
+    { "Index": 4, "Name": "E1S_BOOT", "BusID": 24 },
+    { "Index": 0, "Name": "L_E1S0", "BusID": 25 },
+    { "Index": 1, "Name": "L_E1S1", "BusID": 26 },
+    { "Index": 2, "Name": "R_E1S2", "BusID": 27 },
+    { "Index": 3, "Name": "R_E1S3", "BusID": 28 }
+  ]
+}
+
+'''
+busctl --full introspect xyz.openbmc_project.NvmeDevice /xyz/openbmc_project/NvmeDevice/L_E1S1
+NAME                                TYPE      SIGNATURE RESULT/VALUE                                                 FLAGS
+org.freedesktop.DBus.Introspectable interface -         -                                                            -
+.Introspect                         method    -         s                                                            -
+org.freedesktop.DBus.Peer           interface -         -                                                            -
+.GetMachineId                       method    -         s                                                            -
+.Ping                               method    -         -                                                            -
+org.freedesktop.DBus.Properties     interface -         -                                                            -
+.Get                                method    ss        v                                                            -
+.GetAll                             method    s         a{sv}                                                        -
+.Set                                method    ssv       -                                                            -
+.PropertiesChanged                  signal    sa{sv}as  -                                                            -
+xyz.openbmc_project.NvmeDevice      interface -         -                                                            -
+.ADDRESS                            property  u         106                                                          emits-change
+.BUS                                property  u         26                                                           emits-change
+.DataFormatVersion                  property  q         4                                                            emits-change
+.FirmwareVersion                    property  s         "LDC62F2Q"                                                   emits-change
+.MaxPowerWatts                      property  y         20                                                           emits-change
+.ModelNumber                        property  s         "MZOL615THBLF-00AFB"                                         emits-change
+.OcpDataFormatGuid                  property  ay        16 115 137 32 229 107 238 66 88 154 122 206 189 179 95 0 133 emits-change
+.SecurityVersion                    property  t         4294967296                                                   emits-change
+.SerialNumber                       property  s         "S7U1NG0Y602426"                                             emits-change
+.TotalNvmCapacityGB                 property  u         15040                                                        emits-change
+.VendorID                           property  u         5197                                                         emits-change
+.VendorName                         property  s         "Samsung"                                                    emits-change
+
+busctl --full introspect xyz.openbmc_project.NvmeDevice /xyz/openbmc_project/NvmeDevice/R_E1S2
+NAME                                TYPE      SIGNATURE RESULT/VALUE                                                 FLAGS
+org.freedesktop.DBus.Introspectable interface -         -                                                            -
+.Introspect                         method    -         s                                                            -
+org.freedesktop.DBus.Peer           interface -         -                                                            -
+.GetMachineId                       method    -         s                                                            -
+.Ping                               method    -         -                                                            -
+org.freedesktop.DBus.Properties     interface -         -                                                            -
+.Get                                method    ss        v                                                            -
+.GetAll                             method    s         a{sv}                                                        -
+.Set                                method    ssv       -                                                            -
+.PropertiesChanged                  signal    sa{sv}as  -                                                            -
+xyz.openbmc_project.NvmeDevice      interface -         -                                                            -
+.ADDRESS                            property  u         106                                                          emits-change
+.BUS                                property  u         27                                                           emits-change
+.DataFormatVersion                  property  q         4                                                            emits-change
+.FirmwareVersion                    property  s         "RG109W0B"                                                   emits-change
+.MaxPowerWatts                      property  y         35                                                           emits-change
+.ModelNumber                        property  s         "WUL6BA176O9P8X7"                                            emits-change
+.OcpDataFormatGuid                  property  ay        16 115 137 32 229 107 238 66 88 154 122 206 189 179 95 0 133 emits-change
+.SecurityVersion                    property  t         1                                                            emits-change
+.SerialNumber                       property  s         "17263PE0008511"                                             emits-change
+.TotalNvmCapacityGB                 property  u         7681                                                         emits-change
+.VendorID                           property  u         7062                                                         emits-change
+.VendorName                         property  s         "Western Digital"                                            emits-change
+'''
+
+Reference:
+[1] https://www.opencompute.org/documents/datacenter-nvme-ssd-specification-v2-7-final-pdf-1/
+
+Change-Id: I299ae5c099ffa0f676ac5533d76bdcd3abcc10f9
+Signed-off-by: Colin Huang <colin.huang2@amd.com>
+---
+ docs/nvme_device_configuration.md             |  24 +
+ meson.build                                   |   2 +-
+ meson.options                                 |   6 +
+ service_files/meson.build                     |   1 +
+ .../xyz.openbmc_project.EntityManager.service |   1 +
+ .../xyz.openbmc_project.NvmeDevice.service    |  13 +
+ src/entity_manager/power_status_monitor.cpp   |  25 +-
+ src/entity_manager/power_status_monitor.hpp   |   8 +-
+ src/meson.build                               |   4 +
+ src/nvme_device/main.cpp                      |  47 ++
+ src/nvme_device/meson.build                   |  29 ++
+ src/nvme_device/nvme_device.cpp               | 416 ++++++++++++++++++
+ src/nvme_device/nvme_device.hpp               |  62 +++
+ src/nvme_device/nvme_device_utils.cpp         | 283 ++++++++++++
+ src/nvme_device/nvme_device_utils.hpp         |  97 ++++
+ test/meson.build                              |  14 +
+ test/test_nvme_device_utils.cpp               | 159 +++++++
+ 17 files changed, 1184 insertions(+), 7 deletions(-)
+ create mode 100644 docs/nvme_device_configuration.md
+ create mode 100644 service_files/xyz.openbmc_project.NvmeDevice.service
+ create mode 100644 src/nvme_device/main.cpp
+ create mode 100644 src/nvme_device/meson.build
+ create mode 100644 src/nvme_device/nvme_device.cpp
+ create mode 100644 src/nvme_device/nvme_device.hpp
+ create mode 100644 src/nvme_device/nvme_device_utils.cpp
+ create mode 100644 src/nvme_device/nvme_device_utils.hpp
+ create mode 100644 test/test_nvme_device_utils.cpp
+
+diff --git a/docs/nvme_device_configuration.md b/docs/nvme_device_configuration.md
+new file mode 100644
+index 0000000..a9fd31e
+--- /dev/null
++++ b/docs/nvme_device_configuration.md
+@@ -0,0 +1,24 @@
++# NVMe Device Configuration
++
++The optional `nvme-device` daemon uses a separate platform-specific JSON file,
++not an Entity Manager probe configuration. By default, it reads
++`/usr/share/entity-manager/nvme_device.json`. An alternate file path can be
++passed as the daemon's first argument.
++
++```json
++{
++  "config": [
++    { "Index": 4, "Name": "E1S_BOOT", "BusID": 24 },
++    { "Index": 0, "BusID": 25 }
++  ]
++}
++```
++
++- `Index`: required unsigned 32-bit device index.
++- `BusID`: required unsigned 16-bit I2C bus number. It must match the platform's
++  bus mapping.
++- `Name`: optional D-Bus object path element. It must contain only letters,
++  digits and underscores. If omitted, the name defaults to `nvme<Index>`.
++
++Each entry must have a unique `Index`, `BusID`, and resulting name. The platform
++supplies the file; these bus numbers are examples and are not defaults.
+diff --git a/meson.build b/meson.build
+index a45e316..bcca9ef 100644
+--- a/meson.build
++++ b/meson.build
+@@ -27,7 +27,7 @@ if not boost.found()
+     boost = declare_dependency(include_directories: 'subprojects/boost_1_88_0')
+     boost = boost.as_system('system')
+ endif
+-if get_option('fru-device')
++if get_option('fru-device') or get_option('nvme-device')
+     i2c = cpp.find_library('i2c')
+ endif
+ 
+diff --git a/meson.options b/meson.options
+index 8cdd903..1a36fe9 100644
+--- a/meson.options
++++ b/meson.options
+@@ -24,6 +24,12 @@ option(
+     value: 'MODE_1',
+     description: 'Different modes to detect 16-bit address EEPROM devices. MODE_1 is current and default mode.',
+ )
++option(
++    'nvme-device',
++    type: 'boolean',
++    value: false,
++    description: 'Build NVMe-MI inventory daemon (nvme-device).',
++)
+ option(
+     'devicetree-vpd',
+     type: 'boolean',
+diff --git a/service_files/meson.build b/service_files/meson.build
+index 0bbbeea..a8094c6 100644
+--- a/service_files/meson.build
++++ b/service_files/meson.build
+@@ -1,6 +1,7 @@
+ unit_files = [
+     ['xyz.openbmc_project.FruDevice.service', 'fru-device'],
+     ['xyz.openbmc_project.EntityManager.service', ''],
++    ['xyz.openbmc_project.NvmeDevice.service', 'nvme-device'],
+     ['devicetree-vpd-parser.service', 'devicetree-vpd'],
+     ['xyz.openbmc_project.gpiopresence.service', 'gpio-presence'],
+ ]
+diff --git a/service_files/xyz.openbmc_project.EntityManager.service b/service_files/xyz.openbmc_project.EntityManager.service
+index fcff9d1..36112ec 100644
+--- a/service_files/xyz.openbmc_project.EntityManager.service
++++ b/service_files/xyz.openbmc_project.EntityManager.service
+@@ -6,6 +6,7 @@ Description=Entity Manager
+ After=devicetree-vpd-parser.service
+ After=xyz.openbmc_project.FruDevice.service
+ After=xyz.openbmc_project.gpiopresence.service
++After=xyz.openbmc_project.NvmeDevice.service
+ 
+ [Service]
+ ExecStartPre=/bin/mkdir -p /var/configuration
+diff --git a/service_files/xyz.openbmc_project.NvmeDevice.service b/service_files/xyz.openbmc_project.NvmeDevice.service
+new file mode 100644
+index 0000000..88edfa7
+--- /dev/null
++++ b/service_files/xyz.openbmc_project.NvmeDevice.service
+@@ -0,0 +1,13 @@
++[Unit]
++Description=NVMe Device Inventory
++After=dbus.service
++
++[Service]
++ExecStart=/usr/libexec/entity-manager/nvme-device
++Restart=always
++RestartSec=5
++Type=dbus
++BusName=xyz.openbmc_project.NvmeDevice
++
++[Install]
++WantedBy=multi-user.target
+diff --git a/src/entity_manager/power_status_monitor.cpp b/src/entity_manager/power_status_monitor.cpp
+index 079c320..ced784e 100644
+--- a/src/entity_manager/power_status_monitor.cpp
++++ b/src/entity_manager/power_status_monitor.cpp
+@@ -7,6 +7,7 @@
+ #include <xyz/openbmc_project/State/Host/client.hpp>
+ 
+ #include <flat_map>
++#include <utility>
+ 
+ namespace power
+ {
+@@ -18,8 +19,9 @@ const static std::string path =
+                 HostState::namespace_path::host, 0);
+ const static constexpr char* property = "CurrentHostState";
+ 
+-PowerStatusMonitor::PowerStatusMonitor(sdbusplus::asio::connection& conn) :
+-
++PowerStatusMonitor::PowerStatusMonitor(sdbusplus::asio::connection& conn,
++                                       std::function<void()> callback) :
++    onPowerOn(std::move(callback)),
+     powerMatch(static_cast<sdbusplus::bus_t&>(conn),
+                "type='signal',interface='" +
+                    std::string(em_utils::properties::interface) + "',path='" +
+@@ -46,8 +48,18 @@ void PowerStatusMonitor::handlePowerMatch(sdbusplus::message_t& message)
+     auto findState = values.find(power::property);
+     if (findState != values.end())
+     {
+-        powerStatusOn =
+-            std::get<std::string>(findState->second).ends_with("Running");
++        const auto& state = std::get<std::string>(findState->second);
++        powerStatusOn = state.ends_with("Running");
++
++        // Transitional states such as TransitioningToRunning also end with
++        // "Running", but the host is not up yet; only notify on the final one.
++        const bool wasRunning = hostRunning;
++        hostRunning = state == HostState::convertHostStateToString(
++                                   HostState::HostState::Running);
++        if (!wasRunning && hostRunning && onPowerOn)
++        {
++            onPowerOn();
++        }
+     }
+ }
+ 
+@@ -63,7 +75,10 @@ void PowerStatusMonitor::getInitialPowerStatus(
+             {
+                 return;
+             }
+-            powerStatusOn = std::get<std::string>(state).ends_with("Running");
++            const auto& value = std::get<std::string>(state);
++            powerStatusOn = value.ends_with("Running");
++            hostRunning = value == HostState::convertHostStateToString(
++                                       HostState::HostState::Running);
+         },
+         HostState::interface, power::path, em_utils::properties::interface,
+         em_utils::properties::get, HostState::interface, power::property);
+diff --git a/src/entity_manager/power_status_monitor.hpp b/src/entity_manager/power_status_monitor.hpp
+index f91e4f4..fe0a705 100644
+--- a/src/entity_manager/power_status_monitor.hpp
++++ b/src/entity_manager/power_status_monitor.hpp
+@@ -3,13 +3,17 @@
+ #include <sdbusplus/asio/connection.hpp>
+ #include <sdbusplus/bus/match.hpp>
+ 
++#include <functional>
++
+ namespace power
+ {
+ 
+ class PowerStatusMonitor
+ {
+   public:
+-    explicit PowerStatusMonitor(sdbusplus::asio::connection& conn);
++    // callback is invoked when the host state transitions to Running.
++    explicit PowerStatusMonitor(sdbusplus::asio::connection& conn,
++                                std::function<void()> callback = {});
+ 
+     bool isPowerOn() const;
+ 
+@@ -18,6 +22,8 @@ class PowerStatusMonitor
+     void getInitialPowerStatus(sdbusplus::asio::connection& conn);
+ 
+     bool powerStatusOn = false;
++    bool hostRunning = false;
++    std::function<void()> onPowerOn;
+     sdbusplus::match powerMatch;
+ };
+ 
+diff --git a/src/meson.build b/src/meson.build
+index be29460..bfe2265 100644
+--- a/src/meson.build
++++ b/src/meson.build
+@@ -15,6 +15,10 @@ if get_option('fru-device')
+     subdir('fru_device')
+ endif
+ 
++if get_option('nvme-device')
++    subdir('nvme_device')
++endif
++
+ if get_option('devicetree-vpd')
+     subdir('devicetree_vpd_parser')
+ endif
+diff --git a/src/nvme_device/main.cpp b/src/nvme_device/main.cpp
+new file mode 100644
+index 0000000..0473b97
+--- /dev/null
++++ b/src/nvme_device/main.cpp
+@@ -0,0 +1,47 @@
++// SPDX-License-Identifier: Apache-2.0
++
++#include "../entity_manager/power_status_monitor.hpp"
++#include "nvme_device.hpp"
++#include "nvme_device_utils.hpp"
++
++#include <boost/asio/io_context.hpp>
++#include <sdbusplus/asio/connection.hpp>
++#include <sdbusplus/asio/object_server.hpp>
++
++#include <memory>
++#include <string>
++
++int main(int argc, char** argv)
++{
++    std::string configPath = nvme::defaultConfigPath;
++    if (argc > 1)
++    {
++        configPath = argv[1];
++    }
++
++    boost::asio::io_context io;
++    auto systemBus = std::make_shared<sdbusplus::asio::connection>(io);
++    sdbusplus::asio::object_server objServer(systemBus);
++    systemBus->request_name(nvme::serviceName);
++
++    nvme::NvmeManager manager(io, objServer, configPath);
++
++    auto iface = objServer.add_interface(nvme::managerPath, nvme::managerIntf);
++    iface->register_method("ReScan", [&]() { manager.scheduleScanAll(); });
++    iface->register_method("ReScanBus", [&](uint16_t bus) {
++        manager.scanBus(bus);
++    });
++    iface->initialize();
++
++    // Only a transition to Running triggers a scan.
++    power::PowerStatusMonitor powerStatusMonitor(*systemBus, [&manager]() {
++        manager.scheduleScanAll();
++    });
++
++    // Initial scan; the current host state is not needed to decide this since
++    // a scan always runs at startup.
++    manager.scheduleScanAll();
++
++    io.run();
++    return 0;
++}
+diff --git a/src/nvme_device/meson.build b/src/nvme_device/meson.build
+new file mode 100644
+index 0000000..14913a8
+--- /dev/null
++++ b/src/nvme_device/meson.build
+@@ -0,0 +1,29 @@
++nvme_utils_lib = static_library(
++    'nvme_device_utils',
++    'nvme_device_utils.cpp',
++    cpp_args: cpp_args,
++    dependencies: [boost, nlohmann_json_dep],
++)
++
++cpp_args_nvme = cpp_args
++
++executable(
++    'nvme-device',
++    'nvme_device.cpp',
++    'main.cpp',
++    '../entity_manager/power_status_monitor.cpp',
++    cpp_args: cpp_args_nvme,
++    dependencies: [
++        boost,
++        i2c,
++        nlohmann_json_dep,
++        phosphor_dbus_interfaces_dep,
++        phosphor_logging_dep,
++        sdbusplus,
++        threads,
++        valijson,
++    ],
++    link_with: [utils_lib, nvme_utils_lib],
++    install: true,
++    install_dir: installdir,
++)
+diff --git a/src/nvme_device/nvme_device.cpp b/src/nvme_device/nvme_device.cpp
+new file mode 100644
+index 0000000..3cf964c
+--- /dev/null
++++ b/src/nvme_device/nvme_device.cpp
+@@ -0,0 +1,416 @@
++// SPDX-License-Identifier: Apache-2.0
++
++#include "nvme_device.hpp"
++
++#include "nvme_device_utils.hpp"
++
++#include <fcntl.h>
++#include <linux/i2c-dev.h>
++#include <linux/i2c.h>
++#include <sys/ioctl.h>
++#include <unistd.h>
++
++#include <boost/asio/io_context.hpp>
++#include <boost/asio/steady_timer.hpp>
++#include <phosphor-logging/lg2.hpp>
++#include <sdbusplus/asio/connection.hpp>
++#include <sdbusplus/asio/object_server.hpp>
++#include <sdbusplus/asio/property.hpp>
++
++#include <algorithm>
++#include <array>
++#include <cerrno>
++#include <chrono>
++#include <cstring>
++#include <map>
++#include <memory>
++#include <set>
++#include <variant>
++
++extern "C"
++{
++#include <i2c/smbus.h>
++}
++
++PHOSPHOR_LOG2_USING;
++
++namespace
++{
++
++constexpr const char* deviceIntf = "xyz.openbmc_project.NvmeDevice";
++
++constexpr uint8_t regVendorId = 0x09;
++constexpr uint8_t regSerialFirst = 11;
++constexpr size_t serialLength = 20;
++
++class Fd
++{
++  public:
++    explicit Fd(int fd) : fd(fd) {}
++    Fd(const Fd&) = delete;
++    Fd& operator=(const Fd&) = delete;
++    ~Fd()
++    {
++        if (fd >= 0)
++        {
++            close(fd);
++        }
++    }
++    int get() const
++    {
++        return fd;
++    }
++
++  private:
++    int fd;
++};
++
++// Rate-limited error reporting: log only when the message for a (bus, stage)
++// changes, and log once on recovery.
++class ErrorLog
++{
++  public:
++    void fail(uint16_t bus, uint8_t addr, const std::string& stage,
++              const std::string& why)
++    {
++        auto& last = lastError[{bus, stage}];
++        if (last != why)
++        {
++            last = why;
++            error("NVMe bus {BUS} addr {ADDR}: {STAGE} failed: {WHY}", "BUS",
++                  bus, "ADDR", lg2::hex, addr, "STAGE", stage, "WHY", why);
++        }
++    }
++
++    void ok(uint16_t bus, const std::string& stage)
++    {
++        if (lastError.erase({bus, stage}) != 0)
++        {
++            info("NVMe bus {BUS}: {STAGE} recovered", "BUS", bus, "STAGE",
++                 stage);
++        }
++    }
++
++  private:
++    std::map<std::pair<uint16_t, std::string>, std::string> lastError;
++};
++
++ErrorLog errorLog;
++
++std::optional<nvme::Identity> readIdentity(uint16_t bus)
++{
++    constexpr uint8_t addr = nvme::nvmeMiAddress;
++    std::string path = "/dev/i2c-" + std::to_string(bus);
++    Fd file(open(path.c_str(), O_RDWR | O_CLOEXEC));
++    if (file.get() < 0)
++    {
++        errorLog.fail(bus, addr, "open", std::strerror(errno));
++        return std::nullopt;
++    }
++    unsigned long funcs = 0;
++    constexpr unsigned long needed =
++        I2C_FUNC_SMBUS_READ_BYTE_DATA | I2C_FUNC_SMBUS_READ_WORD_DATA;
++    if (ioctl(file.get(), I2C_FUNCS, &funcs) < 0 || (funcs & needed) != needed)
++    {
++        errorLog.fail(bus, addr, "funcs", "adapter lacks SMBus byte/word read");
++        return std::nullopt;
++    }
++    if (ioctl(file.get(), I2C_SLAVE, addr) < 0)
++    {
++        errorLog.fail(bus, addr, "set-address", std::strerror(errno));
++        return std::nullopt;
++    }
++
++    int word = i2c_smbus_read_word_data(file.get(), regVendorId);
++    if (word < 0)
++    {
++        errorLog.fail(bus, addr, "read-vendor-id", std::strerror(errno));
++        return std::nullopt;
++    }
++    std::array<uint8_t, serialLength> serial{};
++    for (size_t i = 0; i < serialLength; i++)
++    {
++        int byte = i2c_smbus_read_byte_data(
++            file.get(), static_cast<uint8_t>(regSerialFirst + i));
++        if (byte < 0)
++        {
++            errorLog.fail(bus, addr, "read-serial", std::strerror(errno));
++            return std::nullopt;
++        }
++        serial[i] = static_cast<uint8_t>(byte);
++    }
++    for (const char* stage :
++         {"open", "funcs", "set-address", "read-vendor-id", "read-serial"})
++    {
++        errorLog.ok(bus, stage);
++    }
++
++    nvme::Identity id;
++    id.vendorId = nvme::decodeVendorId(static_cast<uint16_t>(word));
++    id.serial = nvme::trimSerial(serial);
++    if (id.serial.empty() &&
++        std::any_of(serial.begin(), serial.end(),
++                    [](uint8_t c) { return c != 0 && c != ' '; }))
++    {
++        errorLog.fail(bus, addr, "invalid-serial",
++                      "serial has non-printable bytes");
++    }
++    return id;
++}
++
++void readOcp(uint16_t bus, nvme::DeviceState& state)
++{
++    constexpr uint8_t addr = nvme::nvmeMiAddress;
++    std::string path = "/dev/i2c-" + std::to_string(bus);
++    Fd file(open(path.c_str(), O_RDWR | O_CLOEXEC));
++    if (file.get() < 0)
++    {
++        errorLog.fail(bus, addr, "ocp-open", std::strerror(errno));
++        return;
++    }
++    errorLog.ok(bus, "ocp-open");
++    unsigned long funcs = 0;
++    if (ioctl(file.get(), I2C_FUNCS, &funcs) < 0)
++    {
++        errorLog.fail(bus, addr, "ocp-funcs", std::strerror(errno));
++        return;
++    }
++    if ((funcs & I2C_FUNC_I2C) == 0)
++    {
++        errorLog.fail(bus, addr, "ocp-funcs", "adapter lacks I2C transfers");
++        return;
++    }
++    errorLog.ok(bus, "ocp-funcs");
++
++    constexpr std::array<std::pair<uint8_t, size_t>, 4> commands = {{
++        {nvme::ocpGuidCommand, nvme::ocpGuidPayloadLength},
++        {nvme::ocpPowerCapacityCommand, nvme::ocpPowerCapacityPayloadLength},
++        {nvme::ocpFirmwareModelCommand, nvme::ocpFirmwareModelPayloadLength},
++        {nvme::ocpDataFormatVersionCommand,
++         nvme::ocpDataFormatVersionPayloadLength},
++    }};
++    for (auto [command, length] : commands)
++    {
++        std::string stage = "ocp-command-" + std::to_string(command);
++        std::vector<uint8_t> response(length + 2);
++        std::array<i2c_msg, 2> messages = {{
++            {addr, 0, 1, &command},
++            {addr, I2C_M_RD, static_cast<__u16>(response.size()),
++             response.data()},
++        }};
++        i2c_rdwr_ioctl_data transfer{messages.data(),
++                                     static_cast<__u32>(messages.size())};
++        int result = ioctl(file.get(), I2C_RDWR, &transfer);
++        if (result != static_cast<int>(messages.size()))
++        {
++            errorLog.fail(bus, addr, stage,
++                          result < 0 ? std::strerror(errno) : "short transfer");
++            continue;
++        }
++        auto properties = nvme::decodeOcpResponse(command, response);
++        if (!properties)
++        {
++            errorLog.fail(bus, addr, stage, "invalid length, PEC or data");
++            continue;
++        }
++        state.ocp[command] = std::move(*properties);
++        errorLog.ok(bus, stage);
++    }
++}
++
++} // namespace
++
++namespace nvme
++{
++
++NvmeManager::NvmeManager(boost::asio::io_context& io,
++                         sdbusplus::asio::object_server& objServer,
++                         std::string configPath) :
++    objServer(objServer), configPath(std::move(configPath)), timer(io)
++{}
++
++void NvmeManager::scanAll()
++{
++    auto cfg = loadConfigLogged();
++    for (auto it = devices.begin(); it != devices.end();)
++    {
++        bool configured =
++            std::ranges::any_of(cfg.entries, [&](const ConfigEntry& e) {
++                return e == it->second.cfg;
++            });
++        if (configured)
++        {
++            ++it;
++            continue;
++        }
++        removeInterface(it->second);
++        it = devices.erase(it);
++    }
++    for (const auto& entry : cfg.entries)
++    {
++        scanDevice(entry);
++    }
++}
++
++void NvmeManager::scanBus(uint16_t bus)
++{
++    auto cfg = loadConfigLogged();
++    auto it = std::ranges::find_if(cfg.entries, [&](const ConfigEntry& e) {
++        return e.bus == bus;
++    });
++    if (it == cfg.entries.end())
++    {
++        throw std::invalid_argument("Invalid Bus.");
++    }
++    scanDevice(*it);
++}
++
++void NvmeManager::scheduleScanAll()
++{
++    timer.expires_after(std::chrono::seconds(1));
++    timer.async_wait([this](const boost::system::error_code& ec) {
++        if (ec == boost::asio::error::operation_aborted)
++        {
++            return;
++        }
++        if (ec)
++        {
++            error("Error in timer: {ERR}", "ERR", ec.message());
++            return;
++        }
++        scanAll();
++    });
++}
++
++ConfigResult NvmeManager::loadConfigLogged() const
++{
++    auto cfg = loadConfig(configPath);
++    for (const auto& msg : cfg.errors)
++    {
++        error("Config {FILE}: {MSG}", "FILE", configPath, "MSG", msg);
++    }
++    return cfg;
++}
++
++void NvmeManager::removeInterface(Device& dev)
++{
++    if (dev.iface)
++    {
++        objServer.remove_interface(dev.iface);
++        dev.iface.reset();
++    }
++}
++
++void NvmeManager::scanDevice(const ConfigEntry& entry)
++{
++    auto& dev = devices[entry.name];
++    if (!(dev.cfg == entry))
++    {
++        // Same name but different bus/index: treat as a new device.
++        removeInterface(dev);
++        dev = Device{};
++        dev.cfg = entry;
++    }
++
++    auto identity = readIdentity(entry.bus);
++    applyScan(dev.state, identity);
++
++    if (!dev.state)
++    {
++        removeInterface(dev);
++        devices.erase(entry.name);
++        return;
++    }
++    readOcp(entry.bus, *dev.state);
++    try
++    {
++        publish(dev);
++    }
++    catch (const std::exception& e)
++    {
++        error("Failed publishing {PATH}: {ERR}", "PATH", pathFor(entry), "ERR",
++              e);
++    }
++}
++
++std::string NvmeManager::pathFor(const ConfigEntry& entry)
++{
++    return std::string(managerPath) + "/" + entry.name;
++}
++
++void NvmeManager::publish(Device& dev)
++{
++    const auto& st = *dev.state;
++
++    // Properties cannot be removed from a live interface; rebuild it when
++    // the set of OCP properties changes.
++    if (dev.iface &&
++        !std::ranges::equal(dev.publishedOcp, st.ocp, {},
++                            &decltype(dev.publishedOcp)::value_type::first,
++                            &decltype(st.ocp)::value_type::first))
++    {
++        removeInterface(dev);
++    }
++
++    if (!dev.iface)
++    {
++        using sdbusplus::asio::PropertyPermission;
++        auto iface = objServer.add_interface(pathFor(dev.cfg), deviceIntf);
++        const auto ro = PropertyPermission::readOnly;
++        iface->register_property(
++            "ADDRESS", static_cast<uint32_t>(nvme::nvmeMiAddress), ro);
++        iface->register_property("BUS", static_cast<uint32_t>(dev.cfg.bus), ro);
++        iface->register_property(
++            "VendorID", static_cast<uint32_t>(st.identity.vendorId), ro);
++        iface->register_property(
++            "VendorName", std::string(nvme::vendorName(st.identity.vendorId)),
++            ro);
++        iface->register_property("SerialNumber", st.identity.serial, ro);
++        for (const auto& [command, properties] : st.ocp)
++        {
++            for (const auto& [key, value] : properties)
++            {
++                std::visit(
++                    [&](const auto& data) {
++                        iface->register_property(key, data, ro);
++                    },
++                    value);
++            }
++        }
++        if (!iface->initialize())
++        {
++            throw std::runtime_error("interface initialize failed");
++        }
++        dev.iface = iface;
++        dev.publishedId = st.identity;
++        dev.publishedOcp = st.ocp;
++        return;
++    }
++
++    if (!(dev.publishedId == st.identity))
++    {
++        dev.iface->set_property("VendorID",
++                                static_cast<uint32_t>(st.identity.vendorId));
++        dev.iface->set_property(
++            "VendorName", std::string(nvme::vendorName(st.identity.vendorId)));
++        dev.iface->set_property("SerialNumber", st.identity.serial);
++        dev.publishedId = st.identity;
++    }
++    for (const auto& [command, properties] : st.ocp)
++    {
++        for (const auto& [key, value] : properties)
++        {
++            if (dev.publishedOcp.at(command).at(key) != value)
++            {
++                std::visit(
++                    [&](const auto& data) {
++                        dev.iface->set_property(key, data);
++                    },
++                    value);
++            }
++        }
++    }
++    dev.publishedOcp = st.ocp;
++}
++
++} // namespace nvme
+diff --git a/src/nvme_device/nvme_device.hpp b/src/nvme_device/nvme_device.hpp
+new file mode 100644
+index 0000000..84255b7
+--- /dev/null
++++ b/src/nvme_device/nvme_device.hpp
+@@ -0,0 +1,62 @@
++// SPDX-License-Identifier: Apache-2.0
++
++#pragma once
++
++#include "nvme_device_utils.hpp"
++
++#include <boost/asio/io_context.hpp>
++#include <boost/asio/steady_timer.hpp>
++#include <sdbusplus/asio/object_server.hpp>
++
++#include <cstdint>
++#include <map>
++#include <memory>
++#include <optional>
++#include <string>
++
++namespace nvme
++{
++
++constexpr const char* serviceName = "xyz.openbmc_project.NvmeDevice";
++constexpr const char* managerPath = "/xyz/openbmc_project/NvmeDevice";
++constexpr const char* managerIntf = "xyz.openbmc_project.NvmeDeviceManager";
++
++class NvmeManager
++{
++  public:
++    NvmeManager(boost::asio::io_context& io,
++                sdbusplus::asio::object_server& objServer,
++                std::string configPath);
++
++    // Scans are serialized: everything runs on the single io_context thread.
++    void scanAll();
++    void scanBus(uint16_t bus);
++
++    // Debounce dense requests into a single full scan.
++    void scheduleScanAll();
++
++  private:
++    struct Device
++    {
++        ConfigEntry cfg;
++        std::optional<DeviceState> state;
++        std::shared_ptr<sdbusplus::asio::dbus_interface> iface;
++        // What is currently registered on D-Bus.
++        Identity publishedId;
++        std::map<uint8_t, OcpProperties> publishedOcp;
++    };
++
++    ConfigResult loadConfigLogged() const;
++    void removeInterface(Device& dev);
++    void scanDevice(const ConfigEntry& entry);
++    void publish(Device& dev);
++
++    static std::string pathFor(const ConfigEntry& entry);
++
++    sdbusplus::asio::object_server& objServer;
++    std::string configPath;
++    boost::asio::steady_timer timer;
++    std::map<std::string, Device> devices;
++};
++
++} // namespace nvme
+diff --git a/src/nvme_device/nvme_device_utils.cpp b/src/nvme_device/nvme_device_utils.cpp
+new file mode 100644
+index 0000000..6ccb5a6
+--- /dev/null
++++ b/src/nvme_device/nvme_device_utils.cpp
+@@ -0,0 +1,283 @@
++// SPDX-License-Identifier: Apache-2.0
++
++#include "nvme_device_utils.hpp"
++
++#include <nlohmann/json.hpp>
++
++#include <algorithm>
++#include <cctype>
++#include <fstream>
++#include <limits>
++#include <set>
++#include <sstream>
++
++namespace nvme
++{
++
++bool isValidObjectPathElement(std::string_view name)
++{
++    return !name.empty() && std::ranges::all_of(name, [](unsigned char c) {
++        return (std::isalnum(c) != 0) || c == '_';
++    });
++}
++
++static std::optional<uint32_t> getUint(const nlohmann::json& item,
++                                       const char* key, uint32_t max)
++{
++    auto it = item.find(key);
++    if (it == item.end() || !it->is_number_unsigned())
++    {
++        return std::nullopt;
++    }
++    auto value = it->get<uint64_t>();
++    if (value > max)
++    {
++        return std::nullopt;
++    }
++    return static_cast<uint32_t>(value);
++}
++
++ConfigResult parseConfig(std::string_view json)
++{
++    ConfigResult result;
++    nlohmann::json root = nlohmann::json::parse(json, nullptr, false);
++    if (root.is_discarded() || !root.is_object())
++    {
++        result.errors.emplace_back("malformed JSON document");
++        return result;
++    }
++    auto cfg = root.find("config");
++    if (cfg == root.end() || !cfg->is_array())
++    {
++        result.errors.emplace_back("missing \"config\" array");
++        return result;
++    }
++
++    std::set<uint32_t> indexes;
++    std::set<std::string> names;
++    std::set<uint16_t> buses;
++
++    size_t pos = 0;
++    for (const auto& item : *cfg)
++    {
++        std::string where = "config[" + std::to_string(pos++) + "]";
++        if (!item.is_object())
++        {
++            result.errors.push_back(where + ": not an object");
++            continue;
++        }
++        auto index =
++            getUint(item, "Index", std::numeric_limits<uint32_t>::max());
++        if (!index)
++        {
++            result.errors.push_back(where + ": invalid or missing \"Index\"");
++            continue;
++        }
++        auto bus = getUint(item, "BusID", std::numeric_limits<uint16_t>::max());
++        if (!bus)
++        {
++            result.errors.push_back(where + ": invalid or missing \"BusID\"");
++            continue;
++        }
++        std::string name = "nvme" + std::to_string(*index);
++        auto nameIt = item.find("Name");
++        if (nameIt != item.end())
++        {
++            if (!nameIt->is_string() ||
++                !isValidObjectPathElement(nameIt->get<std::string>()))
++            {
++                result.errors.push_back(where + ": invalid \"Name\"");
++                continue;
++            }
++            name = nameIt->get<std::string>();
++        }
++        if (indexes.contains(*index) || names.contains(name) ||
++            buses.contains(static_cast<uint16_t>(*bus)))
++        {
++            result.errors.push_back(where + ": duplicate Index, Name or BusID");
++            continue;
++        }
++        indexes.insert(*index);
++        names.insert(name);
++        buses.insert(static_cast<uint16_t>(*bus));
++        result.entries.push_back(
++            {*index, std::move(name), static_cast<uint16_t>(*bus)});
++    }
++    return result;
++}
++
++ConfigResult loadConfig(const std::string& path)
++{
++    std::ifstream file(path);
++    if (!file)
++    {
++        ConfigResult result;
++        result.errors.emplace_back("cannot read file");
++        return result;
++    }
++    std::stringstream ss;
++    ss << file.rdbuf();
++    return parseConfig(ss.str());
++}
++
++uint16_t decodeVendorId(uint16_t smbusWord)
++{
++    return static_cast<uint16_t>((smbusWord << 8) | (smbusWord >> 8));
++}
++
++std::string_view vendorName(uint16_t vendorId)
++{
++    switch (vendorId)
++    {
++        case 0x8086:
++            return "Intel";
++        case 0x1e0f:
++            return "Kioxia";
++        case 0x1344:
++            return "Micron";
++        case 0x144d:
++            return "Samsung";
++        case 0x15b7:
++            return "SanDisk";
++        case 0x1b96:
++            return "Western Digital";
++        default:
++            return "";
++    }
++}
++
++std::string trimSerial(std::span<const uint8_t> raw)
++{
++    size_t len = raw.size();
++    while (len > 0 && (raw[len - 1] == 0 || raw[len - 1] == ' '))
++    {
++        len--;
++    }
++    for (size_t i = 0; i < len; i++)
++    {
++        if (raw[i] < 0x20 || raw[i] > 0x7e)
++        {
++            return {};
++        }
++    }
++    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast)
++    return {reinterpret_cast<const char*>(raw.data()), len};
++}
++
++bool validOcpResponse(uint8_t command, std::span<const uint8_t> response,
++                      size_t payloadLength)
++{
++    if (response.size() != payloadLength + 2 || response[0] != payloadLength)
++    {
++        return false;
++    }
++
++    uint8_t crc = 0;
++    auto update = [&crc](uint8_t byte) {
++        crc ^= byte;
++        for (int bit = 0; bit < 8; ++bit)
++        {
++            crc = (crc & 0x80) ? static_cast<uint8_t>((crc << 1) ^ 0x07)
++                               : static_cast<uint8_t>(crc << 1);
++        }
++    };
++    update(nvmeMiAddress << 1);
++    update(command);
++    update((nvmeMiAddress << 1) | 1);
++    for (uint8_t byte : response.first(response.size() - 1))
++    {
++        update(byte);
++    }
++    return crc == response.back();
++}
++
++std::optional<OcpProperties> decodeOcpResponse(
++    uint8_t command, std::span<const uint8_t> response)
++{
++    size_t length;
++    switch (command)
++    {
++        case ocpGuidCommand:
++            length = ocpGuidPayloadLength;
++            break;
++        case ocpPowerCapacityCommand:
++            length = ocpPowerCapacityPayloadLength;
++            break;
++        case ocpFirmwareModelCommand:
++            length = ocpFirmwareModelPayloadLength;
++            break;
++        case ocpDataFormatVersionCommand:
++            length = ocpDataFormatVersionPayloadLength;
++            break;
++        default:
++            return std::nullopt;
++    }
++    if (!validOcpResponse(command, response, length))
++    {
++        return std::nullopt;
++    }
++
++    auto bigEndian = [](std::span<const uint8_t> bytes) {
++        uint64_t value = 0;
++        for (uint8_t byte : bytes)
++        {
++            value = (value << 8) | byte;
++        }
++        return value;
++    };
++    OcpProperties properties;
++    switch (command)
++    {
++        case ocpGuidCommand:
++            properties.emplace("OcpDataFormatGuid",
++                               std::vector<uint8_t>(response.begin() + 1,
++                                                    response.begin() + 17));
++            break;
++        case ocpPowerCapacityCommand:
++            properties.emplace("MaxPowerWatts", response[2]);
++            properties.emplace(
++                "TotalNvmCapacityGB",
++                static_cast<uint32_t>(bigEndian(response.subspan(35, 4))));
++            break;
++        case ocpFirmwareModelCommand:
++        {
++            auto firmware = trimSerial(response.subspan(1, 8));
++            auto model = trimSerial(response.subspan(17, 40));
++            if (firmware.empty() || model.empty())
++            {
++                return std::nullopt;
++            }
++            properties.emplace("FirmwareVersion", std::move(firmware));
++            properties.emplace("SecurityVersion",
++                               bigEndian(response.subspan(9, 8)));
++            properties.emplace("ModelNumber", std::move(model));
++            break;
++        }
++        case ocpDataFormatVersionCommand:
++            properties.emplace(
++                "DataFormatVersion",
++                static_cast<uint16_t>(bigEndian(response.subspan(1, 2))));
++            break;
++    }
++    return properties;
++}
++
++void applyScan(std::optional<DeviceState>& state,
++               const std::optional<Identity>& identity)
++{
++    if (!identity)
++    {
++        state.reset();
++        return;
++    }
++    if (state && !(state->identity == *identity))
++    {
++        state.reset();
++    }
++    if (!state)
++    {
++        state = DeviceState{*identity, {}};
++    }
++}
++
++} // namespace nvme
+diff --git a/src/nvme_device/nvme_device_utils.hpp b/src/nvme_device/nvme_device_utils.hpp
+new file mode 100644
+index 0000000..8b3b91c
+--- /dev/null
++++ b/src/nvme_device/nvme_device_utils.hpp
+@@ -0,0 +1,97 @@
++// SPDX-License-Identifier: Apache-2.0
++
++#pragma once
++
++#include <cstdint>
++#include <map>
++#include <optional>
++#include <span>
++#include <string>
++#include <string_view>
++#include <variant>
++#include <vector>
++
++namespace nvme
++{
++constexpr uint8_t nvmeMiAddress = 0x6a;
++// OCP Datacenter NVMe SSD Specification v2.7, section 11.2.
++constexpr uint8_t ocpGuidCommand = 0x20;
++constexpr uint8_t ocpPowerCapacityCommand = 0x32;
++constexpr uint8_t ocpFirmwareModelCommand = 0x60;
++constexpr uint8_t ocpDataFormatVersionCommand = 0xf8;
++constexpr size_t ocpGuidPayloadLength = 16;
++constexpr size_t ocpPowerCapacityPayloadLength = 38;
++constexpr size_t ocpFirmwareModelPayloadLength = 56;
++constexpr size_t ocpDataFormatVersionPayloadLength = 6;
++constexpr const char* defaultConfigPath =
++    "/usr/share/entity-manager/nvme_device.json";
++
++struct ConfigEntry
++{
++    uint32_t index = 0;
++    std::string name;
++    uint16_t bus = 0;
++
++    bool operator==(const ConfigEntry&) const = default;
++};
++
++struct ConfigResult
++{
++    std::vector<ConfigEntry> entries;
++    // One human readable message per rejected item.
++    std::vector<std::string> errors;
++};
++
++/// Valid D-Bus object path element: non-empty, [A-Za-z0-9_] only.
++bool isValidObjectPathElement(std::string_view name);
++
++/// Parse the JSON configuration. Invalid entries are skipped and reported in
++/// ConfigResult::errors; this never throws.
++ConfigResult parseConfig(std::string_view json);
++
++/// Read and parse a configuration file. A missing/unreadable file results in
++/// no entries and a single error.
++ConfigResult loadConfig(const std::string& path);
++
++/// NVMe-MI transmits the vendor ID most significant byte first, whereas an
++/// SMBus word read returns the first byte in the low half.
++uint16_t decodeVendorId(uint16_t smbusWord);
++
++/// Name of a supported vendor, empty for unknown IDs.
++std::string_view vendorName(uint16_t vendorId);
++
++/// Remove trailing padding (NUL / space), keeping inner characters.
++/// Returns empty if any remaining byte is not printable ASCII.
++std::string trimSerial(std::span<const uint8_t> raw);
++
++bool validOcpResponse(uint8_t command, std::span<const uint8_t> response,
++                      size_t payloadLength);
++
++using OcpValue = std::variant<uint8_t, uint16_t, uint32_t, uint64_t,
++                              std::string, std::vector<uint8_t>>;
++using OcpProperties = std::map<std::string, OcpValue>;
++
++std::optional<OcpProperties> decodeOcpResponse(
++    uint8_t command, std::span<const uint8_t> response);
++
++struct Identity
++{
++    uint16_t vendorId = 0;
++    std::string serial;
++
++    bool operator==(const Identity&) const = default;
++};
++
++struct DeviceState
++{
++    Identity identity;
++    std::map<uint8_t, OcpProperties> ocp;
++};
++
++/// Apply one scan result to the stored state of a device.
++///  - identity == nullopt (read failure / device gone): state is removed.
++///  - identity changed: old state is dropped.
++void applyScan(std::optional<DeviceState>& state,
++               const std::optional<Identity>& identity);
++
++} // namespace nvme
+diff --git a/test/meson.build b/test/meson.build
+index 94aea35..e1c2aa4 100644
+--- a/test/meson.build
++++ b/test/meson.build
+@@ -99,3 +99,17 @@ test(
+         link_with: gpio_presence_lib,
+     ),
+ )
++
++if get_option('nvme-device')
++    test(
++        'test_nvme_device_utils',
++        executable(
++            'test_nvme_device_utils',
++            'test_nvme_device_utils.cpp',
++            '../src/nvme_device/nvme_device_utils.cpp',
++            cpp_args: test_boost_args,
++            include_directories: test_include_dir,
++            dependencies: [gtest, nlohmann_json_dep],
++        ),
++    )
++endif
+diff --git a/test/test_nvme_device_utils.cpp b/test/test_nvme_device_utils.cpp
+new file mode 100644
+index 0000000..f96bdaa
+--- /dev/null
++++ b/test/test_nvme_device_utils.cpp
+@@ -0,0 +1,159 @@
++#include "nvme_device/nvme_device_utils.hpp"
++
++#include <array>
++
++#include <gtest/gtest.h>
++
++using namespace nvme;
++
++TEST(NvmeConfig, ValidAndDefaultName)
++{
++    auto r = parseConfig(R"({"config":[
++        {"Index":4,"Name":"E1S_BOOT","BusID":24},
++        {"Index":0,"BusID":25}]})");
++    EXPECT_TRUE(r.errors.empty());
++    ASSERT_EQ(r.entries.size(), 2U);
++    EXPECT_EQ(r.entries[0].name, "E1S_BOOT");
++    EXPECT_EQ(r.entries[1].name, "nvme0");
++    EXPECT_EQ(r.entries[1].bus, 25);
++}
++
++TEST(NvmeConfig, InvalidItemsSkipped)
++{
++    auto r = parseConfig(R"({"config":[
++        {"Index":0,"BusID":25},
++        {"Index":1},
++        {"BusID":26},
++        {"Index":"2","BusID":27},
++        {"Index":3,"Name":"bad/name","BusID":28},
++        {"Index":0,"BusID":29},
++        {"Index":5,"Name":"nvme0","BusID":30},
++        {"Index":6,"BusID":25},
++        {"Index":7,"BusID":70000}]})");
++    EXPECT_EQ(r.entries.size(), 1U);
++    EXPECT_EQ(r.errors.size(), 8U);
++}
++
++TEST(NvmeConfig, BadDocument)
++{
++    EXPECT_EQ(parseConfig("{not json").errors.size(), 1U);
++    EXPECT_EQ(parseConfig("{}").errors.size(), 1U);
++    EXPECT_EQ(loadConfig("/nonexistent/file.json").errors.size(), 1U);
++}
++
++TEST(NvmeDecode, Vendor)
++{
++    EXPECT_EQ(decodeVendorId(0x961b), 0x1b96);
++    EXPECT_EQ(vendorName(0x1b96), "Western Digital");
++    EXPECT_EQ(vendorName(0x8086), "Intel");
++    EXPECT_EQ(vendorName(0x1e0f), "Kioxia");
++    EXPECT_EQ(vendorName(0x1344), "Micron");
++    EXPECT_EQ(vendorName(0x144d), "Samsung");
++    EXPECT_EQ(vendorName(0x1234), "");
++}
++
++TEST(NvmeDecode, SerialPadding)
++{
++    std::array<uint8_t, 8> raw = {'S', '1', ' ', 'X', ' ', ' ', 0, 0};
++    EXPECT_EQ(trimSerial(raw), "S1 X");
++
++    std::array<uint8_t, 4> bad = {'1', 0x16, 0x16, 0x16};
++    EXPECT_EQ(trimSerial(bad), "");
++}
++
++TEST(NvmeDecode, OcpResponsePec)
++{
++    std::array<uint8_t, 58> response = {
++        0x38, 0x52, 0x47, 0x31, 0x30, 0x39, 0x57, 0x30, 0x42, 0x00, 0x00, 0x00,
++        0x00, 0x00, 0x00, 0x00, 0x01, 0x57, 0x55, 0x53, 0x36, 0x41, 0x37, 0x36,
++        0x32, 0x54, 0x50, 0x39, 0x50, 0x38, 0x58, 0x37, 0x20, 0x20, 0x20, 0x20,
++        0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20,
++        0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0xb8};
++    EXPECT_TRUE(validOcpResponse(0x60, response, 56));
++    auto properties = decodeOcpResponse(0x60, response);
++    ASSERT_TRUE(properties);
++    EXPECT_EQ(std::get<std::string>(properties->at("FirmwareVersion")),
++              "RG109W0B");
++    EXPECT_EQ(std::get<uint64_t>(properties->at("SecurityVersion")), 1U);
++    EXPECT_EQ(std::get<std::string>(properties->at("ModelNumber")),
++              "WUS6A762TP9P8X7");
++    EXPECT_FALSE(validOcpResponse(0x61, response, 56));
++    EXPECT_FALSE(validOcpResponse(0x60, response, 55));
++    response[1] ^= 1;
++    EXPECT_FALSE(validOcpResponse(0x60, response, 56));
++}
++
++TEST(NvmeDecode, OcpInventoryCommands)
++{
++    std::array<uint8_t, 18> guid = {0x10, 0x73, 0x89, 0x20, 0xe5, 0x6b,
++                                    0xee, 0x42, 0x58, 0x9a, 0x7a, 0xce,
++                                    0xbd, 0xb3, 0x5f, 0x00, 0x85, 0xd0};
++    auto properties = decodeOcpResponse(0x20, guid);
++    ASSERT_TRUE(properties);
++    const auto& guidValue =
++        std::get<std::vector<uint8_t>>(properties->at("OcpDataFormatGuid"));
++    ASSERT_EQ(guidValue.size(), 16U);
++    EXPECT_EQ(guidValue.front(), 0x73);
++    EXPECT_EQ(guidValue.back(), 0x85);
++
++    std::array<uint8_t, 40> power{};
++    power[0] = 38;
++    power[1] = 0x7f;
++    power[2] = 25;
++    power[37] = 8;
++    power[39] = 0x05;
++    properties = decodeOcpResponse(0x32, power);
++    ASSERT_TRUE(properties);
++    EXPECT_EQ(std::get<uint8_t>(properties->at("MaxPowerWatts")), 25);
++    EXPECT_EQ(std::get<uint32_t>(properties->at("TotalNvmCapacityGB")), 2048U);
++
++    std::array<uint8_t, 8> version{6, 0, 4, 0, 0, 0, 0, 0xd0};
++    properties = decodeOcpResponse(0xf8, version);
++    ASSERT_TRUE(properties);
++    EXPECT_EQ(std::get<uint16_t>(properties->at("DataFormatVersion")), 4);
++    version[0] = 5;
++    EXPECT_FALSE(decodeOcpResponse(0xf8, version));
++    EXPECT_FALSE(decodeOcpResponse(0xff, version));
++}
++
++TEST(NvmeDecode, OcpSecurityVersion64Bit)
++{
++    std::array<uint8_t, 58> response = {
++        0x38, 0x4c, 0x44, 0x44, 0x36, 0x32, 0x46, 0x32, 0x51, 0x00, 0x00, 0x00,
++        0x01, 0x00, 0x00, 0x00, 0x00, 0x4d, 0x5a, 0x54, 0x4c, 0x36, 0x31, 0x54,
++        0x39, 0x48, 0x46, 0x4a, 0x41, 0x2d, 0x30, 0x30, 0x41, 0x46, 0x42, 0x20,
++        0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20,
++        0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0xa7};
++    auto properties = decodeOcpResponse(0x60, response);
++    ASSERT_TRUE(properties);
++    EXPECT_EQ(std::get<uint64_t>(properties->at("SecurityVersion")),
++              0x100000000ULL);
++    EXPECT_EQ(std::get<std::string>(properties->at("ModelNumber")),
++              "MZTL61T9HFJA-00AFB");
++}
++
++TEST(NvmeState, IdentityLifecycle)
++{
++    std::optional<DeviceState> st;
++    Identity a{0x1b96, "AAA"};
++
++    applyScan(st, a);
++    ASSERT_TRUE(st);
++    EXPECT_EQ(st->identity, a);
++    st->ocp[0x60]["FirmwareVersion"] = std::string("version");
++
++    // Same identity keeps the stored OCP data.
++    applyScan(st, a);
++    ASSERT_TRUE(st);
++    EXPECT_EQ(st->ocp.size(), 1U);
++
++    // Identity change drops the old state.
++    applyScan(st, Identity{0x1b96, "BBB"});
++    ASSERT_TRUE(st);
++    EXPECT_EQ(st->identity.serial, "BBB");
++    EXPECT_TRUE(st->ocp.empty());
++
++    // Read failure removes the device.
++    applyScan(st, std::nullopt);
++    EXPECT_FALSE(st);
++}

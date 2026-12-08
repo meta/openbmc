@@ -1,0 +1,59 @@
+From 7b4a22f1b6df70a38fd1f13a0128ca94c0e6794a Mon Sep 17 00:00:00 2001
+From: Colin Huang <colin.huang2@amd.com>
+Date: Fri, 27 Nov 2026 18:19:34 +0800
+Subject: [PATCH] configurations: sandisk: Add SN861 NVMe support
+
+Gerrit: https://gerrit.openbmc.org/c/openbmc/entity-manager/+/97766
+
+Add an Entity Manager configuration for SanDisk SN861 drives.
+Match supported models by vendor ID and model number, expose the
+NVMe temperature sensor, and populate inventory asset information.
+
+Change-Id: I6289eb328aeeca630027a752cee3bdb2e6494d91
+Signed-off-by: Colin Huang <colin.huang2@amd.com>
+---
+ configurations/meson.build        |  1 +
+ configurations/sandisk/sn861.json | 22 ++++++++++++++++++++++
+ 2 files changed, 23 insertions(+)
+ create mode 100644 configurations/sandisk/sn861.json
+
+diff --git a/configurations/meson.build b/configurations/meson.build
+index 8efb484..b122ca4 100644
+--- a/configurations/meson.build
++++ b/configurations/meson.build
+@@ -378,6 +378,7 @@ configs = [
+     'ocp/cx8_ocp.json',
+     'platform/nvidia/mgx_connectx8_supernic_switch_server.json',
+     'samsung/pm9d3a.json',
++    'sandisk/sn861.json',
+     'sandisk/sn862.json',
+     'solum/pssf132202a.json',
+     'solum/pssf162202_psu.json',
+diff --git a/configurations/sandisk/sn861.json b/configurations/sandisk/sn861.json
+new file mode 100644
+index 0000000..3d71e51
+--- /dev/null
++++ b/configurations/sandisk/sn861.json
+@@ -0,0 +1,22 @@
++{
++    "Exposes": [
++        {
++            "Address": "0x6a",
++            "Bus": "$bus",
++            "Name": "SN861 $index Temp",
++            "Type": "NVME1000"
++        }
++    ],
++    "Name": "SN861 $index",
++    "Probe": "xyz.openbmc_project.NvmeDevice({'VendorID': 7062, 'ModelNumber': '(WUS6A7676PJP8X7|WUL6BA176O9P8X7|WUS6A762TP9P8X7)'})",
++    "Type": "NVMe",
++    "xyz.openbmc_project.Inventory.Decorator.Asset": {
++        "Manufacturer": "SanDisk",
++        "Model": "DC SN861",
++        "PartNumber": "$ModelNumber",
++        "SerialNumber": "$SerialNumber"
++    },
++    "xyz.openbmc_project.Inventory.Item.Chassis": {
++        "Type": "xyz.openbmc_project.Inventory.Item.Chassis.ChassisType.Module"
++    }
++}

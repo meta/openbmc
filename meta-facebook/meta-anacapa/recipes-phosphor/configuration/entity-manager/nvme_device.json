@@ -1,0 +1,9 @@
+{
+  "config": [
+    { "Index": 4, "Name": "E1S_BOOT", "BusID": 24 },
+    { "Index": 0, "Name": "L_E1S0", "BusID": 25 },
+    { "Index": 1, "Name": "L_E1S1", "BusID": 26 },
+    { "Index": 2, "Name": "R_E1S2", "BusID": 27 },
+    { "Index": 3, "Name": "R_E1S3", "BusID": 28 }
+  ]
+}

@@ -1,0 +1,433 @@
+#!/usr/bin/env bash
+#
+# nv-devmode.sh - Query / set NVIDIA Device Mode Settings V2 over MCTP
+#
+# Wraps mctp-client to send Get (0x83) / Set (0x82) Device Mode Settings V2
+# requests (NVIDIA message type 0x05, Device Configuration) and decodes the
+# responses.
+#
+#   Request : 10 de <0x80|iid> 89 05 <cmd> <len> <index LE32> [mode data]
+#   Response: 10 de <iid> 89 05 <cmd> <cc> <reason LE16> [Get data]
+#   Get data: <dataSize LE16> <curLen LE16> <pendLen LE16> <cur[]> <pend[]>
+#
+
+set -u
+
+PROG=${0##*/}
+MCTP_CLIENT=${MCTP_CLIENT:-mctp-client}
+
+EID=""
+IID=$((0x1d))
+DRY_RUN=0
+VERBOSE=0
+NO_VERIFY=0
+
+readonly IDX_DPU=3
+readonly IDX_PCIE=4
+readonly PCIE_LEN=8
+readonly PCIE_EW_OFFSET=1
+
+RESP=()
+CC=0
+REASON=0
+
+usage() {
+    cat <<EOF
+Usage: $PROG [options] <command> [args]
+
+Commands:
+  get-dpu                  Query DPU operation mode (index 3)
+  set-dpu <dpu|nic>        Set DPU operation mode (index 3)
+  get-ew                   Query East-West traffic control (index 4, byte [1])
+  set-ew <enable|disable>  Set East-West traffic control (index 4, byte [1])
+  get <index>              Query any device mode index
+  set <index> <bytes...>   Set any device mode index with raw mode data bytes
+  decode <bytes...>        Decode a captured response (no device access)
+
+Options:
+  -e <eid>   MCTP endpoint ID (required except for 'decode')
+  -i <iid>   Instance ID 0-31 (default: 29 / 0x1d)
+  -n         Dry run: print the mctp-client command without sending it
+  -N         After a set, do not re-query to verify
+  -v         Verbose: print raw request / response
+  -h         Show this help
+
+Environment:
+  MCTP_CLIENT  mctp-client binary to use (default: mctp-client)
+
+Examples:
+  $PROG -e 71 get-dpu
+  $PROG -e 71 set-dpu nic
+  $PROG -e 31 get-ew
+  $PROG -e 31 set-ew enable
+  $PROG -e 31 set 4 ff 01 ff ff ff ff ff ff
+  $PROG decode 10 de 1d 89 05 83 00 00 00 06 00 01 00 01 00 00 ff
+
+Exit status:
+  0 success
+  1 device returned an error completion code
+  2 usage error
+  3 transport or response parse error
+EOF
+}
+
+die() {
+    echo "$PROG: $*" >&2
+    exit 2
+}
+
+# ---------------------------------------------------------------------------
+# Helpers
+# ---------------------------------------------------------------------------
+
+# Parse a decimal or 0x-prefixed number into $REPLY. Returns 1 if invalid.
+parse_num() {
+    local v=$1
+    if [[ $v =~ ^0[xX][0-9A-Fa-f]+$ ]]; then
+        REPLY=$((16#${v:2}))
+    elif [[ $v =~ ^[0-9]+$ ]]; then
+        REPLY=$((10#$v))
+    else
+        return 1
+    fi
+}
+
+# Normalize one byte ("1", "01", "0x1", "FF") to two lowercase hex digits.
+norm_byte() {
+    local b=${1#0x}
+    b=${b#0X}
+    [[ $b =~ ^[0-9A-Fa-f]{1,2}$ ]] || return 1
+    printf '%02x' "$((16#$b))"
+}
+
+le32() {
+    local v=$1
+    printf '%02x %02x %02x %02x' \
+        $((v & 0xff)) $(((v >> 8) & 0xff)) \
+        $(((v >> 16) & 0xff)) $(((v >> 24) & 0xff))
+}
+
+# Common request header for a given command byte.
+hdr() {
+    printf '10 de %02x 89 05 %s' $((0x80 | (IID & 0x1f))) "$1"
+}
+
+# Byte N of the response as a number.
+b() {
+    echo $((16#${RESP[$1]}))
+}
+
+cc_name() {
+    case $(printf '%02x' "$1") in
+        00) echo "SUCCESS" ;;
+        01) echo "ERROR" ;;
+        02) echo "ERR_INVALID_DATA" ;;
+        03) echo "ERR_INVALID_DATA_LENGTH" ;;
+        04) echo "ERR_NOT_READY" ;;
+        05) echo "ERR_UNSUPPORTED_COMMAND_CODE" ;;
+        06) echo "ERR_UNSUPPORTED_MSG_TYPE" ;;
+        7d) echo "ACCEPTED" ;;
+        7f) echo "ERR_BUS_ACCESS" ;;
+        80) echo "ERR_NULL" ;;
+        *) echo "UNKNOWN" ;;
+    esac
+}
+
+dpu_name() {
+    case $1 in
+        00) echo "DPU" ;;
+        01) echo "NIC" ;;
+        ff) echo "none" ;;
+        *) echo "unknown (0x$1)" ;;
+    esac
+}
+
+ew_name() {
+    case $1 in
+        00) echo "disabled" ;;
+        01) echo "enabled" ;;
+        ff) echo "none" ;;
+        *) echo "unknown (0x$1)" ;;
+    esac
+}
+
+# ---------------------------------------------------------------------------
+# Response extraction / decoding
+# ---------------------------------------------------------------------------
+
+# Find the NVIDIA response inside arbitrary text and store it in RESP.
+#   $1: regex for the expected command byte, e.g. "83" or "82|83"
+#   $2: text (mctp-client output or a hex string)
+extract_resp() {
+    local cmd_re=$1 text=$2
+    local -a t
+    read -r -a t <<<"$(printf '%s\n' "$text" | tr -s '[:space:]' '\n' |
+        grep -xiE '[0-9a-f]{2}' | tr 'A-F' 'a-f' | tr '\n' ' ')"
+
+    local i n=${#t[@]}
+    for ((i = 0; i + 8 < n; i++)); do
+        if [[ ${t[i]} == 10 && ${t[i + 1]} == de &&
+            ${t[i + 3]} == 89 && ${t[i + 4]} == 05 &&
+            ${t[i + 5]} =~ ^($cmd_re)$ ]] &&
+            (((16#${t[i + 2]} & 0x80) == 0)); then
+            RESP=("${t[@]:i}")
+            return 0
+        fi
+    done
+    return 1
+}
+
+decode_header() {
+    if ((${#RESP[@]} < 9)); then
+        echo "$PROG: response too short (${#RESP[@]} bytes)" >&2
+        return 3
+    fi
+    CC=$(b 6)
+    REASON=$(($(b 7) | ($(b 8) << 8)))
+
+    printf 'Command     : 0x%s (%s)\n' "${RESP[5]}" \
+        "$([[ ${RESP[5]} == 83 ]] && echo Get || echo Set) Device Mode Settings V2"
+    printf 'Instance ID : 0x%02x\n' $(($(b 2) & 0x1f))
+    printf 'Completion  : 0x%02x (%s)\n' "$CC" "$(cc_name "$CC")"
+    if ((CC != 0)); then
+        printf 'Reason code : 0x%04x\n' "$REASON"
+        return 1
+    fi
+    return 0
+}
+
+# $1: device mode index, or empty to infer from curLen (1 -> 3, 8 -> 4)
+decode_get() {
+    local idx=$1
+    decode_header || return
+
+    local n=${#RESP[@]}
+    if ((n < 15)); then
+        echo "$PROG: Get response too short for data (${n} bytes)" >&2
+        return 3
+    fi
+
+    local dsize clen plen
+    dsize=$(($(b 9) | ($(b 10) << 8)))
+    clen=$(($(b 11) | ($(b 12) << 8)))
+    plen=$(($(b 13) | ($(b 14) << 8)))
+    printf 'Data size   : %d (curLen=%d, pendLen=%d)\n' "$dsize" "$clen" "$plen"
+
+    if ((dsize != 4 + clen + plen)); then
+        echo "$PROG: data size mismatch (expected $((4 + clen + plen)))" >&2
+        return 3
+    fi
+    if ((n < 15 + clen + plen)); then
+        echo "$PROG: response truncated ($n of $((15 + clen + plen)) bytes)" >&2
+        return 3
+    fi
+
+    local -a cur=("${RESP[@]:15:clen}")
+    local -a pend=("${RESP[@]:15+clen:plen}")
+    printf 'Current     : %s\n' "${cur[*]}"
+    printf 'Pending     : %s\n' "${pend[*]}"
+
+    if [[ -z $idx ]]; then
+        case $clen in
+            1) idx=$IDX_DPU ;;
+            "$PCIE_LEN") idx=$IDX_PCIE ;;
+        esac
+    fi
+
+    case $idx in
+        "$IDX_DPU")
+            printf 'DPU mode    : current=%s, pending=%s\n' \
+                "$(dpu_name "${cur[0]:-ff}")" "$(dpu_name "${pend[0]:-ff}")"
+            ;;
+        "$IDX_PCIE")
+            printf 'E/W traffic : current=%s, pending=%s\n' \
+                "$(ew_name "${cur[PCIE_EW_OFFSET]:-ff}")" \
+                "$(ew_name "${pend[PCIE_EW_OFFSET]:-ff}")"
+            ;;
+    esac
+    return 0
+}
+
+decode_set() {
+    decode_header || return
+    echo "Result      : Set accepted (normally pending until device reset)"
+}
+
+# ---------------------------------------------------------------------------
+# Transport
+# ---------------------------------------------------------------------------
+
+# $1: expected command byte, $2: payload hex string
+send_recv() {
+    local cmd=$1 payload=$2
+
+    if ((DRY_RUN)); then
+        echo "$MCTP_CLIENT eid $EID type pci data $payload"
+        return 0
+    fi
+
+    ((VERBOSE)) && echo ">> $payload"
+    local out rc
+    # shellcheck disable=SC2086 # payload must split into separate bytes
+    out=$("$MCTP_CLIENT" eid "$EID" type pci data $payload 2>&1)
+    rc=$?
+    ((VERBOSE)) && echo "<< $out"
+
+    if ((rc != 0)); then
+        echo "$PROG: $MCTP_CLIENT failed (rc=$rc): $out" >&2
+        return 3
+    fi
+    if ! extract_resp "$cmd" "$out"; then
+        echo "$PROG: no valid response found in output:" >&2
+        echo "$out" >&2
+        return 3
+    fi
+    ((VERBOSE)) && echo "Response    : ${RESP[*]}"
+    return 0
+}
+
+# ---------------------------------------------------------------------------
+# Operations
+# ---------------------------------------------------------------------------
+
+do_get() {
+    local idx=$1
+    local payload
+    payload="$(hdr 83) 04 $(le32 "$idx")"
+    send_recv 83 "$payload" || return
+    ((DRY_RUN)) && return 0
+    decode_get "$idx"
+}
+
+do_set() {
+    local idx=$1
+    shift
+    local -a data=("$@")
+    local payload
+    payload="$(hdr 82) $(printf '%02x' $((4 + ${#data[@]}))) $(le32 "$idx") ${data[*]}"
+    send_recv 82 "$payload" || return
+    ((DRY_RUN)) && return 0
+    decode_set || return
+
+    if ((!NO_VERIFY)); then
+        echo
+        echo "Verifying (Get index $idx)..."
+        do_get "$idx"
+    fi
+}
+
+require_eid() {
+    [[ -n $EID ]] || die "missing -e <eid>"
+}
+
+# ---------------------------------------------------------------------------
+# Main
+# ---------------------------------------------------------------------------
+
+while getopts ":e:i:nNvh" opt; do
+    case $opt in
+        e)
+            if ! parse_num "$OPTARG" || ((REPLY > 255)); then
+                die "invalid EID: $OPTARG"
+            fi
+            EID=$REPLY
+            ;;
+        i)
+            if ! parse_num "$OPTARG" || ((REPLY > 31)); then
+                die "invalid instance ID: $OPTARG (0-31)"
+            fi
+            IID=$REPLY
+            ;;
+        n) DRY_RUN=1 ;;
+        N) NO_VERIFY=1 ;;
+        v) VERBOSE=1 ;;
+        h)
+            usage
+            exit 0
+            ;;
+        :) die "option -$OPTARG requires an argument" ;;
+        *) die "unknown option -$OPTARG (see -h)" ;;
+    esac
+done
+shift $((OPTIND - 1))
+
+(($# >= 1)) || {
+    usage >&2
+    exit 2
+}
+command=$1
+shift
+
+case $command in
+    get-dpu)
+        require_eid
+        do_get "$IDX_DPU"
+        ;;
+
+    set-dpu)
+        require_eid
+        (($# == 1)) || die "usage: set-dpu <dpu|nic>"
+        case ${1,,} in
+            dpu) mode=00 ;;
+            nic) mode=01 ;;
+            *) die "invalid DPU mode: $1 (dpu|nic)" ;;
+        esac
+        do_set "$IDX_DPU" "$mode"
+        ;;
+
+    get-ew)
+        require_eid
+        do_get "$IDX_PCIE"
+        ;;
+
+    set-ew)
+        require_eid
+        (($# == 1)) || die "usage: set-ew <enable|disable>"
+        case ${1,,} in
+            enable | on | 1) val=01 ;;
+            disable | off | 0) val=00 ;;
+            *) die "invalid value: $1 (enable|disable)" ;;
+        esac
+        data=()
+        for ((k = 0; k < PCIE_LEN; k++)); do data+=(ff); done
+        data[PCIE_EW_OFFSET]=$val
+        do_set "$IDX_PCIE" "${data[@]}"
+        ;;
+
+    get)
+        require_eid
+        (($# == 1)) || die "usage: get <index>"
+        parse_num "$1" || die "invalid index: $1"
+        do_get "$REPLY"
+        ;;
+
+    set)
+        require_eid
+        (($# >= 2)) || die "usage: set <index> <bytes...>"
+        parse_num "$1" || die "invalid index: $1"
+        idx=$REPLY
+        shift
+        (($# <= 251)) || die "too many mode data bytes (max 251)"
+        data=()
+        for x in "$@"; do
+            nb=$(norm_byte "$x") || die "invalid byte: $x"
+            data+=("$nb")
+        done
+        do_set "$idx" "${data[@]}"
+        ;;
+
+    decode)
+        (($# >= 1)) || die "usage: decode <bytes...>"
+        extract_resp "82|83" "$*" ||
+            die "input is not a Device Mode Settings V2 response"
+        if [[ ${RESP[5]} == 83 ]]; then
+            decode_get ""
+        else
+            decode_set
+        fi
+        ;;
+
+    *)
+        die "unknown command: $command (see -h)"
+        ;;
+esac

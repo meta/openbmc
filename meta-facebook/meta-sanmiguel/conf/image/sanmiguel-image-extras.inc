@@ -3,4 +3,5 @@ IMAGE_INSTALL:append = " \
     hmc-util \
     tcu-muxer \
     pldm-update \
+    nv-nsm-util \
 "

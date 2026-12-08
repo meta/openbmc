@@ -1,0 +1,7 @@
+[Unit]
+Description=Reset host SoC via RSMRST_N_ASSERT: %i
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/default/host-socreset
+ExecStart=/usr/libexec/phosphor-state-manager/host-socreset %i

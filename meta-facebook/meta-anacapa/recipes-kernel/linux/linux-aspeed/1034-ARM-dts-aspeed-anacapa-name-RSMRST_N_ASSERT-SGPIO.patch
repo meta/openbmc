@@ -1,0 +1,29 @@
+From 382367f80ab2aa14b3796b058c3d98f4c7558546 Mon Sep 17 00:00:00 2001
+From: Rex Fu <rex.fu@amd.com>
+Date: Wed, 25 Nov 2026 14:27:08 +0800
+Subject: [PATCH] ARM: dts: aspeed: anacapa: name RSMRST_N_ASSERT SGPIO
+
+Name the SGPIO output that the BMC drives to request a CPU RSMRST
+through the CPLD, so userspace can pulse it by name.
+
+Signed-off-by: Rex Fu <rex.fu@amd.com>
+---
+ arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-anacapa-evt2.dts | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-anacapa-evt2.dts b/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-anacapa-evt2.dts
+index d66c68db8..a3238c9b1 100644
+--- a/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-anacapa-evt2.dts
++++ b/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-anacapa-evt2.dts
+@@ -1164,7 +1164,7 @@ &sgpiom0 {
+ 	"HDR_P0_NMI_BTN_BUF_R_N", "FPGA_JTAG_SCM_DBREQ_N",
+ 	"Channel6_leakage_present", "whdt_sel",
+ 	"", "JTAG_CPLD_TRST_R_N",
+-	"", "",
++	"", "RSMRST_N_ASSERT",
+ 	"", "",
+ 	"", "",
+ 
+-- 
+2.43.0
+

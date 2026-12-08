@@ -1,0 +1,19 @@
+#!/bin/bash
+
+# shellcheck source=meta-facebook/recipes-fb/obmc_functions/files/fb-common-functions
+source /usr/libexec/fb-common-functions
+
+if [ -z "${RSMRST_ASSERT_MS}" ]; then
+    echo "RSMRST_ASSERT_MS is not set" >&2
+    exit 1
+fi
+
+# Never leave RSMRST_N_ASSERT asserted if interrupted
+trap 'set_gpio RSMRST_N_ASSERT 0' EXIT
+
+echo "SOCReset: asserting RSMRST_N_ASSERT for ${RSMRST_ASSERT_MS} ms"
+set_gpio RSMRST_N_ASSERT 1 || exit 1
+usleep $((RSMRST_ASSERT_MS * 1000))
+set_gpio RSMRST_N_ASSERT 0 || exit 1
+trap - EXIT
+echo "SOCReset: RSMRST_N_ASSERT released"

@@ -1,0 +1,126 @@
+From be7c565d3fcd434ccec281a481c2122d51dc96d7 Mon Sep 17 00:00:00 2001
+From: Rex Fu <rex.fu@amd.com>
+Date: Wed, 25 Nov 2026 14:22:57 +0800
+Subject: [PATCH] Control: Host: Add SOCReset interface
+
+Add xyz.openbmc_project.Control.Host.SOCReset with a SOCReset method
+that resets the host SoC without a platform power cycle.
+
+amd-bmc-ras calls it to recover from a fatal error when
+ResetSignalType is RSMRST.
+
+Signed-off-by: Rex Fu <rex.fu@amd.com>
+---
+ .../Control/Host/SOCReset/meson.build         | 40 +++++++++++++++++++
+ .../openbmc_project/Control/Host/meson.build  | 25 ++++++++++++
+ .../Control/Host/SOCReset.interface.yaml      |  9 +++++
+ 3 files changed, 74 insertions(+)
+ create mode 100644 gen/xyz/openbmc_project/Control/Host/SOCReset/meson.build
+ create mode 100644 yaml/xyz/openbmc_project/Control/Host/SOCReset.interface.yaml
+
+diff --git a/gen/xyz/openbmc_project/Control/Host/SOCReset/meson.build b/gen/xyz/openbmc_project/Control/Host/SOCReset/meson.build
+new file mode 100644
+index 0000000..d632547
+--- /dev/null
++++ b/gen/xyz/openbmc_project/Control/Host/SOCReset/meson.build
+@@ -0,0 +1,40 @@
++# Generated file; do not modify.
++
++sdbusplus_current_path = 'xyz/openbmc_project/Control/Host/SOCReset'
++
++generated_sources += custom_target(
++    'xyz/openbmc_project/Control/Host/SOCReset__cpp'.underscorify(),
++    input: [
++        '../../../../../../yaml/xyz/openbmc_project/Control/Host/SOCReset.interface.yaml',
++    ],
++    output: [
++        'common.hpp',
++        'server.hpp',
++        'server.cpp',
++        'aserver.hpp',
++        'client.hpp',
++    ],
++    depend_files: sdbusplusplus_depfiles,
++    command: [
++        sdbuspp_gen_meson_prog,
++        '--command',
++        'cpp',
++        '--output',
++        meson.current_build_dir(),
++        '--tool',
++        sdbusplusplus_prog,
++        '--directory',
++        meson.current_source_dir() / '../../../../../../yaml',
++        'xyz/openbmc_project/Control/Host/SOCReset',
++    ],
++    install: should_generate_cpp,
++    install_dir: [
++        get_option('includedir') / sdbusplus_current_path,
++        get_option('includedir') / sdbusplus_current_path,
++        false,
++        get_option('includedir') / sdbusplus_current_path,
++        get_option('includedir') / sdbusplus_current_path,
++    ],
++    build_by_default: should_generate_cpp,
++)
++
+diff --git a/gen/xyz/openbmc_project/Control/Host/meson.build b/gen/xyz/openbmc_project/Control/Host/meson.build
+index 2af8525..8e96d58 100644
+--- a/gen/xyz/openbmc_project/Control/Host/meson.build
++++ b/gen/xyz/openbmc_project/Control/Host/meson.build
+@@ -1,5 +1,6 @@
+ # Generated file; do not modify.
+ subdir('NMI')
++subdir('SOCReset')
+ subdir('TurboAllowed')
+ 
+ sdbusplus_current_path = 'xyz/openbmc_project/Control/Host'
+@@ -69,6 +70,30 @@ generated_markdown += custom_target(
+     build_by_default: should_generate_markdown,
+ )
+ 
++generated_markdown += custom_target(
++    'xyz/openbmc_project/Control/Host/SOCReset__markdown'.underscorify(),
++    input: [
++        '../../../../../yaml/xyz/openbmc_project/Control/Host/SOCReset.interface.yaml',
++    ],
++    output: ['SOCReset.md'],
++    depend_files: sdbusplusplus_depfiles,
++    command: [
++        sdbuspp_gen_meson_prog,
++        '--command',
++        'markdown',
++        '--output',
++        meson.current_build_dir(),
++        '--tool',
++        sdbusplusplus_prog,
++        '--directory',
++        meson.current_source_dir() / '../../../../../yaml',
++        'xyz/openbmc_project/Control/Host/SOCReset',
++    ],
++    install: should_generate_markdown,
++    install_dir: [inst_markdown_dir / sdbusplus_current_path],
++    build_by_default: should_generate_markdown,
++)
++
+ generated_markdown += custom_target(
+     'xyz/openbmc_project/Control/Host/TurboAllowed__markdown'.underscorify(),
+     input: [
+diff --git a/yaml/xyz/openbmc_project/Control/Host/SOCReset.interface.yaml b/yaml/xyz/openbmc_project/Control/Host/SOCReset.interface.yaml
+new file mode 100644
+index 0000000..86e12c7
+--- /dev/null
++++ b/yaml/xyz/openbmc_project/Control/Host/SOCReset.interface.yaml
+@@ -0,0 +1,9 @@
++description: >
++    Request a reset of the host SoC without a full platform power cycle.
++
++methods:
++    - name: SOCReset
++      description: >
++          Request the platform to reset the host SoC.
++      errors:
++          - xyz.openbmc_project.Common.Error.InternalFailure
+-- 
+2.43.0
+

@@ -1,0 +1,145 @@
+From 590b323a87c9ee08b6e23003cd05588b1001cc88 Mon Sep 17 00:00:00 2001
+From: Rex Fu <rex.fu@amd.com>
+Date: Wed, 25 Nov 2026 14:22:57 +0800
+Subject: [PATCH] host-state: Add SOCReset to pulse RSMRST
+
+Implement xyz.openbmc_project.Control.Host.SOCReset at
+/xyz/openbmc_project/control/host<N>/SOCReset so amd-bmc-ras can reset
+the host SoC. It starts host-socreset@<id>.service, so the platform
+decides how RSMRST is pulsed.
+
+Signed-off-by: Rex Fu <rex.fu@amd.com>
+---
+ host_state_manager_main.cpp |  7 ++++++
+ meson.build                 |  1 +
+ soc_reset.cpp               | 43 +++++++++++++++++++++++++++++++++++++
+ soc_reset.hpp               | 30 ++++++++++++++++++++++++++
+ 4 files changed, 81 insertions(+)
+ create mode 100644 soc_reset.cpp
+ create mode 100644 soc_reset.hpp
+
+diff --git a/host_state_manager_main.cpp b/host_state_manager_main.cpp
+index bed4119..25d3762 100644
+--- a/host_state_manager_main.cpp
++++ b/host_state_manager_main.cpp
+@@ -1,6 +1,7 @@
+ #include "config.h"
+ 
+ #include "host_state_manager.hpp"
++#include "soc_reset.hpp"
+ 
+ #include <CLI/CLI.hpp>
+ #include <phosphor-logging/lg2.hpp>
+@@ -66,6 +67,12 @@ int main(int argc, char** argv)
+ 
+     phosphor::state::manager::Host manager(bus, objPathInst, hostId);
+ 
++    phosphor::state::manager::SOCReset socReset(
++        bus,
++        sdbusplus::object_path("/xyz/openbmc_project/control") / hostName /
++            "SOCReset",
++        hostId);
++
+     auto dir = fs::path(HOST_STATE_PERSIST_PATH).parent_path();
+     try
+     {
+diff --git a/meson.build b/meson.build
+index e49698d..6e403a4 100644
+--- a/meson.build
++++ b/meson.build
+@@ -164,6 +164,7 @@ executable(
+     'host_state_manager.cpp',
+     'host_state_manager_main.cpp',
+     'host_check.cpp',
++    'soc_reset.cpp',
+     dependencies: [
+         CLI11,
+         cereal,
+diff --git a/soc_reset.cpp b/soc_reset.cpp
+new file mode 100644
+index 0000000..9e30db5
+--- /dev/null
++++ b/soc_reset.cpp
+@@ -0,0 +1,43 @@
++#include "config.h"
++
++#include "soc_reset.hpp"
++
++#include "utils.hpp"
++
++#include <phosphor-logging/elog-errors.hpp>
++#include <phosphor-logging/lg2.hpp>
++#include <sdbusplus/exception.hpp>
++#include <xyz/openbmc_project/Common/error.hpp>
++
++#include <format>
++
++PHOSPHOR_LOG2_USING;
++
++using sdbusplus::xyz::openbmc_project::Common::Error::InternalFailure;
++
++namespace phosphor::state::manager
++{
++
++void SOCReset::socReset()
++{
++    auto unit = std::format("host-socreset@{}.service", id);
++
++    auto method = bus.new_method_call(SYSTEMD_SERVICE, SYSTEMD_OBJ_PATH,
++                                      SYSTEMD_MANAGER_INTERFACE, "StartUnit");
++    method.append(unit);
++    method.append("fail");
++
++    try
++    {
++        bus.call_noreply(method);
++    }
++    catch (const sdbusplus::exception_t& e)
++    {
++        error("Failed to start {UNIT}: {ERROR}", "UNIT", unit, "ERROR", e);
++        throw InternalFailure();
++    }
++
++    info("SOCReset requested, started {UNIT}", "UNIT", unit);
++}
++
++} // namespace phosphor::state::manager
+diff --git a/soc_reset.hpp b/soc_reset.hpp
+new file mode 100644
+index 0000000..af3f0a5
+--- /dev/null
++++ b/soc_reset.hpp
+@@ -0,0 +1,30 @@
++#pragma once
++
++#include <sdbusplus/bus.hpp>
++#include <sdbusplus/server/object.hpp>
++#include <xyz/openbmc_project/Control/Host/SOCReset/server.hpp>
++
++#include <cstddef>
++
++namespace phosphor::state::manager
++{
++
++using SOCResetInherit = sdbusplus::server::object_t<
++    sdbusplus::server::xyz::openbmc_project::control::host::SOCReset>;
++
++class SOCReset : public SOCResetInherit
++{
++  public:
++    SOCReset(sdbusplus::bus_t& bus, const sdbusplus::object_path& path,
++             size_t id) :
++        SOCResetInherit(bus, path.str.c_str()), bus(bus), id(id)
++    {}
++
++    void socReset() override;
++
++  private:
++    sdbusplus::bus_t& bus;
++    size_t id;
++};
++
++} // namespace phosphor::state::manager
+-- 
+2.43.0
+

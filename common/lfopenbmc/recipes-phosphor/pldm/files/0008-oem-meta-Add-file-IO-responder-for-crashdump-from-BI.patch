@@ -20,10 +20,10 @@ Signed-off-by: Sora Su <baxiche@gmail.com>
 ---
  oem/meta/libpldmresponder/file_io.cpp         |    3 +
  oem/meta/libpldmresponder/file_io_by_type.hpp |    3 +-
- .../file_io_type_crash_dump.cpp               | 1116 +++++++++++++++++
+ .../file_io_type_crash_dump.cpp               | 1119 +++++++++++++++++
  .../file_io_type_crash_dump.hpp               |   60 +
  oem/meta/libpldmresponder/meson.build         |    1 +
- 5 files changed, 1182 insertions(+), 1 deletion(-)
+ 5 files changed, 1185 insertions(+), 1 deletion(-)
  create mode 100644 oem/meta/libpldmresponder/file_io_type_crash_dump.cpp
  create mode 100644 oem/meta/libpldmresponder/file_io_type_crash_dump.hpp
 
@@ -64,10 +64,10 @@ index 6f0ae39..5fade45 100644
  /**
 diff --git a/oem/meta/libpldmresponder/file_io_type_crash_dump.cpp b/oem/meta/libpldmresponder/file_io_type_crash_dump.cpp
 new file mode 100644
-index 0000000..72da392
+index 0000000..2cfa98b
 --- /dev/null
 +++ b/oem/meta/libpldmresponder/file_io_type_crash_dump.cpp
-@@ -0,0 +1,1116 @@
+@@ -0,0 +1,1119 @@
 +#include "file_io_type_crash_dump.hpp"
 +
 +#include "common/utils.hpp"
@@ -81,6 +81,7 @@ index 0000000..72da392
 +#include <cctype>
 +#include <fstream>
 +#include <regex>
++#include <string_view>
 +
 +constexpr uint8_t ccmNum = 8;
 +constexpr uint8_t tcdxNum = 12;
@@ -644,7 +645,9 @@ index 0000000..72da392
 +        reinterpret_cast<const uint32_t*>(data.data() + sizeof(CrdWdtRegBank));
 +    std::span<const uint32_t> dataSpan(dataStart, pBank->count);
 +
-+    ss << std::format("  [NBIO{}] {}\n", pBank->nbio, pBank->name);
++    const std::string_view name(pBank->name, sizeof(pBank->name));
++    ss << std::format("  [NBIO{}] {}\n", pBank->nbio,
++                      name.substr(0, name.find('\0')));
 +    ss << std::format("    Address: 0x{:08X}\n", pBank->addr);
 +    ss << std::format("    Data Count: {}\n", pBank->count);
 +    ss << "    Data:\n";

@@ -75,9 +75,9 @@ struct ctx {
   int n_clients;
 
   uint8_t tag_flags[8];
-  bool sock_err;
   std::string bus;
   int hj_fd;
+  bool hj_unavailable_logged;
 };
 
 
@@ -270,6 +270,7 @@ static int binding_asti3c_init (struct mctp *mctp, struct binding *binding,
   std::string mqueue_dev = "/sys/bus/i3c/devices/" + i3c_dev_str + "/ibi-mqueue";
 
   if (access(mqueue_dev.c_str(), W_OK) != 0) {
+    mctp_asti3c_free(data->asti3c);
     free(data);
     return -1;
   }
@@ -737,11 +738,22 @@ int enable_hj_polling(struct ctx *ctx) {
   std::string hj_dev_path =
       "/sys/bus/i3c/devices/i3c-" + ctx->bus + "/broadcast_hj_enable";
     ctx->hj_fd = open(hj_dev_path.c_str(), O_WRONLY);
+    if (ctx->hj_fd < 0 && !ctx->hj_unavailable_logged) {
+      // Without this file the controller can never hot-join, so the retry
+      // below cannot recover on its own: the daemon will poll until the BMC
+      // is reset. Log it once rather than every HJ_POLLING_INTERVAL_SEC.
+      fprintf(stderr,
+              "%s: cannot open %s (%s). Bus %s has no hot-join path; "
+              "retrying every %ds but recovery needs a BMC reset.\n",
+              __func__, hj_dev_path.c_str(), strerror(errno),
+              ctx->bus.c_str(), HJ_POLLING_INTERVAL_SEC);
+      ctx->hj_unavailable_logged = true;
+    }
   }
   if (ctx->hj_fd >= 0) {
     write_count = write(ctx->hj_fd, "1", 1);
-    sleep(HJ_POLLING_INTERVAL_SEC);
   }
+  sleep(HJ_POLLING_INTERVAL_SEC);
   return (write_count == 1) ? 0 : -1;
 }
 
@@ -792,25 +804,30 @@ int main(int argc, char *const *argv)
   ctx->mctp = mctp_init();
   assert(ctx->mctp);
   ctx->hj_fd = -1;
-  while (1) {
-    rc = binding_init(ctx, argv[optind], argc - optind - 1,  argv + optind + 1);
-    if (!rc) {
-       rc = socket_init(ctx, argv + optind + 1);
-    }
-    if (rc) {
-      ctx->sock_err = true;
-    }
 
-    if (ctx->sock_err) {
-      enable_hj_polling(ctx);
-    } else {
-      run_daemon(ctx);
+  // Wait for the device behind the binding to appear. A failed init frees
+  // what it allocated, so waiting does not leak.
+  while (binding_init(ctx, argv[optind], argc - optind - 1, argv + optind + 1)) {
+    if (!ctx->binding) {
+      return EXIT_FAILURE;
     }
+    enable_hj_polling(ctx);
   }
 
-  if (ctx->hj_fd) {
+  // run_daemon() returns only on a poll or socket error. Exit then and let
+  // runsv start a fresh daemon: initializing the binding again would register
+  // a second bus with libmctp and leak the first one's fd and memory.
+  rc = socket_init(ctx, argv + optind + 1);
+  if (!rc) {
+    rc = run_daemon(ctx);
+    close(ctx->sock);
+  }
+
+  if (ctx->hj_fd >= 0) {
     close(ctx->hj_fd);
   }
   ctx->binding->free(ctx->binding);
-  return EXIT_SUCCESS;
+  mctp_destroy(ctx->mctp);
+  free(ctx->buf);
+  return rc ? EXIT_FAILURE : EXIT_SUCCESS;
 }

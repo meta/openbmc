@@ -1,0 +1,90 @@
+From 0dc38e64cbb7e47476e6faeafee560302dbc7d3d Mon Sep 17 00:00:00 2001
+From: Andy Chung <Andy.Chung@amd.com>
+Date: Wed, 25 Nov 2026 17:01:11 +0800
+Subject: [PATCH] platform-mc: set event receiver when GetPDR fails
+
+A terminus whose GetPDR fails is skipped before SetEventReceiver and
+sensor polling are set up. Its events are then never fetched, even
+though events do not depend on PDRs.
+
+Configure the event receiver and start polling regardless, but leave
+the terminus uninitialized when its PDRs could not be fetched.
+
+Tested:
+On an Anacapa BMC with PLDM device whose GetPDR returns cc 0x01.
+
+```
+Nov 24 19:48:48 bmc pldmd[385]: Tx: 95 02 51 00 00 00 00 00 00 00 00 01 00 04 00 00
+Nov 24 19:48:48 bmc pldmd[385]: Rx: 15 02 51 01
+Nov 24 19:48:48 bmc pldmd[385]: Failed to decode response GetPDR for terminus ID 2, error 3
+Nov 24 19:48:48 bmc pldmd[385]: Failed to get PDRs for terminus 2, error: 3, first part of record handle 0
+Nov 24 19:48:48 bmc pldmd[385]: Failed to fetch PDRs for terminus with TID: 2, error: 3
+```
+
+```
+Nov 24 19:52:27 bmc pldmd[385]: Received pldmMessagePollEvent for terminus 2
+Nov 24 19:52:27 bmc pldmd[385]: Tx: 8b 02 0b 01 01 00 00 00 00 00 00
+Nov 24 19:52:27 bmc pldmd[385]: Tx: 8e 02 0b 01 02 00 00 00 00 01 00
+Nov 24 19:52:27 bmc pldmd[385]: Rx: 0e 02 0b 00 02 00 00
+Nov 24 19:52:27 bmc phosphor-dump-manager[456]: dump_manager_faultlog.cpp: add faultlog entry
+```
+
+Upstream-Status: Submitted [https://gerrit.openbmc.org/c/openbmc/pldm/+/97684]
+
+Change-Id: I11711feb7c481d8f36335eeed6578df2c71d9eea
+Signed-off-by: Andy Chung <Andy.Chung@amd.com>
+---
+ platform-mc/platform_manager.cpp | 19 ++++++++++++-------
+ 1 file changed, 12 insertions(+), 7 deletions(-)
+
+diff --git a/platform-mc/platform_manager.cpp b/platform-mc/platform_manager.cpp
+index 61ab684..1da2a3a 100644
+--- a/platform-mc/platform_manager.cpp
++++ b/platform-mc/platform_manager.cpp
+@@ -102,23 +102,27 @@ exec::task<int> PlatformManager::initTerminus(
+             continue;
+         }
+ 
++        bool pdrsFetched = true;
+         if (terminus->doesSupportCommand(PLDM_PLATFORM, PLDM_GET_PDR))
+         {
+             auto rc = co_await getPDRs(terminus);
++
++            if (!isCurrentTerminus())
++            {
++                continue;
++            }
++
+             if (rc)
+             {
+                 lg2::error(
+                     "Failed to fetch PDRs for terminus with TID: {TID}, error: {ERROR}",
+                     "TID", tid, "ERROR", rc);
+-                continue; // Continue to next terminus
++                pdrsFetched = false;
+             }
+-
+-            if (!isCurrentTerminus())
++            else
+             {
+-                continue;
++                terminus->parseTerminusPDRs();
+             }
+-
+-            terminus->parseTerminusPDRs();
+         }
+ 
+         /**
+@@ -173,7 +177,8 @@ exec::task<int> PlatformManager::initTerminus(
+                 "TID", tid, "ERROR", rc);
+         }
+ 
+-        terminus->initialized = true;
++        // Stays uninitialized so the next discovery retries GetPDR.
++        terminus->initialized = pdrsFetched;
+         if (manager)
+         {
+             manager->startSensorPolling(tid);
+-- 
+2.34.1
+

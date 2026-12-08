@@ -83,6 +83,7 @@ EXTRA_OEMESON:append:openbmc-fb-lf = " -Dterminus-name-instance-suffix=disabled"
 SRC_URI:append:openbmc-fb-lf = " \
     file://0036-fw-update-Make-skipping-devices-without-component-in.patch \
     file://0037-fw-update-Make-aborting-on-missing-component-index-o.patch \
+    file://0038-platform-mc-set-event-receiver-when-GetPDR-fails.patch \
 "
 
 # Let pldm build with -DNDEBUG: variables that are only read inside assert()

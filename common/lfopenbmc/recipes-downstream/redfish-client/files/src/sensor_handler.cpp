@@ -200,6 +200,11 @@ auto SensorHandler::fetchAndUpdateSensorsFromMetricReport(
             metricValue["MetricProperty"].get_ref<const std::string&>();
         if (size_t hashPos = fromUrl.find('#'); hashPos != std::string::npos)
         {
+            // Only "#/Reading" fragments carry the sensor value
+            if (fromUrl.compare(hashPos, std::string::npos, "#/Reading") != 0)
+            {
+                continue;
+            }
             fromUrl = fromUrl.substr(0, hashPos);
         }
 

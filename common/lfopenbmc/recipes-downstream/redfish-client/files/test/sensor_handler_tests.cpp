@@ -45,12 +45,21 @@ class SensorHandlerTest : public ::testing::Test
         R"({"Reading": 200.0, "ReadingUnits": "Cel"})";
 
     // A metric report carrying only a bare value for Temp0 (MetricValue is a
-    // string, as Redfish sends it).
+    // string, as Redfish sends it). Temp1 also has a "#/Status/Health" entry
+    // next to its "#/Reading", which must not be taken as its reading.
     static constexpr auto kReportResponse = R"({
   "MetricValues": [
     {
       "MetricProperty": "/redfish/v1/Chassis/Host0/Sensors/Temp0",
       "MetricValue": "150"
+    },
+    {
+      "MetricProperty": "/redfish/v1/Chassis/Host0/Sensors/Temp1#/Reading",
+      "MetricValue": "250"
+    },
+    {
+      "MetricProperty": "/redfish/v1/Chassis/Host0/Sensors/Temp1#/Status/Health",
+      "MetricValue": "OK"
     }
   ]
 })";
@@ -142,7 +151,8 @@ TEST_F(SensorHandlerTest, MetricReportBootstrapsThenUpdates)
 {
     SimpleTestHttpServer server(generateResponse, {});
     auto config =
-        createConfig({createMapper(kTemp0Url, "temperature", "Host0_Temp0")},
+        createConfig({createMapper(kTemp0Url, "temperature", "Host0_Temp0"),
+                      createMapper(kTemp1Url, "temperature", "Host0_Temp1")},
                      std::vector<std::string>{kReportUrl});
     SensorHandler handler(std::format("localhost:{}", server.getPort()),
                           config);
@@ -158,6 +168,8 @@ TEST_F(SensorHandlerTest, MetricReportBootstrapsThenUpdates)
         // its bare metric value (150) instead of another full read.
         co_await handler.load(ctx);
         EXPECT_EQ(150.0, co_await getSensorClient(kTemp0Path).value());
+        // Temp1's "#/Status/Health" entry must not overwrite its reading.
+        EXPECT_EQ(250.0, co_await getSensorClient(kTemp1Path).value());
 
         ctx.request_stop();
         co_return;

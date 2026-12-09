@@ -1,4 +1,4 @@
-From 4b042feb4729b472491d63411724a8ee1cde4bf5 Mon Sep 17 00:00:00 2001
+From 7f17bdbaade431107f69221450ef15f379500bd7 Mon Sep 17 00:00:00 2001
 From: Manoj Kumar Prabakaran <manojkumar.prabakaran@arm.com>
 Date: Fri, 7 Aug 2026 18:33:11 +0530
 Subject: [PATCH] dsp: platform: Add tagged numeric sensor decode API
@@ -24,10 +24,10 @@ Signed-off-by: Manoj Kumar Prabakaran <manojkumar.prabakaran@arm.com>
  7 files changed, 335 insertions(+), 85 deletions(-)
 
 diff --git a/CHANGELOG.md b/CHANGELOG.md
-index 37c88c8..637cfeb 100644
+index 0ab86e2..5df91fc 100644
 --- a/CHANGELOG.md
 +++ b/CHANGELOG.md
-@@ -73,6 +73,7 @@ Change categories:
+@@ -78,6 +78,7 @@ Change categories:
  ### Added
  
  - fru: New constants for additional bound on GetFRURecordTable payload size

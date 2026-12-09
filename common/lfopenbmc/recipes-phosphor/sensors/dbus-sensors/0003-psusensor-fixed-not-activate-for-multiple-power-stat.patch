@@ -1,4 +1,4 @@
-From 756b2c598ae40589e142f45e949ffaadc2680f72 Mon Sep 17 00:00:00 2001
+From 6f739e72d095ac6203f5d735aaa5dedbb6010955 Mon Sep 17 00:00:00 2001
 From: Peter Yin <peter.yin@quantatw.com>
 Date: Thu, 23 Jan 2025 15:10:57 +0800
 Subject: [PATCH] psusensor: fixed not activate for multiple power state
@@ -38,10 +38,10 @@ Signed-off-by: Peter Yin <peter.yin@quantatw.com>
  1 file changed, 26 insertions(+)
 
 diff --git a/src/psu/PSUSensorMain.cpp b/src/psu/PSUSensorMain.cpp
-index 798b16a..2167700 100644
+index c0aff80..428fda7 100644
 --- a/src/psu/PSUSensorMain.cpp
 +++ b/src/psu/PSUSensorMain.cpp
-@@ -325,6 +325,27 @@ void checkEventLimits(const std::string& sensorPathStr,
+@@ -326,6 +326,27 @@ void checkEventLimits(const std::string& sensorPathStr,
      }
  }
  
@@ -69,7 +69,7 @@ index 798b16a..2167700 100644
  static void checkPWMSensor(
      const std::filesystem::path& sensorPath, std::string& labelHead,
      const std::string& interfacePath,
-@@ -537,6 +558,11 @@ static void createSensorsCallback(
+@@ -538,6 +559,11 @@ static void createSensorsCallback(
          std::shared_ptr<I2CDevice> i2cDev;
          if (findI2CDev != devices.end())
          {
@@ -82,5 +82,5 @@ index 798b16a..2167700 100644
              {
                  continue;
 -- 
-2.53.0-Meta
+2.53.1-Meta
 

@@ -1,4 +1,4 @@
-From 87db816c4c440f9f65ba311d531e550fe43a68a0 Mon Sep 17 00:00:00 2001
+From 5a6ee8488f2ee6c988e19883b26fe7f7d4535825 Mon Sep 17 00:00:00 2001
 From: Eric Liu <liuer@nvidia.com>
 Date: Mon, 14 Sep 2026 16:29:32 +0900
 Subject: [PATCH] nvidia-gpu: support PATCH for leak thresholds
@@ -140,10 +140,10 @@ Signed-off-by: Eric Liu <liuer@nvidia.com>
  7 files changed, 933 insertions(+), 15 deletions(-)
 
 diff --git a/src/nvidia-gpu/NvidiaGpuMctpVdm.cpp b/src/nvidia-gpu/NvidiaGpuMctpVdm.cpp
-index ec8a118..a951577 100644
+index 29066ae..38f3ee8 100644
 --- a/src/nvidia-gpu/NvidiaGpuMctpVdm.cpp
 +++ b/src/nvidia-gpu/NvidiaGpuMctpVdm.cpp
-@@ -2006,6 +2006,55 @@ int encodeGetLeakDetectionInfoRequest(uint8_t instanceId,
+@@ -2018,6 +2018,55 @@ int encodeGetLeakDetectionInfoRequest(uint8_t instanceId,
      return buffer.getError();
  }
  
@@ -200,10 +200,10 @@ index ec8a118..a951577 100644
      std::span<const uint8_t> buf,
      ocp::accelerator_management::CompletionCode& cc, uint16_t& reasonCode,
 diff --git a/src/nvidia-gpu/NvidiaGpuMctpVdm.hpp b/src/nvidia-gpu/NvidiaGpuMctpVdm.hpp
-index 6fed9df..b4dbe5a 100644
+index 25bea3f..7117f9a 100644
 --- a/src/nvidia-gpu/NvidiaGpuMctpVdm.hpp
 +++ b/src/nvidia-gpu/NvidiaGpuMctpVdm.hpp
-@@ -61,6 +61,7 @@ enum class PlatformEnvironmentalCommands : uint8_t
+@@ -65,6 +65,7 @@ enum class PlatformEnvironmentalCommands : uint8_t
      GET_VOLTAGE = 0x0F,
      SET_CLOCK_LIMIT = 0x10,
      GET_CLOCK_LIMIT = 0x11,
@@ -211,7 +211,7 @@ index 6fed9df..b4dbe5a 100644
      GET_LEAK_DETECTION_INFO = 0x17,
      GET_VIOLATION_DURATION = 0x45,
      GET_CURRENT_UTILIZATION = 0x47,
-@@ -250,6 +251,16 @@ constexpr size_t getViolationDurationRequestSize =
+@@ -259,6 +260,16 @@ constexpr size_t getViolationDurationRequestSize =
  constexpr size_t getMemoryCapacityUtilizationRequestSize =
      ocp::accelerator_management::commonRequestSize;
  
@@ -228,7 +228,7 @@ index 6fed9df..b4dbe5a 100644
  constexpr size_t queryScalarGroupTelemetryV1RequestSize =
      ocp::accelerator_management::commonRequestSize + 2;
  
-@@ -621,6 +632,14 @@ struct LeakSensorData
+@@ -635,6 +646,14 @@ struct LeakSensorData
      uint16_t adcReadingMv{};
  };
  
@@ -678,10 +678,10 @@ index 73b7606..b96e485 100644
          commonPhysicalContextInterface;
  
 diff --git a/src/tests/nvidia-gpu/test_NvidiaGpuMctpVdm.cpp b/src/tests/nvidia-gpu/test_NvidiaGpuMctpVdm.cpp
-index 5f81993..b3ac50c 100644
+index 0cb562c..c40b8ad 100644
 --- a/src/tests/nvidia-gpu/test_NvidiaGpuMctpVdm.cpp
 +++ b/src/tests/nvidia-gpu/test_NvidiaGpuMctpVdm.cpp
-@@ -5744,4 +5744,111 @@ TEST_F(GpuMctpVdmTests, EncodeSetEccModeRequestBufferTooSmall)
+@@ -5863,4 +5863,111 @@ TEST_F(GpuMctpVdmTests, EncodeSetEccModeRequestBufferTooSmall)
      EXPECT_EQ(result, EINVAL);
  }
  

@@ -1,4 +1,4 @@
-From 50f51ae651c31b357d63affd320ba7e0ba99aba4 Mon Sep 17 00:00:00 2001
+From 106c4b4e61bc5df014d260fdb3b7b0e600cd3cf3 Mon Sep 17 00:00:00 2001
 From: Colin Huang <colin.huang2@amd.com>
 Date: Tue, 7 Apr 2026 21:13:27 +0800
 Subject: [PATCH] ARM: dts: aspeed: anacapa: add EVT2 devicetree and update
@@ -12,17 +12,17 @@ LORE: https://lore.kernel.org/all/20260409-anacapa-devlop-phase-devicetree-v2-0-
 
 Signed-off-by: Colin Huang <colin.huang2@amd.com>
 ---
- .../aspeed-bmc-facebook-anacapa-evt2.dts      | 1123 +++++++++++++++++
+ .../aspeed-bmc-facebook-anacapa-evt2.dts      | 1117 +++++++++++++++++
  .../aspeed/aspeed-bmc-facebook-anacapa.dts    |    2 +-
- 2 files changed, 1124 insertions(+), 1 deletion(-)
+ 2 files changed, 1118 insertions(+), 1 deletion(-)
  create mode 100644 arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-anacapa-evt2.dts
 
 diff --git a/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-anacapa-evt2.dts b/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-anacapa-evt2.dts
 new file mode 100644
-index 000000000000..6e1e51e6c3f2
+index 000000000000..fc69243b409a
 --- /dev/null
 +++ b/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-anacapa-evt2.dts
-@@ -0,0 +1,1123 @@
+@@ -0,0 +1,1117 @@
 +// SPDX-License-Identifier: GPL-2.0-or-later
 +
 +/dts-v1/;
@@ -851,12 +851,6 @@ index 000000000000..6e1e51e6c3f2
 +			reg = <4>;
 +			#address-cells = <1>;
 +			#size-cells = <0>;
-+
-+			// HPM BRD ID FRU
-+			eeprom@51 {
-+				compatible = "atmel,24c256";
-+				reg = <0x51>;
-+			};
 +		};
 +		i2c13mux0ch5: i2c@5 {
 +			reg = <5>;
@@ -1147,16 +1141,15 @@ index 000000000000..6e1e51e6c3f2
 +	status = "okay";
 +};
 diff --git a/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-anacapa.dts b/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-anacapa.dts
-index 980628af80b0..18b6a7525178 100644
+index 7c09bb3e28ff..5946961804e0 100644
 --- a/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-anacapa.dts
 +++ b/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-anacapa.dts
-@@ -1,5 +1,5 @@
+@@ -1,4 +1,4 @@
  // SPDX-License-Identifier: GPL-2.0-or-later
  
  /dts-v1/;
 -#include "aspeed-bmc-facebook-anacapa-evt1.dts"
 +#include "aspeed-bmc-facebook-anacapa-evt2.dts"
- 
 -- 
-2.53.1-Meta
+2.56.1
 

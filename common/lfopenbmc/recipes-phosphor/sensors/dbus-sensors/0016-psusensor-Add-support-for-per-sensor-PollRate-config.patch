@@ -1,4 +1,4 @@
-From 3c13fcbdb6060b332763941297577fd598030848 Mon Sep 17 00:00:00 2001
+From d95cd1db6d661264a25cd2caee174f5d8200d36c Mon Sep 17 00:00:00 2001
 From: Peter Yin <peter.yin@quantatw.com>
 Date: Tue, 2 Sep 2025 10:07:42 +0800
 Subject: [PATCH] psusensor: Add support for per-sensor PollRate config
@@ -23,10 +23,10 @@ Signed-off-by: Peter Yin <peter.yin@quantatw.com>
  1 file changed, 13 insertions(+)
 
 diff --git a/src/psu/PSUSensorMain.cpp b/src/psu/PSUSensorMain.cpp
-index 85bf392..a085685 100644
+index 9ceeb86..e1c55c7 100644
 --- a/src/psu/PSUSensorMain.cpp
 +++ b/src/psu/PSUSensorMain.cpp
-@@ -1089,6 +1089,7 @@ static void createSensorsCallback(
+@@ -1090,6 +1090,7 @@ static void createSensorsCallback(
              std::string keyOffset = labelHead + "_Offset";
              std::string keyPowerState = labelHead + "_PowerState";
              std::string keyShuntResistor = labelHead + "_ShuntResistorInOhms";
@@ -34,7 +34,7 @@ index 85bf392..a085685 100644
  
              bool customizedName = false;
              auto findCustomName = baseConfig->find(keyName);
-@@ -1202,6 +1203,18 @@ static void createSensorsCallback(
+@@ -1203,6 +1204,18 @@ static void createSensorsCallback(
                  continue;
              }
  
@@ -54,5 +54,5 @@ index 85bf392..a085685 100644
              // then prefix/suffix composition becomes not necessary,
              // and in fact not wanted, because it gets in the way.
 -- 
-2.53.0-Meta
+2.53.1-Meta
 

@@ -1,4 +1,4 @@
-From 1272546a199803883af6a21974011416f77d0131 Mon Sep 17 00:00:00 2001
+From 654ece23db87e383c7a0bd341e10cf69934a04c8 Mon Sep 17 00:00:00 2001
 From: Daniel Hsu <Daniel-Hsu@quantatw.com>
 Date: Tue, 11 Aug 2026 10:17:36 +0800
 Subject: [PATCH] common: fix missing power-gated sensors after BMC reset
@@ -351,10 +351,10 @@ index 2d9f40f..8aa8ca6 100644
      setupPowerMatchCallback(systemBus, powerCallBack);
  
 diff --git a/src/psu/PSUSensorMain.cpp b/src/psu/PSUSensorMain.cpp
-index 602a186..9b657f0 100644
+index a581ed4..f9152a2 100644
 --- a/src/psu/PSUSensorMain.cpp
 +++ b/src/psu/PSUSensorMain.cpp
-@@ -1569,29 +1569,6 @@ void createSensors(
+@@ -1570,29 +1570,6 @@ void createSensors(
      getter->getConfiguration(types);
  }
  
@@ -384,7 +384,7 @@ index 602a186..9b657f0 100644
  int main()
  {
      boost::asio::io_context io;
-@@ -1604,10 +1581,12 @@ int main()
+@@ -1605,10 +1582,12 @@ int main()
      auto sensorsChanged =
          std::make_shared<boost::container::flat_set<std::string>>();
  
@@ -402,5 +402,5 @@ index 602a186..9b657f0 100644
      setupPowerMatchCallback(systemBus, powerCallBack);
  
 -- 
-2.53.0-Meta
+2.53.1-Meta
 

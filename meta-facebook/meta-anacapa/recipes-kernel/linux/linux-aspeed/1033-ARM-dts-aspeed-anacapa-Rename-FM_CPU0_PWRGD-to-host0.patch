@@ -1,7 +1,7 @@
-From a64219a897aa32e09d8c42133abef6e671efda74 Mon Sep 17 00:00:00 2001
+From 29fbd6f64711f4628340dc52ee6c6a1beffceece Mon Sep 17 00:00:00 2001
 From: Colin Huang <colin.huang2@amd.com>
 Date: Thu, 29 Oct 2026 13:20:52 +0800
-Subject: [PATCH] ARM: dts: aspeed: anacapa: Rename FM_CPU0_PWRGD to
+Subject: [PATCH 1033/1034] ARM: dts: aspeed: anacapa: Rename FM_CPU0_PWRGD to
  host0-ready
 
 phosphor-state-manager uses the "host0-ready" GPIO line to determine
@@ -19,10 +19,10 @@ Signed-off-by: Colin Huang <colin.huang2@amd.com>
  1 file changed, 1 insertion(+), 1 deletion(-)
 
 diff --git a/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-anacapa-evt2.dts b/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-anacapa-evt2.dts
-index d82a48d22f1b..c505bb24321e 100644
+index b7b2c5f5a70a..e8bfa12a3d50 100644
 --- a/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-anacapa-evt2.dts
 +++ b/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-anacapa-evt2.dts
-@@ -1279,7 +1279,7 @@ &sgpiom0 {
+@@ -1273,7 +1273,7 @@ &sgpiom0 {
  	/* P0-P7 line 240-255 */
  	"CPU0_SLP_S5_N_R", "NFC_VEN",
  	"CPU0_SLP_S3_N_R", "",
@@ -32,5 +32,5 @@ index d82a48d22f1b..c505bb24321e 100644
  	"FM_RST_CPU0_RESET_N", "RBB_CPLD_RISCV_RST",
  	"FM_PWRGD_CPU0_PWROK", "LBB_CPLD_RISCV_RST",
 -- 
-2.53.1-Meta
+2.56.1
 

@@ -1,4 +1,4 @@
-From 83e1d1c790965f63281c5ae379bd0e5c94896261 Mon Sep 17 00:00:00 2001
+From 4a33bda332fc5ede03cfc052af4d27fa58d9482c Mon Sep 17 00:00:00 2001
 From: Colin Huang <colin.huang2@amd.com>
 Date: Tue, 7 Apr 2026 20:40:52 +0800
 Subject: [PATCH] ARM: dts: aspeed: anacapa: add EVT1 devicetree and point
@@ -16,17 +16,17 @@ LORE: https://lore.kernel.org/all/20260409-anacapa-devlop-phase-devicetree-v2-0-
 
 Signed-off-by: Colin Huang <colin.huang2@amd.com>
 ---
- .../aspeed-bmc-facebook-anacapa-evt1.dts      | 1163 +++++++++++++++++
- .../aspeed/aspeed-bmc-facebook-anacapa.dts    | 1160 +---------------
- 2 files changed, 1164 insertions(+), 1159 deletions(-)
+ .../aspeed-bmc-facebook-anacapa-evt1.dts      | 1157 +++++++++++++++++
+ .../aspeed/aspeed-bmc-facebook-anacapa.dts    | 1155 +---------------
+ 2 files changed, 1158 insertions(+), 1154 deletions(-)
  create mode 100644 arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-anacapa-evt1.dts
 
 diff --git a/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-anacapa-evt1.dts b/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-anacapa-evt1.dts
 new file mode 100644
-index 000000000000..e2dafdb127ed
+index 000000000000..ec043396adfb
 --- /dev/null
 +++ b/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-anacapa-evt1.dts
-@@ -0,0 +1,1163 @@
+@@ -0,0 +1,1157 @@
 +// SPDX-License-Identifier: GPL-2.0-or-later
 +
 +/dts-v1/;
@@ -916,12 +916,6 @@ index 000000000000..e2dafdb127ed
 +			reg = <4>;
 +			#address-cells = <1>;
 +			#size-cells = <0>;
-+
-+			// HPM BRD ID FRU
-+			eeprom@51 {
-+				compatible = "atmel,24c256";
-+				reg = <0x51>;
-+			};
 +		};
 +		i2c13mux0ch5: i2c@5 {
 +			reg = <5>;
@@ -1191,18 +1185,17 @@ index 000000000000..e2dafdb127ed
 +	status = "okay";
 +};
 diff --git a/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-anacapa.dts b/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-anacapa.dts
-index d630f5c0ef68..980628af80b0 100644
+index a120d4e22ff6..7c09bb3e28ff 100644
 --- a/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-anacapa.dts
 +++ b/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-anacapa.dts
-@@ -1,1163 +1,5 @@
+@@ -1,1157 +1,4 @@
  // SPDX-License-Identifier: GPL-2.0-or-later
  
  /dts-v1/;
 -#include "aspeed-g6.dtsi"
 -#include <dt-bindings/gpio/aspeed-gpio.h>
 -#include <dt-bindings/i2c/i2c.h>
-+#include "aspeed-bmc-facebook-anacapa-evt1.dts"
- 
+-
 -/ {
 -	model = "Facebook Anacapa BMC";
 -	compatible = "facebook,anacapa-bmc", "aspeed,ast2600";
@@ -2085,12 +2078,6 @@ index d630f5c0ef68..980628af80b0 100644
 -			reg = <4>;
 -			#address-cells = <1>;
 -			#size-cells = <0>;
--
--			// HPM BRD ID FRU
--			eeprom@51 {
--				compatible = "atmel,24c256";
--				reg = <0x51>;
--			};
 -		};
 -		i2c13mux0ch5: i2c@5 {
 -			reg = <5>;
@@ -2359,6 +2346,7 @@ index d630f5c0ef68..980628af80b0 100644
 -	aspeed,ext-pulse-duration = <256>;
 -	status = "okay";
 -};
++#include "aspeed-bmc-facebook-anacapa-evt1.dts"
 -- 
-2.53.1-Meta
+2.56.1
 

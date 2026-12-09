@@ -1,4 +1,4 @@
-From 150ce5371889b5643b0c8d72ab34569796300167 Mon Sep 17 00:00:00 2001
+From fef4705d98ee5b031a50536cb42a7b0d5eed7bce Mon Sep 17 00:00:00 2001
 From: Rex Fu <Rex.Fu@amd.com>
 Date: Fri, 26 Jun 2026 16:30:20 +0800
 Subject: [PATCH] arm: dts: anacapa: Align thermtrip SGPIO pin names
@@ -20,10 +20,10 @@ Signed-off-by: Rex Fu <Rex.Fu@amd.com>
  1 file changed, 2 insertions(+), 2 deletions(-)
 
 diff --git a/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-anacapa-evt2.dts b/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-anacapa-evt2.dts
-index 67764d0b6157..1723e86bfa5a 100644
+index f491a4a2d1ff..0d24dd0b84cb 100644
 --- a/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-anacapa-evt2.dts
 +++ b/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-anacapa-evt2.dts
-@@ -1150,8 +1150,8 @@ &sgpiom0 {
+@@ -1144,8 +1144,8 @@ &sgpiom0 {
  	"HPM_PWR_FAIL", "Port80_b0",
  	"FM_DIMM_IP_FAIL", "Port80_b1",
  	"FM_DIMM_AH_FAIL", "Port80_b2",
@@ -35,5 +35,5 @@ index 67764d0b6157..1723e86bfa5a 100644
  	"CPLD_SGPIO_RDY", "Port80_b6",
  	"FM_MAIN_PWREN_RMC_EN_ISO", "Port80_b7",
 -- 
-2.53.1-Meta
+2.56.1
 

@@ -1,4 +1,4 @@
-From c6621ef03c1af8e11e5c3b181ddb1818fc1f91c6 Mon Sep 17 00:00:00 2001
+From b545b4c1364e25bfbc06bf4b348d67036d0d113d Mon Sep 17 00:00:00 2001
 From: Rex Fu <Rex.Fu@amd.com>
 Date: Fri, 26 Jun 2026 16:39:59 +0800
 Subject: [PATCH] arm: dts: anacapa: Align EDSFF SGPIO pin names
@@ -21,10 +21,10 @@ Signed-off-by: Rex Fu <Rex.Fu@amd.com>
  1 file changed, 8 insertions(+), 8 deletions(-)
 
 diff --git a/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-anacapa-evt2.dts b/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-anacapa-evt2.dts
-index e0ffa4b28324..ee8ca37f02d6 100644
+index dcccbffdfd66..62414738a9c8 100644
 --- a/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-anacapa-evt2.dts
 +++ b/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-anacapa-evt2.dts
-@@ -1067,11 +1067,11 @@ &sgpiom0 {
+@@ -1061,11 +1061,11 @@ &sgpiom0 {
  	"", "",
  
  	/* G0-G7 line 96-111 */
@@ -39,7 +39,7 @@ index e0ffa4b28324..ee8ca37f02d6 100644
  	"", "",
  	"", "",
  	"PRSNT_NFC_BOARD_R", "",
-@@ -1093,7 +1093,7 @@ &sgpiom0 {
+@@ -1087,7 +1087,7 @@ &sgpiom0 {
  	"EAM3_BRD_PRSNT_R_L", "",
  	"FM_TPM_PRSNT_R_N", "",
  	"PDB_L_PRSNT_R_N", "",
@@ -48,7 +48,7 @@ index e0ffa4b28324..ee8ca37f02d6 100644
  	"PRSNT_CPU0_N", "",
  
  	/* J0-J7 line 144-159 */
-@@ -1117,10 +1117,10 @@ &sgpiom0 {
+@@ -1111,10 +1111,10 @@ &sgpiom0 {
  	"PDB_ALERT_R_N", "",
  
  	/* L0-L7 line 176-191 */
@@ -64,5 +64,5 @@ index e0ffa4b28324..ee8ca37f02d6 100644
  	"CPU0_CORETYPE1", "",
  	"CPU0_CORETYPE2", "",
 -- 
-2.53.1-Meta
+2.56.1
 

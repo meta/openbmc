@@ -1,4 +1,4 @@
-From 4ba78d114a0f97237f878375111da68cbcda796d Mon Sep 17 00:00:00 2001
+From 4d2edbf7e56dd64c460d15196ad8df051a8b76a5 Mon Sep 17 00:00:00 2001
 From: Colin Huang <colin.huang2@amd.com>
 Date: Wed, 8 Apr 2026 15:44:47 +0800
 Subject: [PATCH] ARM: dts: aspeed: anacapa: evt2: add lpc_pcc device
@@ -14,10 +14,10 @@ Signed-off-by: Colin Huang <colin.huang2@amd.com>
  1 file changed, 10 insertions(+)
 
 diff --git a/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-anacapa-evt2.dts b/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-anacapa-evt2.dts
-index 6e1e51e6c3f2..855c3058fee2 100644
+index fc69243b409a..1e746a9a2cbb 100644
 --- a/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-anacapa-evt2.dts
 +++ b/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-anacapa-evt2.dts
-@@ -884,6 +884,16 @@ &lpc_ctrl {
+@@ -878,6 +878,16 @@ &lpc_ctrl {
  	status = "okay";
  };
  
@@ -35,5 +35,5 @@ index 6e1e51e6c3f2..855c3058fee2 100644
  	status = "okay";
  	pinctrl-names = "default";
 -- 
-2.53.1-Meta
+2.56.1
 

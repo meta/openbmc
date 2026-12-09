@@ -1,4 +1,4 @@
-From 9f6a6b38a572ec38852871b46667fc1e15d8459a Mon Sep 17 00:00:00 2001
+From 7d8b3ccdc294d98e349bd52527e1d8386c8b6ea9 Mon Sep 17 00:00:00 2001
 From: Unive Tien <unive.tien.wiwynn@gmail.com>
 Date: Tue, 17 Nov 2026 06:39:10 +0000
 Subject: [PATCH] fw-update: Make aborting on missing component index optional
@@ -20,10 +20,10 @@ on with component classification index 0, as before that commit.
  3 files changed, 36 insertions(+), 2 deletions(-)
 
 diff --git a/fw-update/device_updater.cpp b/fw-update/device_updater.cpp
-index 781c068..03657f9 100644
+index cf5c27c..6e6011b 100644
 --- a/fw-update/device_updater.cpp
 +++ b/fw-update/device_updater.cpp
-@@ -268,6 +268,7 @@ void DeviceUpdater::sendPassCompTableRequest(size_t offset)
+@@ -266,6 +266,7 @@ void DeviceUpdater::sendPassCompTableRequest(size_t offset)
      auto compInfoIter = compInfo.find(compKey);
      if (compInfoIter == compInfo.end())
      {
@@ -31,7 +31,7 @@ index 781c068..03657f9 100644
          updateManager->instanceIdDb.free(eid, instanceId);
          error(
              "Failed to find component classification '{CLASSIFICATION}' and identifier '{IDENTIFIER}' for endpoint ID '{EID}'",
-@@ -275,8 +276,18 @@ void DeviceUpdater::sendPassCompTableRequest(size_t offset)
+@@ -273,8 +274,18 @@ void DeviceUpdater::sendPassCompTableRequest(size_t offset)
              "EID", eid);
          updateManager->updateDeviceCompletion(eid, false);
          return;
@@ -51,7 +51,7 @@ index 781c068..03657f9 100644
      pkg::CompComparisonStamp compComparisonStamp =
          componentInfo.component_comparison_stamp;
      const auto& componentVersion = std::get<pkg::CompVersion>(componentTuple);
-@@ -402,6 +413,7 @@ void DeviceUpdater::sendUpdateComponentRequest(size_t offset)
+@@ -394,6 +405,7 @@ void DeviceUpdater::sendUpdateComponentRequest(size_t offset)
      auto compInfoIter = compInfo.find(compKey);
      if (compInfoIter == compInfo.end())
      {
@@ -59,7 +59,7 @@ index 781c068..03657f9 100644
          updateManager->instanceIdDb.free(eid, instanceId);
          error(
              "Failed to find component classification '{CLASSIFICATION}' and identifier '{IDENTIFIER}' for endpoint ID '{EID}'",
-@@ -409,8 +421,18 @@ void DeviceUpdater::sendUpdateComponentRequest(size_t offset)
+@@ -401,8 +413,18 @@ void DeviceUpdater::sendUpdateComponentRequest(size_t offset)
              "EID", eid);
          updateManager->updateDeviceCompletion(eid, false);
          return;
@@ -111,5 +111,5 @@ index c21bd97..366bf00 100644
 +    description: 'Abort the firmware update of an endpoint when a package component is not in its GetFirmwareParameters component table, instead of using component classification index 0.',
 +)
 -- 
-2.53.1-Meta
+2.56.1
 

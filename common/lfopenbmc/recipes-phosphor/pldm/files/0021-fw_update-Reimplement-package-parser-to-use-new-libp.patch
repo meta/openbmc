@@ -1,4 +1,4 @@
-From 0ebff2833039d84a4339e7080b7fe988fb6a72f9 Mon Sep 17 00:00:00 2001
+From 4a29823859d6f9a472d0b0145ffed69444342e9c Mon Sep 17 00:00:00 2001
 From: Rick Yazwinski <rickyaz@meta.com>
 Date: Fri, 27 Nov 2026 05:46:29 -0800
 Subject: [PATCH] fw_update: Reimplement package parser to use new libpldm API
@@ -31,7 +31,7 @@ Signed-off-by: Carter Chen <carter.chen.wiwynn@gmail.com>
  fw-update/manager.hpp                         |   4 +-
  fw-update/package_parser.cpp                  | 481 +++++++++---------
  fw-update/package_parser.hpp                  | 120 ++---
- fw-update/test/device_updater_test.cpp        | 105 ++--
+ fw-update/test/device_updater_test.cpp        | 115 +++--
  .../test/firmware_inventory_manager_test.cpp  |   6 +-
  fw-update/test/firmware_inventory_test.cpp    |   3 +-
  fw-update/test/inventory_manager_test.cpp     |   2 +-
@@ -39,7 +39,7 @@ Signed-off-by: Carter Chen <carter.chen.wiwynn@gmail.com>
  fw-update/test/update_manager_test.cpp        |  28 +-
  fw-update/update_manager.cpp                  | 337 ++++++++++--
  fw-update/update_manager.hpp                  |  46 +-
- 16 files changed, 1075 insertions(+), 631 deletions(-)
+ 16 files changed, 1080 insertions(+), 636 deletions(-)
 
 diff --git a/common/types.hpp b/common/types.hpp
 index 2aa220d..9759a80 100644
@@ -171,7 +171,7 @@ index 2a1e529..ba3e830 100644
      {}
  
 diff --git a/fw-update/device_updater.cpp b/fw-update/device_updater.cpp
-index 39b439d..781c068 100644
+index 5ce1971..db5f60f 100644
 --- a/fw-update/device_updater.cpp
 +++ b/fw-update/device_updater.cpp
 @@ -12,6 +12,9 @@
@@ -485,7 +485,7 @@ index 39b439d..781c068 100644
      }
  
      const auto dataBytes = length - padBytes;
-@@ -691,11 +679,8 @@ Response DeviceUpdater::requestFwData(const pldm_msg* request,
+@@ -688,11 +676,8 @@ Response DeviceUpdater::requestFwData(const pldm_msg* request,
  
      response.resize(sizeof(pldm_msg_hdr) + sizeof(completionCode) + length);
      responseMsg = new (response.data()) pldm_msg;
@@ -499,7 +499,7 @@ index 39b439d..781c068 100644
      rc = encode_request_firmware_data_resp(
          request->hdr.instance_id, completionCode, responseMsg,
          sizeof(completionCode));
-@@ -764,23 +749,22 @@ Response DeviceUpdater::transferComplete(const pldm_msg* request,
+@@ -761,23 +746,22 @@ Response DeviceUpdater::transferComplete(const pldm_msg* request,
          return response;
      }
  
@@ -528,7 +528,7 @@ index 39b439d..781c068 100644
              transferResult);
          events::generateTransferFailed(targetPath, pkgVersion);
          updateManager->updateDeviceCompletion(eid, false);
-@@ -827,10 +811,9 @@ Response DeviceUpdater::verifyComplete(const pldm_msg* request,
+@@ -824,10 +808,9 @@ Response DeviceUpdater::verifyComplete(const pldm_msg* request,
          return response;
      }
  
@@ -542,7 +542,7 @@ index 39b439d..781c068 100644
      if (componentIndex < progress.size())
      {
          progress[componentIndex].updateState(UpdateProgress::state::Verify);
-@@ -843,14 +826,14 @@ Response DeviceUpdater::verifyComplete(const pldm_msg* request,
+@@ -837,14 +820,14 @@ Response DeviceUpdater::verifyComplete(const pldm_msg* request,
      {
          info(
              "Component endpoint ID '{EID}' and version '{COMPONENT_VERSION}' verification complete.",
@@ -559,7 +559,7 @@ index 39b439d..781c068 100644
              verifyResult);
          events::generateVerificationFailed(targetPath, pkgVersion);
          updateManager->updateDeviceCompletion(eid, false);
-@@ -899,17 +882,16 @@ Response DeviceUpdater::applyComplete(const pldm_msg* request,
+@@ -893,17 +876,16 @@ Response DeviceUpdater::applyComplete(const pldm_msg* request,
          return response;
      }
  
@@ -581,17 +581,17 @@ index 39b439d..781c068 100644
          if (componentIndex < progress.size())
          {
              progress[componentIndex].updateState(UpdateProgress::state::Apply);
-@@ -950,7 +932,8 @@ Response DeviceUpdater::applyComplete(const pldm_msg* request,
+@@ -934,7 +916,8 @@ Response DeviceUpdater::applyComplete(const pldm_msg* request,
      {
          error(
              "Failed to apply component endpoint ID '{EID}' and version '{COMPONENT_VERSION}', error - {ERROR}",
 -            "EID", eid, "COMPONENT_VERSION", compVersion, "ERROR", applyResult);
 +            "EID", eid, "COMPONENT_VERSION", componentVersion, "ERROR",
 +            applyResult);
-         if (updateManager != nullptr)
-         {
-             events::generateActivateFailed(targetPath, pkgVersion);
-@@ -1137,8 +1120,6 @@ void DeviceUpdater::cancelUpdateComponent(
+         events::generateActivateFailed(targetPath, pkgVersion);
+         updateManager->updateDeviceCompletion(eid, false);
+         componentUpdateStatus[componentIndex] = ComponentUpdateStatus::Failed;
+@@ -1113,8 +1096,6 @@ void DeviceUpdater::cancelUpdateComponent(
          return;
      }
  
@@ -1495,7 +1495,7 @@ index a804ff4..5094307 100644
  } // namespace pkg
  
 diff --git a/fw-update/test/device_updater_test.cpp b/fw-update/test/device_updater_test.cpp
-index 085c87b..252c0d4 100644
+index 2772a9d..eb6030b 100644
 --- a/fw-update/test/device_updater_test.cpp
 +++ b/fw-update/test/device_updater_test.cpp
 @@ -11,7 +11,6 @@
@@ -1506,7 +1506,7 @@ index 085c87b..252c0d4 100644
  using namespace pldm;
  using namespace pldm::fw_update;
  
-@@ -42,48 +41,67 @@ class DeviceUpdaterTest : public testing::Test
+@@ -45,12 +44,27 @@ class DeviceUpdaterTest : public testing::Test
                                     0x15, 0x95, 0xF4, 0x48, 0x70, 0x1D, 0x49,
                                     0xD6, 0x75}}},
              {}};
@@ -1537,7 +1537,9 @@ index 085c87b..252c0d4 100644
      std::ifstream package;
      pkg::FirmwareDeviceIDRecord fwDeviceIDRecord;
      pkg::ComponentImageInfos compImageInfos;
-     ComponentInfo compInfo;
+@@ -60,37 +74,41 @@ class DeviceUpdaterTest : public testing::Test
+     requester::Handler<requester::Request> reqHandler;
+     TestUpdateManager updateManager;
  };
 -
  TEST_F(DeviceUpdaterTest, validatePackage)
@@ -1589,14 +1591,14 @@ index 085c87b..252c0d4 100644
  TEST_F(DeviceUpdaterTest, ReadPackage512B)
  {
 -    DeviceUpdater deviceUpdater(0, package, fwDeviceIDRecord, compImageInfos,
--                                compInfo, 512, nullptr);
+-                                compInfo, 512, &updateManager);
 -
 +    DeviceUpdater deviceUpdater(0, fwDeviceIDRecord, compImageInfos, compInfo,
-+                                512, nullptr);
++                                512, &updateManager);
      constexpr std::array<uint8_t, sizeof(pldm_msg_hdr) +
                                        sizeof(pldm_request_firmware_data_req)>
          reqFwDataReq{0x8A, 0x05, 0x15, 0x00, 0x00, 0x00,
-@@ -94,7 +112,6 @@ TEST_F(DeviceUpdaterTest, ReadPackage512B)
+@@ -101,7 +119,6 @@ TEST_F(DeviceUpdaterTest, ReadPackage512B)
      auto requestMsg = reinterpret_cast<const pldm_msg*>(reqFwDataReq.data());
      auto response = deviceUpdater.requestFwData(
          requestMsg, sizeof(pldm_request_firmware_data_req));
@@ -1604,7 +1606,7 @@ index 085c87b..252c0d4 100644
      EXPECT_EQ(response.size(),
                sizeof(pldm_msg_hdr) + sizeof(completionCode) + length);
      auto responeMsg = reinterpret_cast<const pldm_msg*>(response.data());
-@@ -103,7 +120,6 @@ TEST_F(DeviceUpdaterTest, ReadPackage512B)
+@@ -110,7 +127,6 @@ TEST_F(DeviceUpdaterTest, ReadPackage512B)
      EXPECT_EQ(responeMsg->hdr.type, PLDM_FWUP);
      EXPECT_EQ(responeMsg->hdr.command, PLDM_REQUEST_FIRMWARE_DATA);
      EXPECT_EQ(response[sizeof(pldm_msg_hdr)], completionCode);
@@ -1612,51 +1614,62 @@ index 085c87b..252c0d4 100644
      const std::vector<uint8_t> compFirst512B{
          0x0A, 0x05, 0x15, 0x00, 0x48, 0xD2, 0x1E, 0x80, 0x2E, 0x77, 0x71, 0x2C,
          0x8E, 0xE3, 0x1F, 0x6F, 0x30, 0x76, 0x65, 0x08, 0xB8, 0x1B, 0x4B, 0x03,
-@@ -154,8 +170,8 @@ TEST_F(DeviceUpdaterTest, ReadPackage512B)
+@@ -161,8 +177,8 @@ TEST_F(DeviceUpdaterTest, ReadPackage512B)
  
  TEST_F(DeviceUpdaterTest, UnhandledResponsesReportedToCaller)
  {
 -    DeviceUpdater deviceUpdater(0, package, fwDeviceIDRecord, compImageInfos,
--                                compInfo, 512, nullptr);
+-                                compInfo, 512, &updateManager);
 +    DeviceUpdater deviceUpdater(0, fwDeviceIDRecord, compImageInfos, compInfo,
-+                                512, nullptr);
++                                512, &updateManager);
  
      // A missing response cannot be handled, so the handlers report it to their
      // caller, which abandons the update with CancelUpdate.
-@@ -178,8 +194,8 @@ TEST_F(DeviceUpdaterTest, UnhandledResponsesReportedToCaller)
+@@ -185,8 +201,8 @@ TEST_F(DeviceUpdaterTest, UnhandledResponsesReportedToCaller)
  
  TEST_F(DeviceUpdaterTest, RejectWrappedOffsetBeforeComponent)
  {
 -    DeviceUpdater deviceUpdater(0, package, fwDeviceIDRecord, compImageInfos,
--                                compInfo, 512, nullptr);
+-                                compInfo, 512, &updateManager);
 +    DeviceUpdater deviceUpdater(0, fwDeviceIDRecord, compImageInfos, compInfo,
-+                                512, nullptr);
++                                512, &updateManager);
  
      // The component starts at byte 139. In the affected implementation,
      // compOffset + offset wraps to zero and offset + length wraps to 373.
-@@ -197,8 +213,8 @@ TEST_F(DeviceUpdaterTest, RejectWrappedOffsetBeforeComponent)
+@@ -204,8 +220,8 @@ TEST_F(DeviceUpdaterTest, RejectWrappedOffsetBeforeComponent)
  
  TEST_F(DeviceUpdaterTest, AllowBaselinePaddingAtComponentEnd)
  {
 -    DeviceUpdater deviceUpdater(0, package, fwDeviceIDRecord, compImageInfos,
--                                compInfo, 512, nullptr);
+-                                compInfo, 512, &updateManager);
 +    DeviceUpdater deviceUpdater(0, fwDeviceIDRecord, compImageInfos, compInfo,
-+                                512, nullptr);
++                                512, &updateManager);
  
      constexpr std::array<uint8_t, sizeof(pldm_msg_hdr) +
                                        sizeof(pldm_request_firmware_data_req)>
-@@ -217,8 +233,8 @@ TEST_F(DeviceUpdaterTest, AllowBaselinePaddingAtComponentEnd)
+@@ -224,8 +240,8 @@ TEST_F(DeviceUpdaterTest, AllowBaselinePaddingAtComponentEnd)
  
  TEST_F(DeviceUpdaterTest, RejectOffsetPastComponentEnd)
  {
 -    DeviceUpdater deviceUpdater(0, package, fwDeviceIDRecord, compImageInfos,
--                                compInfo, 512, nullptr);
+-                                compInfo, 512, &updateManager);
 +    DeviceUpdater deviceUpdater(0, fwDeviceIDRecord, compImageInfos, compInfo,
-+                                512, nullptr);
++                                512, &updateManager);
  
      constexpr std::array<uint8_t, sizeof(pldm_msg_hdr) +
                                        sizeof(pldm_request_firmware_data_req)>
-@@ -260,7 +276,7 @@ TEST_F(DeviceUpdaterTest, CompInfoOutlivesInventoryEntry)
+@@ -241,8 +257,8 @@ TEST_F(DeviceUpdaterTest, RejectOffsetPastComponentEnd)
+ 
+ TEST_F(DeviceUpdaterTest, RejectUnexpectedDeviceRequest)
+ {
+-    DeviceUpdater deviceUpdater(0, package, fwDeviceIDRecord, compImageInfos,
+-                                compInfo, 512, &updateManager);
++    DeviceUpdater deviceUpdater(0, fwDeviceIDRecord, compImageInfos, compInfo,
++                                512, &updateManager);
+ 
+     constexpr std::array<uint8_t, sizeof(pldm_msg_hdr)> request{
+         0x8A, 0x05, PLDM_REQUEST_UPDATE};
+@@ -261,7 +277,7 @@ TEST_F(DeviceUpdaterTest, CompInfoOutlivesInventoryEntry)
  
      // Bind to the map-owned entry, as UpdateManager::processStream does
      ComponentInfoMap componentInfoMap{{eid, compInfo}};
@@ -1665,18 +1678,38 @@ index 085c87b..252c0d4 100644
                                  componentInfoMap.at(eid), 512, &updateManager);
  
      // InventoryManager::removeFDs() erases the entry mid-update
-@@ -284,8 +300,8 @@ TEST_F(DeviceUpdaterTest, CompInfoOutlivesInventoryEntry)
+@@ -285,8 +301,8 @@ TEST_F(DeviceUpdaterTest, CompInfoOutlivesInventoryEntry)
  
  TEST_F(DeviceUpdaterTest, FullUpdateProgress)
  {
 -    DeviceUpdater deviceUpdater(0, package, fwDeviceIDRecord, compImageInfos,
--                                compInfo, 512, nullptr);
+-                                compInfo, 512, &updateManager);
 +    DeviceUpdater deviceUpdater(0, fwDeviceIDRecord, compImageInfos, compInfo,
-+                                512, nullptr);
++                                512, &updateManager);
  
      constexpr std::array<uint8_t, sizeof(pldm_msg_hdr) +
                                        sizeof(pldm_request_firmware_data_req)>
-@@ -401,3 +417,20 @@ TEST(UpdateProgress, RejectInvalidTransfers)
+@@ -334,8 +350,8 @@ TEST_F(DeviceUpdaterTest, FullUpdateProgress)
+ 
+ TEST_F(DeviceUpdaterTest, PaddedLastChunkCompletesTransferProgress)
+ {
+-    DeviceUpdater deviceUpdater(0, package, fwDeviceIDRecord, compImageInfos,
+-                                compInfo, 1024, &updateManager);
++    DeviceUpdater deviceUpdater(0, fwDeviceIDRecord, compImageInfos, compInfo,
++                                1024, &updateManager);
+ 
+     // Transfer the first 1000 bytes of the 1024-byte component.
+     constexpr std::array<uint8_t, sizeof(pldm_msg_hdr) +
+@@ -374,7 +390,7 @@ TEST_F(DeviceUpdaterTest, ActivationNotRequired)
+         std::chrono::milliseconds(100));
+     testing::StrictMock<TestUpdateManager> updateManager(event, reqHandler,
+                                                          instanceIdDb);
+-    DeviceUpdater deviceUpdater(eid, package, fwDeviceIDRecord, compImageInfos,
++    DeviceUpdater deviceUpdater(eid, fwDeviceIDRecord, compImageInfos,
+                                 compInfo, 512, &updateManager);
+ 
+     // A device that needs no activation completes the update successfully
+@@ -402,3 +418,20 @@ TEST(UpdateProgress, RejectInvalidTransfers)
      UpdateProgress empty(0);
      EXPECT_FALSE(empty.reportFwUpdate(0));
  }
@@ -1684,7 +1717,7 @@ index 085c87b..252c0d4 100644
 +TEST_F(DeviceUpdaterTest, RequestFwDataOffsetWraparound)
 +{
 +    DeviceUpdater deviceUpdater(0, fwDeviceIDRecord, compImageInfos, compInfo,
-+                                512, nullptr);
++                                512, &updateManager);
 +
 +    constexpr std::array<uint8_t, sizeof(pldm_msg_hdr) +
 +                                      sizeof(pldm_request_firmware_data_req)>
@@ -2757,5 +2790,5 @@ index 91b0d0c..b192fb9 100644
      std::unordered_map<mctp_eid_t, std::unique_ptr<DeviceUpdater>>
          deviceUpdaterMap;
 -- 
-2.53.1-Meta
+2.56.1
 

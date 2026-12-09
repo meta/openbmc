@@ -1,4 +1,4 @@
-From b4eb9a53dd27da0adc5c174fef5639c48fd1c4af Mon Sep 17 00:00:00 2001
+From 95ce21bc9eead28bd53d4ad69de44bea0995badf Mon Sep 17 00:00:00 2001
 From: Rex Fu <Rex.Fu@amd.com>
 Date: Fri, 26 Jun 2026 16:34:40 +0800
 Subject: [PATCH] arm: dts: anacapa: Rename left PDB presence pin
@@ -20,10 +20,10 @@ Signed-off-by: Rex Fu <Rex.Fu@amd.com>
  1 file changed, 1 insertion(+), 1 deletion(-)
 
 diff --git a/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-anacapa-evt2.dts b/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-anacapa-evt2.dts
-index 1723e86bfa5a..e0ffa4b28324 100644
+index 0d24dd0b84cb..dcccbffdfd66 100644
 --- a/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-anacapa-evt2.dts
 +++ b/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-anacapa-evt2.dts
-@@ -1092,7 +1092,7 @@ &sgpiom0 {
+@@ -1086,7 +1086,7 @@ &sgpiom0 {
  	"EAM2_BRD_PRSNT_R_L", "",
  	"EAM3_BRD_PRSNT_R_L", "",
  	"FM_TPM_PRSNT_R_N", "",
@@ -33,5 +33,5 @@ index 1723e86bfa5a..e0ffa4b28324 100644
  	"PRSNT_CPU0_N", "",
  
 -- 
-2.53.1-Meta
+2.56.1
 

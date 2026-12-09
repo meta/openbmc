@@ -1,4 +1,4 @@
-From 061c29afe2d4bc9291203b66d943f4335c866a45 Mon Sep 17 00:00:00 2001
+From d27ae3a72a75bd23812f366c72783b345e6f1c62 Mon Sep 17 00:00:00 2001
 From: Sora Su <baxiche@gmail.com>
 Date: Thu, 23 Oct 2025 14:18:22 +0800
 Subject: [PATCH] oem-meta: Add APML alert handler
@@ -15,14 +15,14 @@ Signed-off-by: Sora Su <baxiche@gmail.com>
 ---
  oem/meta/libpldmresponder/file_io.cpp         |  3 +
  .../file_io_type_apml_alert.cpp               | 95 +++++++++++++++++++
- .../file_io_type_apml_alert.hpp               | 36 ++++++++
+ .../file_io_type_apml_alert.hpp               | 36 +++++++
  oem/meta/libpldmresponder/meson.build         |  1 +
  4 files changed, 135 insertions(+)
  create mode 100644 oem/meta/libpldmresponder/file_io_type_apml_alert.cpp
  create mode 100644 oem/meta/libpldmresponder/file_io_type_apml_alert.hpp
 
 diff --git a/oem/meta/libpldmresponder/file_io.cpp b/oem/meta/libpldmresponder/file_io.cpp
-index 30705f486..b4400d8cb 100644
+index 30705f4..b4400d8 100644
 --- a/oem/meta/libpldmresponder/file_io.cpp
 +++ b/oem/meta/libpldmresponder/file_io.cpp
 @@ -1,5 +1,6 @@
@@ -43,7 +43,7 @@ index 30705f486..b4400d8cb 100644
          case FileIOType::CRASH_DUMP:
 diff --git a/oem/meta/libpldmresponder/file_io_type_apml_alert.cpp b/oem/meta/libpldmresponder/file_io_type_apml_alert.cpp
 new file mode 100644
-index 000000000..7645df1df
+index 0000000..7645df1
 --- /dev/null
 +++ b/oem/meta/libpldmresponder/file_io_type_apml_alert.cpp
 @@ -0,0 +1,95 @@
@@ -144,7 +144,7 @@ index 000000000..7645df1df
 +} // namespace pldm::responder::oem_meta
 diff --git a/oem/meta/libpldmresponder/file_io_type_apml_alert.hpp b/oem/meta/libpldmresponder/file_io_type_apml_alert.hpp
 new file mode 100644
-index 000000000..dd756531b
+index 0000000..dd75653
 --- /dev/null
 +++ b/oem/meta/libpldmresponder/file_io_type_apml_alert.hpp
 @@ -0,0 +1,36 @@
@@ -185,7 +185,7 @@ index 000000000..dd756531b
 +
 +} // namespace pldm::responder::oem_meta
 diff --git a/oem/meta/libpldmresponder/meson.build b/oem/meta/libpldmresponder/meson.build
-index fb5ba14fd..cff4ca735 100644
+index fb5ba14..cff4ca7 100644
 --- a/oem/meta/libpldmresponder/meson.build
 +++ b/oem/meta/libpldmresponder/meson.build
 @@ -1,5 +1,6 @@
@@ -195,3 +195,6 @@ index fb5ba14fd..cff4ca735 100644
      'file_io_type_bios_version.cpp',
      'file_io_type_crash_dump.cpp',
      'file_io_type_event_log.cpp',
+-- 
+2.56.1
+

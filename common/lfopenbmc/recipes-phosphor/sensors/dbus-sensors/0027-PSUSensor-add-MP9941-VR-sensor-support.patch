@@ -1,4 +1,4 @@
-From d26370095df5f2a5c7814ee31c29d3fea302da0b Mon Sep 17 00:00:00 2001
+From df4619ea5ef1757023a028ec22ce47c89b543565 Mon Sep 17 00:00:00 2001
 From: Kyle Hsieh <Kyle.Hsieh@quantatw.com>
 Date: Fri, 18 Sep 2026 10:18:10 +0800
 Subject: [PATCH] PSUSensor: add MP9941 VR sensor support
@@ -15,10 +15,10 @@ Signed-off-by: Kyle Hsieh <Kyle.Hsieh@quantatw.com>
  1 file changed, 1 insertion(+)
 
 diff --git a/src/psu/PSUSensorMain.cpp b/src/psu/PSUSensorMain.cpp
-index 9b657f0..4b5cb9a 100644
+index f9152a2..027c842 100644
 --- a/src/psu/PSUSensorMain.cpp
 +++ b/src/psu/PSUSensorMain.cpp
-@@ -138,6 +138,7 @@ static constexpr auto sensorTypes = std::to_array<
+@@ -139,6 +139,7 @@ static constexpr auto sensorTypes = std::to_array<
      {"MP5926", I2CDeviceType{"mp5926", true}},
      {"MP5990", I2CDeviceType{"mp5990", true}},
      {"MP5998", I2CDeviceType{"mp5998", true}},
@@ -27,5 +27,5 @@ index 9b657f0..4b5cb9a 100644
      {"MP29612", I2CDeviceType{"mp29612", true}},
      {"MPQ82D00", I2CDeviceType{"mpq82d00", true}},
 -- 
-2.53.0-Meta
+2.53.1-Meta
 

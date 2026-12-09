@@ -1,4 +1,4 @@
-From fb2bb63857862e9d6f9faef5c4bf8a466f970444 Mon Sep 17 00:00:00 2001
+From 114a592327666cd06f5373d936c305e28e334f85 Mon Sep 17 00:00:00 2001
 From: Colin Huang <colin.huang2@amd.com>
 Date: Wed, 8 Apr 2026 15:50:49 +0800
 Subject: [PATCH] ARM: dts: aspeed: anacapa: evt2: config ncsi device
@@ -15,10 +15,10 @@ Signed-off-by: Colin Huang <colin.huang2@amd.com>
  1 file changed, 2 insertions(+)
 
 diff --git a/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-anacapa-evt2.dts b/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-anacapa-evt2.dts
-index 855c3058fee2..4372a01e85bd 100644
+index 1e746a9a2cbb..c5d582542268 100644
 --- a/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-anacapa-evt2.dts
 +++ b/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-anacapa-evt2.dts
-@@ -899,6 +899,8 @@ &mac2 {
+@@ -893,6 +893,8 @@ &mac2 {
  	pinctrl-names = "default";
  	pinctrl-0 = <&pinctrl_ncsi3_default>;
  	use-ncsi;
@@ -28,5 +28,5 @@ index 855c3058fee2..4372a01e85bd 100644
  
  &sgpiom0 {
 -- 
-2.53.1-Meta
+2.56.1
 

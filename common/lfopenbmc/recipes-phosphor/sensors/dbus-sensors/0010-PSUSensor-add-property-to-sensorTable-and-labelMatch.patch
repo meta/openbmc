@@ -1,4 +1,4 @@
-From 137a3c9ea416187b75c476ef5032e46c2c01bb5b Mon Sep 17 00:00:00 2001
+From 9434bb44ff9c3c30e9f583dc75e5be4752afcf00 Mon Sep 17 00:00:00 2001
 From: Andy-Hsu-wiwynn <andy.hsu.wiwynn@gmail.com>
 Date: Fri, 15 Aug 2025 15:44:31 +0800
 Subject: [PATCH] PSUSensor:add property to sensorTable and labelMatch
@@ -21,10 +21,10 @@ Signed-off-by: Andy Hsu <andy.hsu.wiwynn@gmail.com>
  1 file changed, 4 insertions(+), 1 deletion(-)
 
 diff --git a/src/psu/PSUSensorMain.cpp b/src/psu/PSUSensorMain.cpp
-index bd4b525..a37457a 100644
+index 8cfdff4..1f178ee 100644
 --- a/src/psu/PSUSensorMain.cpp
 +++ b/src/psu/PSUSensorMain.cpp
-@@ -195,8 +195,9 @@ struct SensorUnit
+@@ -196,8 +196,9 @@ struct SensorUnit
      auto operator<=>(const SensorUnit&) const = default;
  };
  
@@ -35,7 +35,7 @@ index bd4b525..a37457a 100644
      {"fan", sensor_paths::unitRPMs},
      {"in", sensor_paths::unitVolts},
      {"power", sensor_paths::unitWatts},
-@@ -208,6 +209,8 @@ constexpr static auto labelMatch = std::to_array<PSUProperty>({
+@@ -209,6 +210,8 @@ constexpr static auto labelMatch = std::to_array<PSUProperty>({
      {"curr", "Output Current", 255, 0, 3, 0},
      {"fan", "Fan Speed ", 30000, 0, 0, 0},
      {"iin", "Input Current", 20, 0, 3, 0},
@@ -45,5 +45,5 @@ index bd4b525..a37457a 100644
      {"in", "Output Voltage", 255, 0, 3, 0},
      {"iout", "Output Current", 255, 0, 3, 0},
 -- 
-2.53.0-Meta
+2.53.1-Meta
 

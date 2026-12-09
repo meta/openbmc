@@ -1,4 +1,4 @@
-From fbd2f78921a376fecd7b3565278a688719ead62b Mon Sep 17 00:00:00 2001
+From d9b7fa123239373fd46526a55193f18d0ffbfe33 Mon Sep 17 00:00:00 2001
 From: Kyle Hsieh <Kyle.Hsieh@quantatw.com>
 Date: Tue, 12 May 2026 17:19:05 +0800
 Subject: [PATCH] dbus-sensors: implement in-place threshold updates to
@@ -348,10 +348,10 @@ index 616c253..2d9f40f 100644
                          {
                              sensor = nullptr;
 diff --git a/src/psu/PSUSensorMain.cpp b/src/psu/PSUSensorMain.cpp
-index a085685..f8bc41d 100644
+index e1c55c7..e8eeca1 100644
 --- a/src/psu/PSUSensorMain.cpp
 +++ b/src/psu/PSUSensorMain.cpp
-@@ -1399,6 +1399,27 @@ static void createSensorsCallback(
+@@ -1400,6 +1400,27 @@ static void createSensorsCallback(
              // destruct existing one first if already created
  
              auto& sensor = sensors[sensorName];
@@ -380,5 +380,5 @@ index a085685..f8bc41d 100644
              {
                  sensor = nullptr;
 -- 
-2.53.0-Meta
+2.53.1-Meta
 

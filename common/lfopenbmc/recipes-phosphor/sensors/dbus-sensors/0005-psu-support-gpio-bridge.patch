@@ -1,4 +1,4 @@
-From 612269eb6d21ecdf4cb014f2826a45b56c7437ed Mon Sep 17 00:00:00 2001
+From 5ab7a69e52191ccb72accf6999c517192cff4b9d Mon Sep 17 00:00:00 2001
 From: Peter Yin <peter.yin@quantatw.com>
 Date: Mon, 19 May 2025 15:12:23 +0800
 Subject: [PATCH] psu: support gpio bridge
@@ -231,7 +231,7 @@ index b84e1ee..f758470 100644
      boost::asio::random_access_file inputDev;
      boost::asio::steady_timer waitTimer;
 diff --git a/src/psu/PSUSensorMain.cpp b/src/psu/PSUSensorMain.cpp
-index e22fec8..bd4b525 100644
+index 2d484db..8cfdff4 100644
 --- a/src/psu/PSUSensorMain.cpp
 +++ b/src/psu/PSUSensorMain.cpp
 @@ -31,6 +31,7 @@
@@ -258,7 +258,7 @@ index e22fec8..bd4b525 100644
  
  static constexpr auto sensorTypes = std::to_array<
      std::pair<std::string_view, I2CDeviceType>>({
-@@ -386,6 +389,61 @@ static void checkPWMSensor(
+@@ -387,6 +390,61 @@ static void checkPWMSensor(
          name, pwmPathStr, dbusConnection, objectServer, objPath, "PSU");
  }
  
@@ -320,7 +320,7 @@ index e22fec8..bd4b525 100644
  static void createSensorsCallback(
      boost::asio::io_context& io, sdbusplus::asio::object_server& objectServer,
      std::shared_ptr<sdbusplus::asio::connection>& dbusConnection,
-@@ -817,7 +875,6 @@ static void createSensorsCallback(
+@@ -818,7 +876,6 @@ static void createSensorsCallback(
                      "LABEL", labelHead);
                  continue;
              }
@@ -328,7 +328,7 @@ index e22fec8..bd4b525 100644
              // Protect the hardcoded labelMatch list from changes,
              // by making a copy and modifying that instead.
              // Avoid bleedthrough of one device's customizations to
-@@ -1146,12 +1203,15 @@ static void createSensorsCallback(
+@@ -1147,12 +1204,15 @@ static void createSensorsCallback(
              }
              else
              {
@@ -358,5 +358,5 @@ index abcdfe8..3680cac 100644
      include_directories: src_inc,
      install: true,
 -- 
-2.53.0-Meta
+2.53.1-Meta
 

@@ -1,4 +1,4 @@
-From 25ca18166f94cd0497ff8e743808f61a526ed5e8 Mon Sep 17 00:00:00 2001
+From ad43028472ff414c97f327edcb474cfaeb141817 Mon Sep 17 00:00:00 2001
 From: P Arun Kumar Reddy <arunpapannagari23@gmail.com>
 Date: Fri, 9 Oct 2026 14:46:49 +0530
 Subject: [PATCH] fw-update: drop responses for a released DeviceUpdater
@@ -43,7 +43,7 @@ Signed-off-by: P Arun Kumar Reddy <arunpapannagari23@gmail.com>
  3 files changed, 171 insertions(+), 27 deletions(-)
 
 diff --git a/fw-update/device_updater.cpp b/fw-update/device_updater.cpp
-index 03657f9..4cf8b99 100644
+index db5f60f..cf5c27c 100644
 --- a/fw-update/device_updater.cpp
 +++ b/fw-update/device_updater.cpp
 @@ -175,9 +175,7 @@ void DeviceUpdater::startFwUpdateFlow()
@@ -57,7 +57,7 @@ index 03657f9..4cf8b99 100644
      if (rc)
      {
          // Handle error scenario
-@@ -318,13 +316,7 @@ void DeviceUpdater::sendPassCompTableRequest(size_t offset)
+@@ -307,13 +305,7 @@ void DeviceUpdater::sendPassCompTableRequest(size_t offset)
  
      rc = updateManager->handler.registerRequest(
          eid, instanceId, PLDM_FWUP, PLDM_PASS_COMPONENT_TABLE,
@@ -72,7 +72,7 @@ index 03657f9..4cf8b99 100644
      if (rc)
      {
          // Handle error scenario
-@@ -466,12 +458,7 @@ void DeviceUpdater::sendUpdateComponentRequest(size_t offset)
+@@ -444,12 +436,7 @@ void DeviceUpdater::sendUpdateComponentRequest(size_t offset)
  
      rc = updateManager->handler.registerRequest(
          eid, instanceId, PLDM_FWUP, PLDM_UPDATE_COMPONENT, std::move(request),
@@ -86,7 +86,7 @@ index 03657f9..4cf8b99 100644
      if (rc)
      {
          // Handle error scenario
-@@ -1006,9 +993,7 @@ void DeviceUpdater::sendActivateFirmwareRequest()
+@@ -965,9 +952,7 @@ void DeviceUpdater::sendActivateFirmwareRequest()
  
      rc = updateManager->handler.registerRequest(
          eid, instanceId, PLDM_FWUP, PLDM_ACTIVATE_FIRMWARE, std::move(request),
@@ -97,7 +97,7 @@ index 03657f9..4cf8b99 100644
      if (rc)
      {
          error(
-@@ -1098,10 +1083,7 @@ void DeviceUpdater::sendCancelUpdateComponentRequest()
+@@ -1052,10 +1037,7 @@ void DeviceUpdater::sendCancelUpdateComponentRequest()
  
      rc = updateManager->handler.registerRequest(
          eid, instanceId, PLDM_FWUP, PLDM_CANCEL_UPDATE_COMPONENT,
@@ -109,7 +109,7 @@ index 03657f9..4cf8b99 100644
      if (rc)
      {
          error(
-@@ -1215,9 +1197,7 @@ void DeviceUpdater::sendCancelUpdateRequest()
+@@ -1169,9 +1151,7 @@ void DeviceUpdater::sendCancelUpdateRequest()
  
      rc = updateManager->handler.registerRequest(
          eid, instanceId, PLDM_FWUP, PLDM_CANCEL_UPDATE, std::move(request),
@@ -209,7 +209,7 @@ index 7698b03..a6ff7c7 100644
       * @brief Whether this device has gone through application. Needed because
       *        UpdateProgress handles each component but application happens at
 diff --git a/fw-update/test/device_updater_test.cpp b/fw-update/test/device_updater_test.cpp
-index 252c0d4..0d13635 100644
+index eb6030b..ccb2f3c 100644
 --- a/fw-update/test/device_updater_test.cpp
 +++ b/fw-update/test/device_updater_test.cpp
 @@ -8,6 +8,9 @@
@@ -222,7 +222,7 @@ index 252c0d4..0d13635 100644
  
  #include <gmock/gmock.h>
  #include <gtest/gtest.h>
-@@ -60,6 +63,24 @@ class DeviceUpdaterTest : public testing::Test
+@@ -63,6 +66,24 @@ class DeviceUpdaterTest : public testing::Test
                                      "VersionString3");
          compInfo = {{std::make_pair(10, 100), 1}};
      }
@@ -247,7 +247,7 @@ index 252c0d4..0d13635 100644
      int fd = -1;
      std::vector<uint8_t> compImage;
      std::ifstream package;
-@@ -434,3 +455,95 @@ TEST_F(DeviceUpdaterTest, RequestFwDataOffsetWraparound)
+@@ -435,3 +456,95 @@ TEST_F(DeviceUpdaterTest, RequestFwDataOffsetWraparound)
      EXPECT_EQ(response.size(), sizeof(pldm_msg_hdr) + sizeof(uint8_t));
      EXPECT_EQ(response[sizeof(pldm_msg_hdr)], PLDM_FWUP_DATA_OUT_OF_RANGE);
  }
@@ -343,3 +343,6 @@ index 252c0d4..0d13635 100644
 +static_assert(!std::is_move_constructible_v<DeviceUpdater>);
 +static_assert(!std::is_copy_assignable_v<DeviceUpdater>);
 +static_assert(!std::is_move_assignable_v<DeviceUpdater>);
+-- 
+2.56.1
+

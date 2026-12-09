@@ -1,4 +1,4 @@
-From 356bcdb2b20b83472a241eeae00417d287e4a33a Mon Sep 17 00:00:00 2001
+From 454f118675d77962622e331bd180947fc6c0bae1 Mon Sep 17 00:00:00 2001
 From: Fred Chen <Fred.Chen@quantatw.com>
 Date: Thu, 23 Jul 2026 20:03:45 +0800
 Subject: [PATCH] PSUSensor: add ADI MAX20912 and MAX20916 support
@@ -24,10 +24,10 @@ Signed-off-by: Fred Chen <Fred.Chen@quantatw.com>
  1 file changed, 2 insertions(+)
 
 diff --git a/src/psu/PSUSensorMain.cpp b/src/psu/PSUSensorMain.cpp
-index f8bc41d..c9c45f9 100644
+index e8eeca1..b65cade 100644
 --- a/src/psu/PSUSensorMain.cpp
 +++ b/src/psu/PSUSensorMain.cpp
-@@ -122,6 +122,8 @@ static constexpr auto sensorTypes = std::to_array<
+@@ -123,6 +123,8 @@ static constexpr auto sensorTypes = std::to_array<
      {"MAX20730", I2CDeviceType{"max20730", true}},
      {"MAX20734", I2CDeviceType{"max20734", true}},
      {"MAX20796", I2CDeviceType{"max20796", true}},
@@ -37,5 +37,5 @@ index f8bc41d..c9c45f9 100644
      {"MP2856", I2CDeviceType{"mp2856", true}},
      {"MP2857", I2CDeviceType{"mp2857", true}},
 -- 
-2.53.0-Meta
+2.53.1-Meta
 

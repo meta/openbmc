@@ -1,4 +1,4 @@
-From 152f9b6c1fd6a0c4dfbfebbb322b405e26cc4899 Mon Sep 17 00:00:00 2001
+From 95e4d9d94d538adf5e96e8c6a3b3a87a8309f62c Mon Sep 17 00:00:00 2001
 From: Peter Yin <peter.yin@quantatw.com>
 Date: Thu, 23 Jan 2025 14:27:45 +0800
 Subject: [PATCH] psusensors: fixed multiple power state issue
@@ -17,10 +17,10 @@ Signed-off-by: Peter Yin <peter.yin@quantatw.com>
  1 file changed, 4 insertions(+)
 
 diff --git a/src/psu/PSUSensorMain.cpp b/src/psu/PSUSensorMain.cpp
-index 2167700..e22fec8 100644
+index 428fda7..2d484db 100644
 --- a/src/psu/PSUSensorMain.cpp
 +++ b/src/psu/PSUSensorMain.cpp
-@@ -941,6 +941,10 @@ static void createSensorsCallback(
+@@ -942,6 +942,10 @@ static void createSensorsCallback(
                                                      findPowerState->second);
                  setReadState(powerState, readState);
              }
@@ -32,5 +32,5 @@ index 2167700..e22fec8 100644
              {
                  lg2::error("Min must be less than Max");
 -- 
-2.53.0-Meta
+2.53.1-Meta
 

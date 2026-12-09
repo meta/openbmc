@@ -1,4 +1,4 @@
-From 07d1a280b1df3e588e4c0a2817a074c4e869bd95 Mon Sep 17 00:00:00 2001
+From a5d8739ea35fe292c945403aef60f26a59367901 Mon Sep 17 00:00:00 2001
 From: Zane Li <zane.li.wiwynn@gmail.com>
 Date: Wed, 18 Nov 2026 07:03:35 +0000
 Subject: [PATCH] storage: Use contained_by association for Drive chassis link
@@ -117,10 +117,10 @@ Signed-off-by: Zane Li <zane.li.wiwynn@gmail.com>
  1 file changed, 55 insertions(+), 6 deletions(-)
 
 diff --git a/redfish-core/lib/storage_chassis.hpp b/redfish-core/lib/storage_chassis.hpp
-index 7fb45b97..f3528ad2 100644
+index 1cee4c2d..8f59bf20 100644
 --- a/redfish-core/lib/storage_chassis.hpp
 +++ b/redfish-core/lib/storage_chassis.hpp
-@@ -316,6 +316,60 @@ inline void addAllDriveInfo(const std::shared_ptr<bmcweb::AsyncResp>& asyncResp,
+@@ -315,6 +315,60 @@ inline void addAllDriveInfo(const std::shared_ptr<bmcweb::AsyncResp>& asyncResp,
      }
  }
  
@@ -181,7 +181,7 @@ index 7fb45b97..f3528ad2 100644
  inline void afterGetSubtreeSystemsStorageDrive(
      const std::shared_ptr<bmcweb::AsyncResp>& asyncResp,
      const std::string& driveId, const boost::system::error_code& ec,
-@@ -360,12 +414,7 @@ inline void afterGetSubtreeSystemsStorageDrive(
+@@ -359,12 +413,7 @@ inline void afterGetSubtreeSystemsStorageDrive(
  
      name_utils::getPrettyName(asyncResp, connectionNames, path, driveId);
  
@@ -196,5 +196,5 @@ index 7fb45b97..f3528ad2 100644
      // default it to Enabled
      asyncResp->res.jsonValue["Status"]["State"] = resource::State::Enabled;
 -- 
-2.43.0
+2.53.1-Meta
 

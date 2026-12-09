@@ -1,4 +1,4 @@
-From fd09d12c9516cae0b52674526f6e92cf2a0b26b9 Mon Sep 17 00:00:00 2001
+From 5002c61fffe2cea1b3a008ad0b097d0f34f60b46 Mon Sep 17 00:00:00 2001
 From: Cosmo Chou <cosmo.chou@quantatw.com>
 Date: Wed, 24 Sep 2025 11:35:31 +0800
 Subject: [PATCH] psusensor: skip sensor reads during firmware updates
@@ -296,7 +296,7 @@ index f758470..8599826 100644
      static constexpr size_t warnAfterErrorCount = 10;
  
 diff --git a/src/psu/PSUSensorMain.cpp b/src/psu/PSUSensorMain.cpp
-index a37457a..6dfb57d 100644
+index 1f178ee..3f18991 100644
 --- a/src/psu/PSUSensorMain.cpp
 +++ b/src/psu/PSUSensorMain.cpp
 @@ -61,6 +61,7 @@
@@ -307,7 +307,7 @@ index a37457a..6dfb57d 100644
  #include <utility>
  #include <variant>
  #include <vector>
-@@ -181,6 +182,21 @@ struct DevParams
+@@ -182,6 +183,21 @@ struct DevParams
      std::string_view nameRegEx;
  };
  
@@ -329,7 +329,7 @@ index a37457a..6dfb57d 100644
  static boost::container::flat_map<std::string, std::shared_ptr<PSUSensor>>
      sensors;
  static boost::container::flat_map<std::string, std::unique_ptr<PSUCombineEvent>>
-@@ -243,6 +259,18 @@ constexpr static auto devParamMap =
+@@ -244,6 +260,18 @@ constexpr static auto devParamMap =
           {DevTypes::IIO,
            {2, R"(\w+_(raw|input)$)", "^(in|out)_([A-Za-z]+)[0-9]*_"}}});
  
@@ -348,7 +348,7 @@ index a37457a..6dfb57d 100644
  // Function CheckEvent will check each attribute from eventMatch table in the
  // sysfs. If the attributes exists in sysfs, then store the complete path
  // of the attribute into eventPathList.
-@@ -392,6 +420,118 @@ static void checkPWMSensor(
+@@ -393,6 +421,118 @@ static void checkPWMSensor(
          name, pwmPathStr, dbusConnection, objectServer, objPath, "PSU");
  }
  
@@ -467,7 +467,7 @@ index a37457a..6dfb57d 100644
  std::optional<BridgeGpio> parseBridgeGpioFromConfig(
      const SensorData& sensorData, const std::string* label)
  {
-@@ -460,6 +600,41 @@ static void createSensorsCallback(
+@@ -461,6 +601,41 @@ static void createSensorsCallback(
  
      auto devices = instantiateDevices(sensorConfigs, sensors, sensorTypes);
  
@@ -509,7 +509,7 @@ index a37457a..6dfb57d 100644
      std::vector<std::filesystem::path> pmbusPaths;
      findFiles(std::filesystem::path("/sys/bus/iio/devices"), "name",
                pmbusPaths);
-@@ -689,6 +864,20 @@ static void createSensorsCallback(
+@@ -690,6 +865,20 @@ static void createSensorsCallback(
              findPSUName = baseConfig->find("Name" + std::to_string(i++));
          } while (findPSUName != baseConfig->end());
  
@@ -530,7 +530,7 @@ index a37457a..6dfb57d 100644
          std::vector<std::filesystem::path> sensorPaths;
          const auto* param = std::find_if(
              devParamMap.begin(), devParamMap.end(),
-@@ -1215,6 +1404,16 @@ static void createSensorsCallback(
+@@ -1216,6 +1405,16 @@ static void createSensorsCallback(
                      readState, sensorUnits, factor, maxReading, minReading,
                      sensorOffset, labelHead, thresholdConfSize, pollRate,
                      i2cDev, std::move(bridgeGpio));
@@ -547,7 +547,7 @@ index a37457a..6dfb57d 100644
                  sensors[sensorName]->setupRead();
                  ++numCreated;
                  lg2::debug("Created '{NUM}' sensors so far", "NUM", numCreated);
-@@ -1229,7 +1428,7 @@ static void createSensorsCallback(
+@@ -1230,7 +1429,7 @@ static void createSensorsCallback(
                  std::make_unique<PSUCombineEvent>(
                      objectServer, dbusConnection, io, *psuName, readState,
                      eventPathList, groupEventPathList, "OperationalStatus",
@@ -556,7 +556,7 @@ index a37457a..6dfb57d 100644
          }
      }
  
-@@ -1318,11 +1517,15 @@ void createSensors(
+@@ -1319,11 +1518,15 @@ void createSensors(
                                    sensorConfigs, sensorsChanged, activateOnly);
          });
      std::vector<std::string_view> types;
@@ -573,7 +573,7 @@ index a37457a..6dfb57d 100644
      getter->getConfiguration(types);
  }
  
-@@ -1449,8 +1652,18 @@ int main()
+@@ -1450,8 +1653,18 @@ int main()
              });
          };
  
@@ -593,7 +593,7 @@ index a37457a..6dfb57d 100644
  
      matches.emplace_back(std::make_unique<sdbusplus::match>(
          static_cast<sdbusplus::bus_t&>(*systemBus),
-@@ -1461,6 +1674,9 @@ int main()
+@@ -1462,6 +1675,9 @@ int main()
  
      getPresentCpus(systemBus);
  
@@ -604,5 +604,5 @@ index a37457a..6dfb57d 100644
      io.run();
  }
 -- 
-2.53.0-Meta
+2.53.1-Meta
 

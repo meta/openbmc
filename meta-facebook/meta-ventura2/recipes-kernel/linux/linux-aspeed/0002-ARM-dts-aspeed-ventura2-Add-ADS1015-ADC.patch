@@ -1,0 +1,41 @@
+From 8bd569920d17c7b95535ead33481fc2235334024 Mon Sep 17 00:00:00 2001
+From: Kyle Hsieh <Kyle.Hsieh@quantatw.com>
+Date: Fri, 6 Nov 2026 11:01:50 +0800
+Subject: [PATCH 2/2] ARM: dts: aspeed: ventura2: Add ADS1015 ADC
+
+Backport the ADS1015 portion of the Ventura2 follow-up series
+submitted upstream:
+ - Add the ADS1015 ADC on I2C bus 10.
+
+The rest of that series (LTC2305 ADCs and iio-hwmon channels,
+COMe presence GPIO, USB-UART bridge reset GPIOs, 88E1512 PHY
+reset GPIO) is already upstream, so it is not repeated here.
+
+lore link: https://lore.kernel.org/all/20261111-ventura2-dts-update-v2-0-bce5b5dafc1f@gmail.com/
+
+Signed-off-by: Kyle Hsieh <Kyle.Hsieh@quantatw.com>
+---
+ arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-ventura2.dts | 7 +++++++
+ 1 file changed, 7 insertions(+)
+
+diff --git a/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-ventura2.dts b/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-ventura2.dts
+index d4e9c88321ba..1d531b8a0197 100644
+--- a/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-ventura2.dts
++++ b/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-ventura2.dts
+@@ -2430,6 +2430,13 @@ power-monitor@44 {
+ 		shunt-resistor-micro-ohms = <500>;
+ 	};
+ 
++	adc@48 {
++		compatible = "ti,ads1015";
++		reg = <0x48>;
++		#address-cells = <1>;
++		#size-cells = <0>;
++	};
++
+ 	gpio@64 {
+ 		compatible = "nxp,pca9555";
+ 		reg = <0x64>;
+-- 
+2.56.1
+

@@ -1,4 +1,4 @@
-From 5213dc5ace018b7f04a27e4fb2664896b3fd6495 Mon Sep 17 00:00:00 2001
+From dd4638c5ff06d4db55e3d02b5d2869b6dce29c68 Mon Sep 17 00:00:00 2001
 From: Bright Cheng <bright_cheng@wiwynn.com>
 Date: Mon, 26 Aug 2024 11:37:53 +0800
 Subject: [PATCH] Utils: support powerState for multi-node system
@@ -1013,10 +1013,10 @@ index 8599826..42d4800 100644
  
  struct PSUProperty
 diff --git a/src/psu/PSUSensorMain.cpp b/src/psu/PSUSensorMain.cpp
-index a7810aa..fd063be 100644
+index 191198f..e3acfc6 100644
 --- a/src/psu/PSUSensorMain.cpp
 +++ b/src/psu/PSUSensorMain.cpp
-@@ -863,6 +863,7 @@ static void createSensorsCallback(
+@@ -864,6 +864,7 @@ static void createSensorsCallback(
          checkGroupEvent(directory.string(), groupEventPathList);
  
          PowerState readState = getPowerState(*baseConfig);
@@ -1024,7 +1024,7 @@ index a7810aa..fd063be 100644
  
          /* Check if there are more sensors in the same interface */
          int i = 1;
-@@ -1448,7 +1449,7 @@ static void createSensorsCallback(
+@@ -1449,7 +1450,7 @@ static void createSensorsCallback(
                      sensorName, std::move(sensorThresholds), *interfacePath,
                      readState, sensorUnits, factor, maxReading, minReading,
                      sensorOffset, labelHead, thresholdConfSize, pollRate,
@@ -1033,7 +1033,7 @@ index a7810aa..fd063be 100644
  
                  if (fwName != nullptr)
                  {
-@@ -1574,6 +1575,33 @@ void createSensors(
+@@ -1575,6 +1576,33 @@ void createSensors(
      getter->getConfiguration(types);
  }
  
@@ -1067,7 +1067,7 @@ index a7810aa..fd063be 100644
  int main()
  {
      boost::asio::io_context io;
-@@ -1586,12 +1614,10 @@ int main()
+@@ -1587,12 +1615,10 @@ int main()
      auto sensorsChanged =
          std::make_shared<boost::container::flat_set<std::string>>();
  
@@ -1122,5 +1122,5 @@ index 216c4d6..5bdbacc 100644
  
      void markFunctional(bool isFunctional)
 -- 
-2.53.0-Meta
+2.53.1-Meta
 

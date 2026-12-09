@@ -1,4 +1,4 @@
-From 79d084f075e553636a2f1b4c10be25b4bbe404da Mon Sep 17 00:00:00 2001
+From 3f392051cd636d06462643300904bc76af4558ae Mon Sep 17 00:00:00 2001
 From: KayYCHuang-wiwynn <kay.yc.huang.wiwynn@gmail.com>
 Date: Mon, 17 Mar 2025 02:25:46 +0000
 Subject: [PATCH] meta-facebook: yosemite4: Disable in2_alarm event
@@ -39,10 +39,10 @@ index c8a8d34..b87ed5f 100644
 +    description: 'Disable in2_alarm event.',
 +)
 diff --git a/src/psu/PSUSensorMain.cpp b/src/psu/PSUSensorMain.cpp
-index 6dfb57d..85bf392 100644
+index 3f18991..9ceeb86 100644
 --- a/src/psu/PSUSensorMain.cpp
 +++ b/src/psu/PSUSensorMain.cpp
-@@ -245,7 +245,9 @@ constexpr static auto labelMatch = std::to_array<PSUProperty>({
+@@ -246,7 +246,9 @@ constexpr static auto labelMatch = std::to_array<PSUProperty>({
  });
  
  const static EventPathList eventMatch{{"PredictiveFailure", {"power1_alarm"}},
@@ -53,5 +53,5 @@ index 6dfb57d..85bf392 100644
                                        {"ConfigureError", {"in1_fault"}}};
  const static EventPathList limitEventMatch{
 -- 
-2.53.0-Meta
+2.53.1-Meta
 

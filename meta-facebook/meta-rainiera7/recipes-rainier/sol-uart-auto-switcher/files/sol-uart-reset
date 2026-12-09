@@ -1,0 +1,62 @@
+#!/bin/bash
+# Execute warm/POR GPIO operations and publish their results to the UART policy.
+# Record control state in every mode for subsequent initialization and recovery.
+set -uo pipefail
+# shellcheck source=meta-facebook/meta-rainiera7/recipes-rainier/sol-uart-auto-switcher/files/sol-uart-common.sh
+source "${SOL_UART_LIBDIR:-/usr/libexec/sol-uart-auto-switcher}/sol-uart-common.sh"
+# shellcheck source=meta-facebook/recipes-fb/obmc_functions/files/fb-common-functions
+source "$SOL_FB"
+
+notify() {
+    if ! sol_event "$source_name" "$1"; then
+        sol_log WARNING "UART notification/routing failed; continuing necessary reset control ($source_name:$1)"
+    fi
+}
+write_level() {
+    local level=$1 phase
+    if [[ $source_name == warm ]]; then
+        [[ $level == 1 ]] && phase=asserted || phase=released
+    else
+        [[ $level == 0 ]] && phase=asserted || phase=released
+    fi
+    [[ $phase == released ]] || notify preparing
+    if ! set_gpio "$pin" "$level"; then notify unknown; return 1; fi
+    notify "$phase"
+}
+cleanup_pulse() {
+    if [[ ${pulse_active:-0} == 1 ]]; then
+        write_level 0 || :
+    fi
+}
+
+[[ $# -ge 3 ]] || exit 2
+operation=$1 source_name=$2 value=$3
+case "$source_name" in
+    warm) pin=RST_SOC_EXTWARMRESET_CPLD ;;
+    por) pin=RST_SOC_PORESET_N_BMC ;;
+    *) exit 2 ;;
+esac
+sol_setup || exit 1
+# Serialize each reset source for the entire operation, including its pulse,
+# so a concurrent writer cannot release an active reset prematurely.
+exec 7>"$SOL_RUN/$source_name-control.lock"
+flock -w 10 7 || exit 1
+case "$operation" in
+    set)
+        [[ $# == 3 && $value =~ ^[01]$ ]] || exit 2
+        write_level "$value" ;;
+    pulse)
+        [[ $# == 3 && $source_name == warm && $value =~ ^[0-9]+([.][0-9]+)?$ ]] || exit 2
+        pulse_active=0
+        trap cleanup_pulse EXIT
+        trap 'exit 143' TERM
+        trap 'exit 130' INT
+        # Arm cleanup before attempting assert, including the notification
+        # window after a successful GPIO write. Only release, never re-assert.
+        pulse_active=1
+        write_level 1 || exit 1
+        sleep "$value" || exit 1
+        write_level 0 || exit 1
+        pulse_active=0 ;;
+    *) exit 2 ;;
+esac

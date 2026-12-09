@@ -1,0 +1,341 @@
+#!/bin/bash
+# Apply settings synchronously and expose the current operation status.
+set -uo pipefail
+# shellcheck source=meta-facebook/meta-rainiera7/recipes-rainier/sol-uart-auto-switcher/files/sol-uart-common.sh
+source "${SOL_UART_LIBDIR:-/usr/libexec/sol-uart-auto-switcher}/sol-uart-common.sh"
+
+usage() {
+    cat <<'HELP'
+Usage: sol-uart-auto-switcherctl COMMAND
+  status                         Show common status from an atomic snapshot.
+  status --detail                Show the complete, formatted status JSON.
+  status --json                  Show complete compact JSON for automation.
+  set-mode auto|restore|off       Save and synchronously apply both switches.
+  set-postcode 0xHHHHHHHHHHHHHHHH Save/apply exactly eight bytes.
+  reset-postcode                 Save/apply the built-in target POST code.
+  configure --mode MODE --postcode CODE
+  apply                          Apply manually edited JSON; do not rewrite it.
+  set-uart 0..5 --save            Restore mode only; select and save a route.
+Internal platform operations:
+  bootstrap                      Apply stored/default policy before BMC_READY.
+  power-event RISING|FALLING|INIT_HIGH|INIT_LOW
+  bios-event RISING|FALLING|INIT_HIGH|INIT_LOW
+Exit 0 means this operation completed. Nonzero means Busy, failed or invalid.
+Output options --detail and --json also apply to configuration commands.
+-detail is an alias for --detail. Only one output option may be specified.
+Target POST remains exactly eight bytes; nine-byte BIOS POST and BIOS-complete
+GPIO observations are independent Auto recovery conditions.
+No --wait is required. Runtime state is under /run; only explicit setters save.
+Status does not read hardware; MUX, host and power values are last observations.
+HELP
+}
+
+# Read without taking the mutation lock so another SSH can inspect Switching.
+status_snapshot() {
+    local view owner
+    if [[ ! -r $SOL_STATE ]]; then
+        printf '%s\n' '{"OperationState":"NotStarted","Ready":false}'
+        return 0
+    fi
+    view=$(cat "$SOL_STATE") || return 1
+    if ! jq -e 'type=="object"' <<< "$view" >/dev/null 2>&1; then
+        echo "ERROR: Invalid runtime status JSON" >&2
+        return 1
+    fi
+    owner=$(jq -r '.OperationPid // 0' <<< "$view") || return 1
+    if [[ $(jq -r '.OperationState' <<< "$view") == Switching ]] &&
+        [[ $owner =~ ^[1-9][0-9]*$ ]] && ! kill -0 "$owner" 2>/dev/null; then
+        jq '.OperationState="Failed" | .Ready=false |
+            .LastOperationError="ConfigurationProcessExited"' <<< "$view"
+    else
+        printf '%s\n' "$view"
+    fi
+}
+
+# Keep the complete state for diagnostics; summarize it only at the CLI boundary.
+print_status() {
+    local view
+    view=$(status_snapshot) || return 1
+    case "$output_format" in
+        json) jq -c . <<< "$view" ;;
+        detail) jq . <<< "$view" ;;
+        summary)
+            jq -r '
+                def mode:
+                    if type!="object" then "Unknown"
+                    elif .AutoEnabled==true and .RestoreEnabled==false then "Auto"
+                    elif .AutoEnabled==false and .RestoreEnabled==true then "Restore"
+                    elif .AutoEnabled==false and .RestoreEnabled==false then "Off"
+                    else "Unknown" end;
+                def policy:
+                    if .=="auto" then "Auto" elif .=="restore" then "Restore"
+                    elif .=="off" then "Off" else "None" end;
+                def text: if .==null then "Unknown" else tostring end;
+                def err: if .==null or .=="" then "None" else tostring end;
+                def row($name; $value): $name + ": " + ($value|tostring);
+                . as $s |
+                ($s.ActivePolicy=="auto" or
+                    ($s.OperationState=="Switching" and $s.Requested.AutoEnabled==true)) as $auto |
+                ([
+                    if $s.OperationState=="Ready" and $s.Ready!=true
+                        then "PolicyNotReady" else empty end,
+                    if $s.OperationState=="Ready" and $s.MuxVerified!=true
+                        then "MuxUnverified" else empty end,
+                    if $s.ActivePolicy=="auto" and $s.MonitorState!="Active"
+                        then "PostMonitorInactive" else empty end,
+                    if $s.PostcodeSource=="default-fallback"
+                        then "ConfigurationFallback" else empty end,
+                    if $auto and ($s.WarmReset=="unknown" or $s.PorReset=="unknown")
+                        then "ResetControlUnknown" else empty end,
+                    if $auto and $s.PowerGood!="0" and $s.PowerGood!="1"
+                        then "PowerGoodUnknown" else empty end
+                ]) as $warnings |
+                "SOL UART Auto Switcher",
+                row("Status"; ($s.OperationState // "Unknown") +
+                    (if ($warnings|length)>0 or ($s.LastError|err)!="None" or
+                        ($s.LastOperationError|err)!="None" then " (attention required)" else "" end)),
+                row("Mode"; $s.ActivePolicy|policy),
+                (if $s.OperationState=="Switching" or $s.OperationState=="Failed" then
+                    row("Requested mode"; $s.Requested|mode),
+                    row("Last completed mode"; $s.LastCompleted|mode),
+                    row("Step"; $s.Step|text)
+                 else empty end),
+                row("UART MUX"; if ($s.EffectiveMux|type)=="number" then
+                    "UART" + ($s.EffectiveMux|tostring) +
+                    (if $s.MuxVerified==true then " (last verified)" else " (NOT verified)" end)
+                    else "Unknown (NOT verified)" end),
+                (if $auto then
+                    row("Host state (last)"; ($s.HostState // "Unknown" | split(".") | last)),
+                    row("Power good (last)"; if $s.PowerGood=="1" then "High"
+                        elif $s.PowerGood=="0" then "Low" else "Unknown" end),
+                    row("Auto phase"; $s.AutoPhase|text),
+                    row("Target POST"; $s.EffectivePostcode|text),
+                    row("Monitoring"; $s.MonitorState|text),
+                    (if $s.WarmReset!="released" or $s.PorReset!="released" then
+                        row("Reset control"; "Warm=" + ($s.WarmReset|text) +
+                            ", POR=" + ($s.PorReset|text)) else empty end)
+                 else empty end),
+                row("Last error"; $s.LastError|err),
+                (if ($s.LastOperationError|err)!="None" then
+                    row("Operation error"; $s.LastOperationError|err) else empty end),
+                (if ($warnings|length)>0 then row("Warning"; $warnings|join(", ")) else empty end)
+            ' <<< "$view"
+            ;;
+        *) return 2 ;;
+    esac
+}
+
+failed() {
+    local reason=$1
+    sol_lock || return 1
+    sol_edit --arg e "$reason" ".OperationState=\"Failed\" | .Step=\"Failed\" |
+        .Ready=false | .ActivePolicy=\"none\" | .LastOperationError=\$e" || :
+    sol_unlock
+    sol_log ERROR "$reason; no mode is reported as applied; inspect status and retry apply"
+    return 1
+}
+
+# Called with the operation lock, never while holding state.lock across systemd.
+apply_config() {
+    local candidate=$1 save=$2 mode power actual wanted gen route_epoch route_reason
+    mode=$(sol_mode "$candidate") || return 1
+    sol_lock || return 1
+    sol_edit --argjson c "$candidate" --arg src "$SOL_CONFIG_SOURCE" --argjson pid "$$" "
+        .OperationPid=\$pid | .OperationState=\"Switching\" | .Step=\"StopPreviousPolicy\" | .Ready=false |
+        .Requested=\$c | .ActivePolicy=\"none\" | .Generation+=1 | .Epoch+=1 |
+        .LastOperationError=null | .PostcodeSource=\$src" || { sol_unlock; return 1; }
+    gen=$(jq -r '.Generation' "$SOL_STATE")
+    sol_unlock
+
+    # All event writers re-check ActivePolicy under state.lock. No late writer
+    # from the old listener can run after the new generation is installed.
+    if ! timeout -k 1 15 systemctl stop "$SOL_SERVICE" 8>&-; then
+        failed "PreviousMonitorStopFailed"; return 1
+    fi
+    sol_lock || return 1
+    sol_edit --arg p "$(jq -r '.TargetPostcode' <<< "$candidate")" "
+        .EffectivePostcode=\$p | .MonitorState=\"Stopped\" | .Step=\"PrepareNewPolicy\"" || { sol_unlock; return 1; }
+    sol_unlock
+
+    if [[ $mode == auto ]]; then
+        # The monitor sends READY only after busctl becomes a monitor and its
+        # consumer is running. It buffers the current generation until commit.
+        if ! timeout -k 1 15 systemctl start "$SOL_SERVICE" 8>&-; then
+            timeout -k 1 10 systemctl stop "$SOL_SERVICE" 8>&- || :
+            failed "PostMonitorStartFailed"; return 1
+        fi
+    else
+        power=unknown
+    fi
+
+    sol_lock || return 1
+    # Only one configuration operation is accepted; reset notifications may
+    # still have changed Epoch and control evidence while the monitor started.
+    if [[ $(jq -r '.Generation' "$SOL_STATE") != "$gen" ]]; then
+        sol_unlock; failed "GenerationChanged"; return 1
+    fi
+    sol_edit '.Step="ApplyMux"' || { sol_unlock; return 1; }
+    route_reason="apply-$mode"
+    case "$mode" in
+        auto)
+            if ! power=$(sol_read_power); then
+                sol_unlock; failed "PowerGoodUnavailable"; return 1
+            fi
+            if [[ $power == 0 ]]; then sol_invalidate_boot_locked || { sol_unlock; return 1; }; fi
+            sol_edit --arg p "$power" ".PowerGood=\$p" || { sol_unlock; return 1; }
+            # Unknown control evidence is never silently interpreted as released.
+            if jq -e '.WarmReset=="unknown" or .PorReset=="unknown"' "$SOL_STATE" >/dev/null; then
+                sol_unlock; failed "ResetControlStateUnknown"; return 1
+            fi
+            if [[ $power == 0 ]] || ! jq -e '.WarmReset=="released" and .PorReset=="released"' "$SOL_STATE" >/dev/null; then
+                wanted=1
+            else
+                if ! actual=$(sol_read_mux); then
+                    sol_unlock; failed "InitialMuxReadFailed"; return 1
+                fi
+                # BMC-only restart: retain a valid live host route. Never replay
+                # a cached Boot.Raw value as a new live POST event.
+                if [[ $actual == 0 || $actual == 1 ]]; then wanted=$actual; else wanted=1; fi
+                route_reason=$(sol_boot_reason_locked)
+                if [[ -n $route_reason ]]; then wanted=0; else route_reason="apply-$mode"; fi
+            fi
+            ;;
+        restore) wanted=$(sol_restore_value) || { sol_unlock; failed "SavedMuxReadFailed"; return 1; } ;;
+        off) wanted=0 ;;
+    esac
+    if ! sol_write_mux "$wanted" "$route_reason"; then
+        sol_unlock; failed "MuxApplyFailed"; return 1
+    fi
+    route_epoch=$(jq -r '.Epoch' "$SOL_STATE")
+    sol_edit '.Step="SaveConfiguration"' || { sol_unlock; return 1; }
+    sol_unlock
+
+    # The policy is still inactive; hooks keep recording independent reset
+    # evidence. Do not hold state.lock during potentially slow storage I/O.
+    if [[ $save == yes ]] && ! sol_save "$SOL_CONFIG" "$(jq . <<< "$candidate")"; then
+        failed "ConfigurationSaveFailed"; return 1
+    fi
+
+    sol_lock || return 1
+    # Re-evaluate control evidence after saving so a concurrent reset does not
+    # let a previously chosen UART0 override the reset-priority UART1 route.
+    if [[ $mode == auto ]] && ! jq -e --argjson e "$route_epoch" '.Epoch==$e and .PowerGood=="1" and .WarmReset=="released" and .PorReset=="released"' "$SOL_STATE" >/dev/null; then
+        if ! sol_write_mux 1 "reset-during-mode-switch"; then
+            sol_unlock; failed "MuxFinalApplyFailed"; return 1
+        fi
+    fi
+    if [[ $mode == auto ]] && [[ $(jq -r '.MonitorState' "$SOL_STATE") != Active ]]; then
+        sol_unlock; failed "MonitorStoppedDuringApply"; return 1
+    fi
+    if [[ $mode == auto ]] && ! sol_reconcile_boot_locked yes; then
+        sol_unlock; failed "BootEvidenceApplyFailed"; return 1
+    fi
+    sol_edit --arg m "$mode" --argjson c "$candidate" "
+        .OperationState=\"Ready\" | .Step=\"Completed\" | .Ready=true |
+        .ActivePolicy=\$m | .LastCompleted=\$c | .LastOperationError=null |
+        .AutoPhase=(if \$m!=\"auto\" then \"Inactive\"
+            elif .PowerGood!=\"1\" or .WarmReset!=\"released\" or .PorReset!=\"released\" then \"ResetOrPowerOff\"
+            elif .EffectiveMux==0 then \"Uart0Selected\" else \"WaitingForBootProgress\" end)" || { sol_unlock; return 1; }
+    sol_unlock
+    sol_log INFO "Configuration applied: mode=$mode postcode=$(jq -r '.TargetPostcode' <<< "$candidate") source=$SOL_CONFIG_SOURCE"
+    print_status
+}
+
+main() {
+    local command=${1:-help} mode code value persist=no arg
+    shift || :
+    local output_format=summary output_option_seen=no
+    local -a arguments=()
+    case "$command" in
+        status|set-mode|set-postcode|reset-postcode|configure|apply|set-uart)
+            for arg in "$@"; do
+                case "$arg" in
+                    --detail|-detail|--json)
+                        if [[ $output_option_seen == yes ]]; then
+                            echo "ERROR: Specify only one output option" >&2
+                            return 2
+                        fi
+                        output_option_seen=yes
+                        if [[ $arg == --json ]]; then output_format=json; else output_format=detail; fi
+                        ;;
+                    *) arguments+=("$arg") ;;
+                esac
+            done
+            set -- "${arguments[@]}"
+            ;;
+    esac
+    case "$command" in
+        help|-h|--help) usage; return 0 ;;
+        status)
+            [[ $# == 0 ]] || return 2
+            print_status; return $? ;;
+        power-event)
+            [[ $# == 1 ]] || return 2
+            sol_event power "$1"; return $? ;;
+        bios-event)
+            [[ $# == 1 ]] || return 2
+            sol_bios_event "$1"; return $? ;;
+    esac
+    sol_setup || return 1
+    exec 8>"$SOL_RUN/operation.lock" || return 1
+    if ! flock -n 8; then sol_log ERROR "Busy: another configuration operation is Switching"; return 75; fi
+    sol_load_config "$SOL_CONFIG" || return 1
+    case "$command" in
+        apply|bootstrap) [[ $# == 0 ]] || return 2 ;;
+        set-mode)
+            [[ $# == 1 ]] || return 2
+            mode=$1; persist=yes ;;
+        set-postcode)
+            [[ $# == 1 ]] || return 2
+            code=$1; persist=yes ;;
+        reset-postcode)
+            [[ $# == 0 ]] || return 2
+            code=0x80FC390000000001; persist=yes ;;
+        configure)
+            persist=yes
+            [[ $# -gt 0 ]] || return 2
+            while [[ $# -gt 0 ]]; do
+                arg=$1; shift
+                [[ $# -gt 0 ]] || return 2
+                case "$arg" in --mode) mode=$1 ;; --postcode) code=$1 ;; *) return 2 ;; esac
+                shift
+            done ;;
+        set-uart)
+            [[ $# == 2 && $2 == --save && $1 =~ ^[0-5]$ ]] || return 2
+            value=$1
+            sol_lock || return 1
+            if ! jq -e '.ActivePolicy=="restore" and .OperationState=="Ready"' "$SOL_STATE" >/dev/null; then
+                sol_unlock; sol_log ERROR "set-uart requires applied Restore mode"; return 2
+            fi
+            sol_edit --argjson pid "$$" ".OperationPid=\$pid | .OperationState=\"Switching\" | .Step=\"ApplySavedMux\" | .Ready=false | .ActivePolicy=\"none\" | .Generation+=1" || { sol_unlock; return 1; }
+            if ! sol_write_mux "$value" "user-restore-selection"; then
+                sol_unlock; failed "SavedMuxApplyFailed"; return 1
+            fi
+            sol_unlock
+            if ! sol_save "$SOL_SAVED" "$value"; then failed "SavedMuxSaveFailed"; return 1; fi
+            sol_lock || return 1
+            sol_edit '.OperationState="Ready" | .Step="Completed" | .Ready=true | .ActivePolicy="restore" | .LastOperationError=null' || { sol_unlock; return 1; }
+            sol_unlock
+            print_status; return $? ;;
+        *) usage >&2; return 2 ;;
+    esac
+    if [[ -n ${mode:-} ]]; then
+        case "$mode" in
+            auto) SOL_CANDIDATE=$(jq -c '.AutoEnabled=true | .RestoreEnabled=false' <<< "$SOL_CANDIDATE") ;;
+            restore) SOL_CANDIDATE=$(jq -c '.AutoEnabled=false | .RestoreEnabled=true' <<< "$SOL_CANDIDATE") ;;
+            off) SOL_CANDIDATE=$(jq -c '.AutoEnabled=false | .RestoreEnabled=false' <<< "$SOL_CANDIDATE") ;;
+            *) sol_log ERROR "Invalid mode"; return 2 ;;
+        esac
+    fi
+    if [[ -n ${code+x} ]]; then
+        if ! sol_valid_post "$code"; then
+            sol_log ERROR "TargetPostcode must be 0x followed by exactly 16 hexadecimal digits; configuration unchanged"
+            return 2
+        fi
+        code=${code:2}; code="0x${code^^}"
+        SOL_CANDIDATE=$(jq -c --arg p "$code" '.TargetPostcode=$p' <<< "$SOL_CANDIDATE")
+    fi
+    [[ $persist == no ]] || SOL_CONFIG_SOURCE=user
+    apply_config "$SOL_CANDIDATE" "$persist"
+}
+main "$@"

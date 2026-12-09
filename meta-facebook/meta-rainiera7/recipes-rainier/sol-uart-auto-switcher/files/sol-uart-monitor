@@ -1,0 +1,140 @@
+#!/bin/bash
+# Supervise the POST/host-state stream and dispatch events to the UART policy.
+# Serialize routing decisions through the shared runtime state lock.
+set -uo pipefail
+# shellcheck source=meta-facebook/meta-rainiera7/recipes-rainier/sol-uart-auto-switcher/files/sol-uart-common.sh
+source "${SOL_UART_LIBDIR:-/usr/libexec/sol-uart-auto-switcher}/sol-uart-common.sh"
+sol_setup || exit 1
+exec 6>"$SOL_RUN/monitor.lock"
+flock -n 6 || exit 1
+work=$(mktemp -d "$SOL_RUN/monitor.XXXXXX") || exit 1
+monitor_pid='' parser_pid='' host_pid=''
+cleanup() {
+    local p
+    # Only kill currently running children, not a completed/reused PID.
+    for p in $(jobs -pr); do kill "$p" 2>/dev/null || :; done
+    for p in "$monitor_pid" "$parser_pid" "$host_pid"; do [[ -z $p ]] || wait "$p" 2>/dev/null || :; done
+    if sol_lock; then
+        sol_edit '.MonitorState="Stopped" | if .ActivePolicy=="auto" then
+            .Ready=false | .LastError="PostMonitorStopped" else . end' || :
+        sol_unlock
+    fi
+    rm -rf "$work"
+}
+trap cleanup EXIT
+trap 'exit 143' TERM
+trap 'exit 130' INT
+mkfifo "$work/raw" "$work/parsed" || exit 1
+# RDWR prevents open-time deadlocks; monitor/parser liveness is checked below.
+exec 3<>"$work/parsed"
+probe="xyz.openbmc_project.SolUart.Probe.p$$"
+match_post="type='signal',path='$SOL_POST_PATH',interface='org.freedesktop.DBus.Properties',member='PropertiesChanged',arg0='$SOL_POST_IFACE'"
+match_host="type='signal',path='$SOL_HOST_PATH',interface='org.freedesktop.DBus.Properties',member='PropertiesChanged',arg0='$SOL_HOST_IFACE'"
+match_owner="type='signal',interface='org.freedesktop.DBus',member='NameOwnerChanged',arg0='$SOL_HOST_SERVICE'"
+match_probe="type='method_call',interface='org.freedesktop.DBus',member='GetNameOwner',arg0='$probe'"
+# Let the parent report readiness only after a message passes through jq.
+# Prevent the busctl child from sending an independent readiness notification.
+(
+    unset NOTIFY_SOCKET
+    exec busctl --system --json=short --match="$match_post" --match="$match_host" \
+        --match="$match_owner" --match="$match_probe" monitor
+) > "$work/raw" 2> "$work/busctl.err" &
+monitor_pid=$!
+sol_parse_events "$probe" < "$work/raw" > "$work/parsed" &
+parser_pid=$!
+
+record_host() {
+    sol_lock || return 1
+    if [[ $# == 2 && $(jq -r '.HostRevision // 0' "$SOL_STATE") != "$2" ]]; then
+        sol_unlock; return 0
+    fi
+    sol_edit --arg h "$1" ".HostRevision=((.HostRevision // 0)+1) | .HostState=\$h | .HostStateCheck=(
+        if \$h==\"Unknown\" then \"Unknown\"
+        elif (.PowerGood==\"0\" and (\$h|endswith(\".Off\"))) or
+             (.PowerGood==\"1\" and (\$h|endswith(\".Running\"))) then \"Consistent\"
+        else \"PendingOrDifferent\" end)" || { sol_unlock; return 1; }
+    sol_unlock
+}
+
+receive_event() {
+    local kind=$1 value=$2 context post_kind
+    case "$kind" in
+        ready) [[ $value != "$probe" ]] || subscribed=1 ;;
+        host) record_host "$value" || : ;;
+        post|bios)
+            post_kind=target
+            if [[ $kind == bios ]]; then post_kind=bios
+            else [[ $value == "$listener_target" ]] || return 0; fi
+            # Capture one coherent state snapshot at receipt. Reset/mode epoch
+            # changes invalidate queued work before the hardware write.
+            context=$(sol_capture_post "$value" "$post_kind") || context=
+            if [[ -n $context ]]; then
+                read -r pending_gen pending_epoch <<< "$context"
+                pending_code=$value
+                pending_kind=$post_kind
+            fi ;;
+    esac
+}
+
+listener_target=$(jq -r '.EffectivePostcode' "$SOL_STATE")
+subscribed=0
+pending_code='' pending_gen=0 pending_epoch=0 pending_kind=target
+start=$SECONDS
+while [[ $subscribed == 0 ]]; do
+    # Observe a GetNameOwner call for a unique unowned name to confirm that
+    # the monitor subscription and parser are processing messages.
+    timeout -k 1 1 busctl --system call org.freedesktop.DBus /org/freedesktop/DBus \
+        org.freedesktop.DBus GetNameOwner s "$probe" >/dev/null 2>&1 || :
+    if IFS=$'\t' read -r -t .1 kind value <&3; then receive_event "$kind" "$value"; fi
+    if ! kill -0 "$monitor_pid" 2>/dev/null || ! kill -0 "$parser_pid" 2>/dev/null; then
+        cat "$work/busctl.err" >&2; exit 1
+    fi
+    if (( SECONDS - start >= 8 )); then sol_log ERROR "POST monitor subscription barrier timed out"; exit 1; fi
+done
+sol_lock || exit 1
+sol_edit '.MonitorState="Active" | if .ActivePolicy=="auto" and .OperationState=="Ready" then .Ready=true else . end' || exit 1
+sol_unlock
+systemd-notify --ready --status="POST listener subscribed; policy apply owns mode completion" || exit 1
+# Query in a separate worker: a slow/unavailable Host service cannot block
+# routing. Revision check prevents an old query overwriting a newer signal.
+(
+    revision=$(jq -r '.HostRevision // 0' "$SOL_STATE")
+    if host=$(timeout -k 1 1 busctl --system get-property "$SOL_HOST_SERVICE" "$SOL_HOST_PATH" \
+        "$SOL_HOST_IFACE" CurrentHostState 2>/dev/null); then
+        host=${host#s \"}; host=${host%\"}
+        record_host "$host" "$revision" || :
+    else record_host Unknown "$revision" || :; fi
+) 3>&- &
+host_pid=$!
+
+last_power=$SECONDS
+while :; do
+    if IFS=$'\t' read -r -t .1 kind value <&3; then receive_event "$kind" "$value"; fi
+    if ! kill -0 "$monitor_pid" 2>/dev/null || ! kill -0 "$parser_pid" 2>/dev/null; then
+        cat "$work/busctl.err" >&2
+        sol_log ERROR "POST monitor/parser exited; systemd will restart the listener"
+        exit 1
+    fi
+    if [[ -n $pending_code ]] && [[ $(jq -r '.OperationState' "$SOL_STATE") != Switching ]]; then
+        sol_post "$pending_code" "$pending_gen" "$pending_epoch" "$pending_kind" || :
+        pending_code=
+    fi
+    # Input-only reconciliation covers startup or missed systemd target events.
+    # Normal power edges still arrive through the existing _1 handler.
+    if (( SECONDS - last_power >= 5 )); then
+        last_power=$SECONDS
+        if power=$(sol_read_power); then
+            old=$(jq -r '.PowerGood' "$SOL_STATE")
+            [[ $old == "$power" ]] || sol_event power "$power" || :
+            if jq -e '.EffectiveMux!=0 or .MuxVerified!=true' "$SOL_STATE" >/dev/null && sol_lock; then
+                sol_reconcile_boot_locked || :
+                sol_unlock
+            fi
+        else
+            if sol_lock; then
+                sol_edit '.PowerGood="unknown" | .Epoch+=1 | .LastError="PowerGoodUnavailable"' || :
+                sol_unlock
+            fi
+        fi
+    fi
+done

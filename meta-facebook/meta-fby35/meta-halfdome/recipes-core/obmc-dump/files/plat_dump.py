@@ -35,14 +35,22 @@ def mb_cpld_dump(slot):
 
 
 def bic_cpld_dump(slot):
-    """Server MB CPLD BIC-side IO expander, read over IPMB via bic-util."""
+    """Server MB CPLD BIC-side IO expander, read over IPMB via bic-util.
+
+    Stops at the first "no response": every read of a BIC that does not answer
+    waits ~27 s, so reading all offsets would hold the dump for ~8 minutes.
+    """
     return [
         [
             "sh",
             "-c",
             "for off in %s; do "
-            "bic-util slot%d 0x18 0x52 0x00 0x42 0x01 $off 2>/dev/null | tr -d '\\n'; "
-            "echo -n ' '; "
+            "r=$(bic-util slot%d 0x18 0x52 0x00 0x42 0x01 $off 2>/dev/null "
+            "| tr -d '\\n'); "
+            'echo -n "$r "; '
+            "case \"$r\" in *'no response'*) "
+            "echo; echo 'BIC not responding, remaining offsets skipped'; exit 0;; "
+            "esac; "
             "done; echo" % (_BIC_CPLD_OFFSETS, slot),
         ],
         "bic-cpld-dump-slot%d" % slot,

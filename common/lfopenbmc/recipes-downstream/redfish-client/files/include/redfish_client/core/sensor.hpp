@@ -9,6 +9,7 @@
 #include <xyz/openbmc_project/Sensor/Threshold/Warning/aserver.hpp>
 #include <xyz/openbmc_project/Sensor/Value/aserver.hpp>
 #include <xyz/openbmc_project/Sensor/Value/common.hpp>
+#include <xyz/openbmc_project/State/Decorator/Availability/aserver.hpp>
 
 #include <limits>
 #include <memory>
@@ -60,11 +61,15 @@ struct Threshold
 };
 
 // A sensor also implements Association.Definitions, not just Value, so it can be
-// linked back to the chassis that owns it.
+// linked back to the chassis that owns it, and State.Decorator.Availability, so
+// a sensor the remote end reports as not available (Redfish Status.State other
+// than Enabled, e.g. UnavailableOffline) is published as Available=false, as
+// dbus-sensors does, instead of an enabled sensor without a value.
 using SensorInterfaces = sdbusplus::async::server_t<
     Sensor,
     sdbusplus::aserver::xyz::openbmc_project::association::Definitions,
-    sdbusplus::aserver::xyz::openbmc_project::sensor::Value>;
+    sdbusplus::aserver::xyz::openbmc_project::sensor::Value,
+    sdbusplus::aserver::xyz::openbmc_project::state::decorator::Availability>;
 
 // The live D-Bus object for one Redfish sensor. Created lazily, only once a
 // reading with a known unit has arrived, so sensors that never yield a valid
@@ -109,6 +114,14 @@ class Sensor : public SensorInterfaces
     // flood the bus with PropertiesChanged signals.
     auto updateValue(double current) -> sdbusplus::async::task<>;
 
+    // Mirrors the remote sensor's availability onto
+    // State.Decorator.Availability; signals only on a change.
+    void updateAvailable(bool isAvailable);
+
+    // Whether a parsed Redfish sensor is available: its Status.State when
+    // present (only Enabled is available), else whether it has a reading.
+    static bool isAvailable(redfish_binding::Sensor::Sensor& parsed);
+
     // Redfish reports units as free-form strings, so only a known set maps onto
     // D-Bus; an unknown unit yields nullopt. The range is a fallback default for
     // sensors that report none of their own.
@@ -121,7 +134,7 @@ class Sensor : public SensorInterfaces
   private:
     Sensor(sdbusplus::async::context& ctx, const std::string& objectPath,
            const std::string& associationPath, double reading,
-           const Metadata& metadata);
+           const Metadata& metadata, bool isAvailable);
 
     auto shouldSkipSignal(double current) -> bool;
 

@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <charconv>
+#include <cmath>
 #include <chrono>
 #include <format>
 #include <limits>
@@ -213,6 +214,26 @@ auto SensorHandler::fetchAndUpdateSensorsFromMetricReport(
         {
             // Already created: the report carries only a bare value.
             double val = parseMetricValue(metricValue["MetricValue"]);
+            if (!std::isnan(val))
+            {
+                // A reading proves the remote sensor is available.
+                itSensor->second->updateAvailable(true);
+            }
+            else if (itSensor->second->available())
+            {
+                // The reading went away. The report has no Status.State, so
+                // read the sensor once and mirror its state: UnavailableOffline
+                // (e.g. GPU sensors while the host driver is unloaded) becomes
+                // Available=false; an Enabled sensor without a reading stays
+                // Available, as the remote end reports it.
+                auto maybeSensor = co_await fetchSensor(ctx, fromUrl,
+                                                        /*cacheConnection=*/false);
+                if (maybeSensor.has_value())
+                {
+                    itSensor->second->updateAvailable(
+                        Sensor::isAvailable(maybeSensor.value()));
+                }
+            }
             ctx.spawn(itSensor->second->updateValue(val));
             continue;
         }
@@ -257,6 +278,7 @@ void SensorHandler::updateSensor(sdbusplus::async::context& ctx,
         double val = parsed.getReading().hasValue()
                          ? parsed.getReading().value()
                          : std::numeric_limits<double>::quiet_NaN();
+        it->second->updateAvailable(Sensor::isAvailable(parsed));
         ctx.spawn(it->second->updateValue(val));
         return;
     }

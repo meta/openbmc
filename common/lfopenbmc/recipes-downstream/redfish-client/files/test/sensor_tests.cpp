@@ -7,6 +7,7 @@
 #include <xyz/openbmc_project/Sensor/Threshold/HardShutdown/client.hpp>
 #include <xyz/openbmc_project/Sensor/Threshold/Warning/client.hpp>
 #include <xyz/openbmc_project/Sensor/Value/client.hpp>
+#include <xyz/openbmc_project/State/Decorator/Availability/client.hpp>
 
 #include <cmath>
 #include <limits>
@@ -114,6 +115,13 @@ class SensorTest : public ::testing::Test
         using CriticalClient = sdbusplus::client::xyz::openbmc_project::sensor::
             threshold::Critical<>;
         return CriticalClient(ctx).service(kBusName).path(kMetricPath);
+    }
+
+    auto getAvailabilityClient()
+    {
+        using AvailabilityClient = sdbusplus::client::xyz::openbmc_project::
+            state::decorator::Availability<>;
+        return AvailabilityClient(ctx).service(kBusName).path(kMetricPath);
     }
 
     auto getHardShutdownClient()
@@ -609,6 +617,65 @@ TEST_F(SensorTest, NanReadingClearsAlarm)
 
         co_await sensorServer->updateValue(kCriticalHigh + 1.0);
         EXPECT_TRUE(co_await criticalClient.critical_alarm_high());
+
+        testBodyExecuted = true;
+        co_return;
+    }());
+}
+
+TEST_F(SensorTest, IsAvailableFollowsRedfishState)
+{
+    auto parse = [](const nlohmann::json& json) {
+        return redfish_binding::Sensor::parseSensor(json.dump());
+    };
+    // Status.State decides when present: only a "not there" state is
+    // unavailable, whatever the reading.
+    auto enabled = parse({{"Reading", 5.0},
+                          {"ReadingUnits", "W"},
+                          {"Status", {{"State", "Enabled"}}}});
+    EXPECT_TRUE(Sensor::isAvailable(enabled));
+    auto enabledNull = parse({{"Reading", nullptr},
+                              {"ReadingUnits", "W"},
+                              {"Status", {{"State", "Enabled"}}}});
+    EXPECT_TRUE(Sensor::isAvailable(enabledNull));
+    for (const auto* state :
+         {"UnavailableOffline", "Absent", "Disabled", "StandbyOffline"})
+    {
+        auto off = parse({{"Reading", nullptr},
+                          {"ReadingUnits", "W"},
+                          {"Status", {{"State", state}}}});
+        EXPECT_FALSE(Sensor::isAvailable(off)) << state;
+    }
+    // No Status: available when it has a reading.
+    auto withReading = parse({{"Reading", 1.0}, {"ReadingUnits", "W"}});
+    EXPECT_TRUE(Sensor::isAvailable(withReading));
+    auto withoutReading = parse({{"ReadingUnits", "W"}});
+    EXPECT_FALSE(Sensor::isAvailable(withoutReading));
+    testBodyExecuted = true;
+}
+
+TEST_F(SensorTest, UnavailableOfflinePublishesAvailableFalse)
+{
+    ctx.spawn([this]() -> sdbusplus::async::task<> {
+        // As the AMC reports a GPU sensor while the host driver is unloaded.
+        nlohmann::json json;
+        json["Reading"] = nullptr;
+        json["ReadingUnits"] = "W";
+        json["Status"]["State"] = "UnavailableOffline";
+        auto parsed = redfish_binding::Sensor::parseSensor(json.dump());
+        auto sensorServer = Sensor::create(ctx, kSensorNamespace, kSensorId,
+                                           kAssociationPath, parsed);
+        EXPECT_NE(nullptr, sensorServer);
+
+        auto availabilityClient = getAvailabilityClient();
+        EXPECT_FALSE(co_await availabilityClient.available());
+        EXPECT_TRUE(std::isnan(co_await getSensorClient().value()));
+
+        // The driver loads: a reading arrives and the sensor becomes available.
+        sensorServer->updateAvailable(true);
+        co_await sensorServer->updateValue(543.0);
+        EXPECT_TRUE(co_await availabilityClient.available());
+        EXPECT_EQ(543.0, co_await getSensorClient().value());
 
         testBodyExecuted = true;
         co_return;

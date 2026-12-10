@@ -1,3 +1,5 @@
+#include <redfish-binding/Resource_State.hpp>
+#include <redfish-binding/Resource_Status.hpp>
 #include <redfish_client/core/sensor.hpp>
 
 #include <algorithm>
@@ -82,6 +84,29 @@ void applyThresholdOverride(std::vector<Threshold>& thresholds,
 }
 
 } // namespace
+
+bool Sensor::isAvailable(redfish_binding::Sensor::Sensor& parsed)
+{
+    using redfish_binding::Resource::State;
+    if (auto& status = parsed.getStatus(); status.hasValue())
+    {
+        if (auto& state = status.value().getState(); state.hasValue())
+        {
+            // Redfish states that say the function is not there to read.
+            switch (state.value())
+            {
+                case State::Absent:
+                case State::Disabled:
+                case State::StandbyOffline:
+                case State::UnavailableOffline:
+                    return false;
+                default:
+                    return true;
+            }
+        }
+    }
+    return parsed.getReading().hasValue();
+}
 
 auto Sensor::toMaybeMetadata(const std::string& unitsStr)
     -> std::optional<Metadata>
@@ -174,7 +199,7 @@ std::unique_ptr<Sensor> Sensor::create(
         new Sensor(ctx, objectPath, associationPath,
                    toMaybeDouble(parsed.getReading())
                        .value_or(std::numeric_limits<double>::quiet_NaN()),
-                   metadata));
+                   metadata, isAvailable(parsed)));
 }
 
 void Sensor::setThresholdLimit(sdbusplus::async::context& ctx,
@@ -371,7 +396,7 @@ void Sensor::setThresholdAlarm(ThresholdLevel level,
 
 Sensor::Sensor(sdbusplus::async::context& ctx, const std::string& objectPath,
                const std::string& associationPath, double reading,
-               const Metadata& metadata) :
+               const Metadata& metadata, bool isAvailable) :
     SensorInterfaces(ctx, objectPath.c_str())
 {
     // Populate everything before announcing: emit_added() publishes the object
@@ -396,6 +421,7 @@ Sensor::Sensor(sdbusplus::async::context& ctx, const std::string& objectPath,
     }
 
     this->value<emitSignal>(reading);
+    this->available<emitSignal>(isAvailable);
     if (!std::isnan(reading))
     {
         lastNotifiedValue = reading;
@@ -404,6 +430,7 @@ Sensor::Sensor(sdbusplus::async::context& ctx, const std::string& objectPath,
 
     Definitions::emit_added();
     Value::emit_added();
+    Availability::emit_added();
     if (warningIntf)
     {
         warningIntf->emit_added();
@@ -432,6 +459,13 @@ auto Sensor::updateValue(double current) -> sdbusplus::async::task<>
         this->value<true>(current);
     }
     co_return;
+}
+
+void Sensor::updateAvailable(bool isAvailable)
+{
+    // The setter signals PropertiesChanged only when the value changes.
+    std::lock_guard<std::mutex> guard(this->lock);
+    available(isAvailable);
 }
 
 auto Sensor::shouldSkipSignal(double current) -> bool

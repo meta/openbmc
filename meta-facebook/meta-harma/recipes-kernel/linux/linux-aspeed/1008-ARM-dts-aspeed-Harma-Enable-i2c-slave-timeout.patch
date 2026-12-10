@@ -1,4 +1,4 @@
-From e537d62526037fee73757b5bd44bcf23df101ada Mon Sep 17 00:00:00 2001
+From 2e13eedfd56e02423b45ad4f6d07422f2fe4c5df Mon Sep 17 00:00:00 2001
 From: Peter Yin <peter.yin@quantatw.com>
 Date: Mon, 21 Jul 2025 13:14:41 +0800
 Subject: [PATCH] ARM: dts: aspeed: Harma: Enable i2c slave timeout
@@ -11,10 +11,10 @@ I2C transactions, such as those occurring during MMC reboot.
  1 file changed, 1 insertion(+)
 
 diff --git a/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-harma.dts b/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-harma.dts
-index a294f2b7925b..c52ba08b0e69 100644
+index eb0e177305e9..318833e25cfe 100644
 --- a/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-harma.dts
 +++ b/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-harma.dts
-@@ -468,6 +468,7 @@ &i2c9 {
+@@ -476,6 +476,7 @@ &i2c9 {
  
  	mctp-controller;
  	multi-master;
@@ -23,5 +23,5 @@ index a294f2b7925b..c52ba08b0e69 100644
  	mctp@10 {
  		compatible = "mctp-i2c-controller";
 -- 
-2.53.0-Meta
+2.53.1-Meta
 

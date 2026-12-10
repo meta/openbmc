@@ -8,12 +8,12 @@ Signed-off-by: Jason Hsu <jason-hsu@quantatw.com>
 LORE: https://lore.kernel.org/lkml/20241127073409.147714-3-jason-hsu@quantatw.com/
 ---
  arch/arm/boot/dts/aspeed/Makefile             |   1 +
- .../aspeed/aspeed-bmc-facebook-ventura.dts    | 877 ++++++++++++++++++
- 2 files changed, 878 insertions(+)
+ .../aspeed/aspeed-bmc-facebook-ventura.dts    | 883 ++++++++++++++++++
+ 2 files changed, 884 insertions(+)
  create mode 100644 arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-ventura.dts
 
 diff --git a/arch/arm/boot/dts/aspeed/Makefile b/arch/arm/boot/dts/aspeed/Makefile
-index eb37ad2cf030..976ced5521bd 100644
+index d0d899135976..0fc128cf86f6 100644
 --- a/arch/arm/boot/dts/aspeed/Makefile
 +++ b/arch/arm/boot/dts/aspeed/Makefile
 @@ -40,6 +40,7 @@ dtb-$(CONFIG_ARCH_ASPEED) += \
@@ -26,10 +26,10 @@ index eb37ad2cf030..976ced5521bd 100644
  	aspeed-bmc-facebook-wedge100.dtb \
 diff --git a/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-ventura.dts b/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-ventura.dts
 new file mode 100644
-index 000000000000..8bbb7e88bc3c
+index 000000000000..c5388cc27471
 --- /dev/null
 +++ b/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-ventura.dts
-@@ -0,0 +1,877 @@
+@@ -0,0 +1,883 @@
 +// SPDX-License-Identifier: GPL-2.0+
 +// Copyright (c) 2023 Facebook Inc.
 +/dts-v1/;
@@ -188,17 +188,23 @@ index 000000000000..8bbb7e88bc3c
 +&fmc {
 +	status = "okay";
 +	flash@0 {
++		compatible = "jedec,spi-nor";
++		reg = <0>;
 +		status = "okay";
 +		m25p,fast-read;
 +		label = "bmc";
 +		spi-max-frequency = <50000000>;
++		spi-rx-bus-width = <2>;
 +#include "openbmc-flash-layout-128.dtsi"
 +	};
 +	flash@1 {
++		compatible = "jedec,spi-nor";
++		reg = <1>;
 +		status = "okay";
 +		m25p,fast-read;
 +		label = "alt-bmc";
 +		spi-max-frequency = <50000000>;
++		spi-rx-bus-width = <2>;
 +	};
 +};
 +

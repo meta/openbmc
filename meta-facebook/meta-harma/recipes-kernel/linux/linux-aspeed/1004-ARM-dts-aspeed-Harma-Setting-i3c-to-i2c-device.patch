@@ -1,4 +1,4 @@
-From 2a18fa6c8eceac992344f43abefde76b05d64ffc Mon Sep 17 00:00:00 2001
+From b8b302367f26865aad9ff8db0bb88f4317795a21 Mon Sep 17 00:00:00 2001
 From: Peter Yin <peter.yin@quantatw.com>
 Date: Thu, 8 Aug 2024 15:07:36 +0800
 Subject: [PATCH] ARM: dts: aspeed: Harma: Setting i3c to i2c device
@@ -10,10 +10,10 @@ base on: https://lore.kernel.org/all/20240506105120.3028083-2-dylan_hung@aspeedt
  1 file changed, 50 insertions(+)
 
 diff --git a/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-harma.dts b/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-harma.dts
-index 9046df3487ca..0a0a5a1e187a 100644
+index 200e0257613c..2d116c45e8d3 100644
 --- a/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-harma.dts
 +++ b/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-harma.dts
-@@ -854,3 +854,53 @@ &sgpiom0 {
+@@ -862,3 +862,53 @@ &sgpiom0 {
  	/*P4-P7 line 248-255*/
  	"","","","","","","","";
  };
@@ -68,5 +68,5 @@ index 9046df3487ca..0a0a5a1e187a 100644
 +	};
 +};
 -- 
-2.53.0-Meta
+2.53.1-Meta
 

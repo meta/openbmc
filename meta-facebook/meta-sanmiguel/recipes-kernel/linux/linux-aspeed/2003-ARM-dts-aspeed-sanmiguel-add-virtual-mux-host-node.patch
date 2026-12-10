@@ -1,4 +1,4 @@
-From fdc8b5247170f3a0a0857df6fe936dc51d359694 Mon Sep 17 00:00:00 2001
+From 96d7b91c0d5b1735b85963281132a694b8a658ec Mon Sep 17 00:00:00 2001
 From: Potin Lai <potin.lai@quantatw.com>
 Date: Fri, 22 May 2026 10:08:11 +0800
 Subject: [PATCH] ARM: dts: aspeed: sanmiguel: add virtual-mux-host node
@@ -17,10 +17,10 @@ Signed-off-by: Potin Lai <potin.lai@quantatw.com>
  1 file changed, 11 insertions(+)
 
 diff --git a/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-sanmiguel.dts b/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-sanmiguel.dts
-index f9f37a3deb30..b14a9f3b55b6 100644
+index 10e1db579035..eabda8dc3e50 100644
 --- a/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-sanmiguel.dts
 +++ b/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-sanmiguel.dts
-@@ -440,6 +440,17 @@ ssif-bmc@10 {
+@@ -446,6 +446,17 @@ ssif-bmc@10 {
  
  &i2c1 {
  	status = "okay";
@@ -39,5 +39,5 @@ index f9f37a3deb30..b14a9f3b55b6 100644
  
  &i2c2 {
 -- 
-2.53.0-Meta
+2.53.1-Meta
 

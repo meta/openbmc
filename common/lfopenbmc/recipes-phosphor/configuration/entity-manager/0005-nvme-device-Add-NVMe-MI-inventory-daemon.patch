@@ -1,4 +1,4 @@
-From df78f5b8c76dd00406d4848ed2d80502d0ba1aa4 Mon Sep 17 00:00:00 2001
+From fe67d060a1c7fae4cf3ab10138460d221e257c47 Mon Sep 17 00:00:00 2001
 From: Colin Huang <colin.huang2@amd.com>
 Date: Wed, 25 Nov 2026 19:00:37 +0800
 Subject: [PATCH] nvme-device: Add NVMe-MI inventory daemon
@@ -1536,3 +1536,6 @@ index 0000000..f96bdaa
 +    applyScan(st, std::nullopt);
 +    EXPECT_FALSE(st);
 +}
+-- 
+2.53.1-Meta
+

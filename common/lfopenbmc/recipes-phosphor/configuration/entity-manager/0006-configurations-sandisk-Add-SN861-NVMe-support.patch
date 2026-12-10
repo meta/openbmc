@@ -1,4 +1,4 @@
-From 7b4a22f1b6df70a38fd1f13a0128ca94c0e6794a Mon Sep 17 00:00:00 2001
+From 48062d9d2150ff11ca775a813a70b9df56a43a24 Mon Sep 17 00:00:00 2001
 From: Colin Huang <colin.huang2@amd.com>
 Date: Fri, 27 Nov 2026 18:19:34 +0800
 Subject: [PATCH] configurations: sandisk: Add SN861 NVMe support
@@ -18,10 +18,10 @@ Signed-off-by: Colin Huang <colin.huang2@amd.com>
  create mode 100644 configurations/sandisk/sn861.json
 
 diff --git a/configurations/meson.build b/configurations/meson.build
-index 8efb484..b122ca4 100644
+index 7b1d181..71eda5d 100644
 --- a/configurations/meson.build
 +++ b/configurations/meson.build
-@@ -378,6 +378,7 @@ configs = [
+@@ -385,6 +385,7 @@ configs = [
      'ocp/cx8_ocp.json',
      'platform/nvidia/mgx_connectx8_supernic_switch_server.json',
      'samsung/pm9d3a.json',
@@ -57,3 +57,6 @@ index 0000000..3d71e51
 +        "Type": "xyz.openbmc_project.Inventory.Item.Chassis.ChassisType.Module"
 +    }
 +}
+-- 
+2.53.1-Meta
+

@@ -1,4 +1,4 @@
-From d7601c24f0caf0d550fb1d6c524de9b742061536 Mon Sep 17 00:00:00 2001
+From 3aa60190f55de88268d8ee8d9426633f768e4f3c Mon Sep 17 00:00:00 2001
 From: Patrick Williams <patrick@stwcx.xyz>
 Date: Wed, 4 Sep 2024 06:49:01 -0400
 Subject: [PATCH] ARM: dts: aspeed-g6: add jtag controllers
@@ -27,10 +27,10 @@ Signature: 27663040:1617989954:ef64ea4d7a805b0eb4967b7167589aa8afc5562c
  1 file changed, 20 insertions(+)
 
 diff --git a/arch/arm/boot/dts/aspeed/aspeed-g6.dtsi b/arch/arm/boot/dts/aspeed/aspeed-g6.dtsi
-index c1a380d3d8c2..14b2bfe0881c 100644
+index 330e35c2e915..979f1850f39e 100644
 --- a/arch/arm/boot/dts/aspeed/aspeed-g6.dtsi
 +++ b/arch/arm/boot/dts/aspeed/aspeed-g6.dtsi
-@@ -387,6 +387,26 @@ rng: hwrng@1e6e2524 {
+@@ -331,6 +331,26 @@ rng: hwrng@1e6e2524 {
  				quality = <100>;
  			};
  
@@ -58,5 +58,5 @@ index c1a380d3d8c2..14b2bfe0881c 100644
  				compatible = "aspeed,ast2600-gfx", "syscon";
  				reg = <0x1e6e6000 0x1000>;
 -- 
-2.52.0
+2.53.1-Meta
 

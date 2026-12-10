@@ -1,4 +1,4 @@
-From c6c90441575357cb74c96cdeed245c0899951650 Mon Sep 17 00:00:00 2001
+From 5d72b19c467110d14926ace35585328db7f8131e Mon Sep 17 00:00:00 2001
 From: Potin Lai <potin.lai@quantatw.com>
 Date: Thu, 31 Aug 2023 16:55:58 +0800
 Subject: [PATCH] ARM: dts: aspeed: bletchley: enable PWM and TACH support
@@ -14,7 +14,7 @@ Signed-off-by: Potin Lai <potin.lai@quantatw.com>
  1 file changed, 74 insertions(+)
 
 diff --git a/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-bletchley.dts b/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-bletchley.dts
-index 01dbbda3e4b6..f57e8925762c 100644
+index aaf7450f57ed..6273d42be332 100644
 --- a/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-bletchley.dts
 +++ b/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-bletchley.dts
 @@ -205,6 +205,26 @@ iio-hwmon {
@@ -44,7 +44,7 @@ index 01dbbda3e4b6..f57e8925762c 100644
  	sled1_gpio_leds {
  		compatible = "gpio-leds";
  
-@@ -1573,3 +1593,57 @@ &wdt1 {
+@@ -1582,3 +1602,57 @@ &wdt1 {
  
  	status = "okay";
  };
@@ -62,46 +62,46 @@ index 01dbbda3e4b6..f57e8925762c 100644
 +	pinctrl-names = "default";
 +	status = "okay";
 +
-+	tach0-I@0 {
++	fan-0 {
 +		min-rpm = <700>;
-+		tach-ch = <0x00>;
++		tach-ch = /bits/ 8 <0x00>;
 +	};
 +
-+	tach0-O@1 {
++	fan-1 {
 +		min-rpm = <700>;
-+		tach-ch = <0x01>;
++		tach-ch = /bits/ 8 <0x01>;
 +	};
 +
-+	tach1-I@2 {
++	fan-2 {
 +		min-rpm = <700>;
-+		tach-ch = <0x02>;
++		tach-ch = /bits/ 8 <0x02>;
 +	};
 +
-+	tach1-O@3 {
++	fan-3 {
 +		min-rpm = <700>;
-+		tach-ch = <0x03>;
++		tach-ch = /bits/ 8 <0x03>;
 +	};
 +
-+	tach2-I@4 {
++	fan-4 {
 +		min-rpm = <700>;
-+		tach-ch = <0x04>;
++		tach-ch = /bits/ 8 <0x04>;
 +	};
 +
-+	tach2-O@5 {
++	fan-5 {
 +		min-rpm = <700>;
-+		tach-ch = <0x05>;
++		tach-ch = /bits/ 8 <0x05>;
 +	};
 +
-+	tach3-I@6 {
++	fan-6 {
 +		min-rpm = <700>;
-+		tach-ch = <0x06>;
++		tach-ch = /bits/ 8 <0x06>;
 +	};
 +
-+	tach3-O@7 {
++	fan-7 {
 +		min-rpm = <700>;
-+		tach-ch = <0x07>;
++		tach-ch = /bits/ 8 <0x07>;
 +	};
 +};
 -- 
-2.53.0-Meta
+2.53.1-Meta
 

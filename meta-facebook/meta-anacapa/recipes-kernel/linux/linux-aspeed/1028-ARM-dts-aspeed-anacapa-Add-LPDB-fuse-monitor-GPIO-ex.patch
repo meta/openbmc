@@ -1,4 +1,4 @@
-From 2bd6a4838f0919a571b23da75db4a9377ef38a8b Mon Sep 17 00:00:00 2001
+From 05e2d079730d82bb24de3d9fd079243b81a5ebca Mon Sep 17 00:00:00 2001
 From: Rex Fu <rex.fu@amd.com>
 Date: Tue, 6 Oct 2026 16:59:18 +0800
 Subject: [PATCH] ARM: dts: aspeed: anacapa: Add LPDB fuse monitor GPIO
@@ -17,10 +17,10 @@ Signed-off-by: Rex Fu <rex.fu@amd.com>
  1 file changed, 42 insertions(+), 10 deletions(-)
 
 diff --git a/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-anacapa-evt2.dts b/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-anacapa-evt2.dts
-index cb52da0b2b7f..89682b5e16cd 100644
+index a0d5a0b21852..f262f25b1063 100644
 --- a/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-anacapa-evt2.dts
 +++ b/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-anacapa-evt2.dts
-@@ -565,14 +565,14 @@ gpio@22 {
+@@ -571,14 +571,14 @@ gpio@22 {
  				interrupts = <174 IRQ_TYPE_LEVEL_LOW>;
  
  				gpio-line-names =
@@ -40,7 +40,7 @@ index cb52da0b2b7f..89682b5e16cd 100644
  					"RPDB_PGD_P3V3_STBY_PWRGD_R",
  					"RPDB_P12V_STBY_VRM_PWRGD_BUF_R";
  			};
-@@ -592,12 +592,28 @@ gpio@24 {
+@@ -598,12 +598,28 @@ gpio@24 {
  					"RPDB_PWRGD_P50V_STBY_SYS_BUF_R",
  					"RPDB_P50V_FAN5_R2_PG", "RPDB_P50V_FAN6_R2_PG",
  					"RPDB_P50V_FAN7_R2_PG", "RPDB_P50V_FAN8_R2_PG",
@@ -70,7 +70,7 @@ index cb52da0b2b7f..89682b5e16cd 100644
  			// R-PDB FRU
  			eeprom@50 {
  				compatible = "atmel,24c128";
-@@ -621,12 +637,12 @@ gpio@22 {
+@@ -627,12 +643,12 @@ gpio@22 {
  				gpio-line-names =
  					"LPDB_FAN_FULL_SPEED_R_N","LPDB_I2C_TEMP75_U8_ALERT_R_N",
  					"LPDB_I2C_TMP432_U29_ALERT_R_N","LPDB_GLOBAL_WP",
@@ -86,7 +86,7 @@ index cb52da0b2b7f..89682b5e16cd 100644
  			};
  
  			fanctl0: fan-controller@20 {
-@@ -691,9 +707,25 @@ gpio@24 {
+@@ -697,9 +713,25 @@ gpio@24 {
  					"LPDB_P50V_FAN4_R2_PG","LPDB_FAN0_PRSNT_N_R",
  					"LPDB_FAN1_PRSNT_N_R","LPDB_FAN2_PRSNT_N_R",
  					"LPDB_FAN3_PRSNT_N_R","LPDB_FAN4_PRSNT_N_R",

@@ -1,4 +1,4 @@
-From a131e20f7366b2f6c86e62bd8697431b15efd260 Mon Sep 17 00:00:00 2001
+From 390067152fefef26b2ed6ffcc47cd9af52da9e9d Mon Sep 17 00:00:00 2001
 From: Jacky Chou <jacky_chou@aspeedtech.com>
 Date: Tue, 29 Apr 2025 18:27:38 +0800
 Subject: [PATCH] net: ftgmac100: reset MAC by SCU on RMII
@@ -14,10 +14,10 @@ Change-Id: I130487c2dcfb3890b7629ff2946f68f0feb808a7
  1 file changed, 4 insertions(+)
 
 diff --git a/arch/arm/boot/dts/aspeed/aspeed-g6.dtsi b/arch/arm/boot/dts/aspeed/aspeed-g6.dtsi
-index 7a8948c72001..b35b2390c98a 100644
+index ab376a0a1534..3a2d13af50ff 100644
 --- a/arch/arm/boot/dts/aspeed/aspeed-g6.dtsi
 +++ b/arch/arm/boot/dts/aspeed/aspeed-g6.dtsi
-@@ -250,6 +250,7 @@ mac0: ethernet@1e660000 {
+@@ -194,6 +194,7 @@ mac0: ethernet@1e660000 {
  			reg = <0x1e660000 0x180>;
  			interrupts = <GIC_SPI 2 IRQ_TYPE_LEVEL_HIGH>;
  			clocks = <&syscon ASPEED_CLK_GATE_MAC1CLK>;
@@ -25,7 +25,7 @@ index 7a8948c72001..b35b2390c98a 100644
  			status = "disabled";
  		};
  
-@@ -258,6 +259,7 @@ mac1: ethernet@1e680000 {
+@@ -202,6 +203,7 @@ mac1: ethernet@1e680000 {
  			reg = <0x1e680000 0x180>;
  			interrupts = <GIC_SPI 3 IRQ_TYPE_LEVEL_HIGH>;
  			clocks = <&syscon ASPEED_CLK_GATE_MAC2CLK>;
@@ -33,7 +33,7 @@ index 7a8948c72001..b35b2390c98a 100644
  			status = "disabled";
  		};
  
-@@ -266,6 +268,7 @@ mac2: ethernet@1e670000 {
+@@ -210,6 +212,7 @@ mac2: ethernet@1e670000 {
  			reg = <0x1e670000 0x180>;
  			interrupts = <GIC_SPI 32 IRQ_TYPE_LEVEL_HIGH>;
  			clocks = <&syscon ASPEED_CLK_GATE_MAC3CLK>;
@@ -41,7 +41,7 @@ index 7a8948c72001..b35b2390c98a 100644
  			status = "disabled";
  		};
  
-@@ -274,6 +277,7 @@ mac3: ethernet@1e690000 {
+@@ -218,6 +221,7 @@ mac3: ethernet@1e690000 {
  			reg = <0x1e690000 0x180>;
  			interrupts = <GIC_SPI 33 IRQ_TYPE_LEVEL_HIGH>;
  			clocks = <&syscon ASPEED_CLK_GATE_MAC4CLK>;
@@ -50,5 +50,5 @@ index 7a8948c72001..b35b2390c98a 100644
  		};
  
 -- 
-2.52.0
+2.53.1-Meta
 

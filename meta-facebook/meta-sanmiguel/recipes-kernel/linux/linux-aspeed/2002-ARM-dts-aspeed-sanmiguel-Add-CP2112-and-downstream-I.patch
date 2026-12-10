@@ -1,4 +1,4 @@
-From 2bb0c934af3b67150fb89ec11d7b155dfd62fae5 Mon Sep 17 00:00:00 2001
+From 1a41f34a1d2e5893c3a19e299c5febec9363e790 Mon Sep 17 00:00:00 2001
 From: Potin Lai <potin.lai@quantatw.com>
 Date: Wed, 11 Mar 2026 13:28:31 +0800
 Subject: [PATCH] ARM: dts: aspeed: sanmiguel: Add CP2112 and downstream IOEXP
@@ -18,7 +18,7 @@ Signed-off-by: Potin Lai <potin.lai@quantatw.com>
  1 file changed, 540 insertions(+)
 
 diff --git a/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-sanmiguel.dts b/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-sanmiguel.dts
-index 265cc125418e..f9f37a3deb30 100644
+index 2cda727d7296..10e1db579035 100644
 --- a/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-sanmiguel.dts
 +++ b/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-sanmiguel.dts
 @@ -24,6 +24,18 @@ aliases {
@@ -273,7 +273,7 @@ index 265cc125418e..f9f37a3deb30 100644
  &fmc {
  	status = "okay";
  
-@@ -609,6 +847,308 @@ &i2c15 {
+@@ -615,6 +853,308 @@ &i2c15 {
  	status = "okay";
  };
  
@@ -583,5 +583,5 @@ index 265cc125418e..f9f37a3deb30 100644
  	status = "okay";
  
 -- 
-2.52.0
+2.53.1-Meta
 

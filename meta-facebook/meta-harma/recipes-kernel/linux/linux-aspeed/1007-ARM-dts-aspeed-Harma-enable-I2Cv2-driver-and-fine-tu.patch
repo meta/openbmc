@@ -1,4 +1,4 @@
-From 72e43afe16c351d612d9c286e284e01d28f8382b Mon Sep 17 00:00:00 2001
+From 5a10b3ab884b682a92ae5130d03f61db6c7f7586 Mon Sep 17 00:00:00 2001
 From: Peter Yin <peter.yin@quantatw.com>
 Date: Mon, 31 Mar 2025 14:36:07 +0800
 Subject: [PATCH] ARM: dts: aspeed: Harma: enable I2Cv2 driver and fine-tune
@@ -15,10 +15,10 @@ In order to have better margin, modify the duty cycle of the i2c bus.
  1 file changed, 1 insertion(+)
 
 diff --git a/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-harma.dts b/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-harma.dts
-index 007af6d29e2a..a294f2b7925b 100644
+index 2c184c85c109..eb0e177305e9 100644
 --- a/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-harma.dts
 +++ b/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-harma.dts
-@@ -631,6 +631,7 @@ rtc@51 {
+@@ -639,6 +639,7 @@ rtc@51 {
  &i2c14 {
  	status = "okay";
  	multi-master;
@@ -27,5 +27,5 @@ index 007af6d29e2a..a294f2b7925b 100644
  	ipmb@10 {
  		compatible = "ipmb-dev";
 -- 
-2.53.0-Meta
+2.53.1-Meta
 

@@ -1,4 +1,4 @@
-From 4a33bda332fc5ede03cfc052af4d27fa58d9482c Mon Sep 17 00:00:00 2001
+From 6fa9861dd58f51ff8f6f1a7f6eff27f3bbe3323e Mon Sep 17 00:00:00 2001
 From: Colin Huang <colin.huang2@amd.com>
 Date: Tue, 7 Apr 2026 20:40:52 +0800
 Subject: [PATCH] ARM: dts: aspeed: anacapa: add EVT1 devicetree and point
@@ -16,17 +16,17 @@ LORE: https://lore.kernel.org/all/20260409-anacapa-devlop-phase-devicetree-v2-0-
 
 Signed-off-by: Colin Huang <colin.huang2@amd.com>
 ---
- .../aspeed-bmc-facebook-anacapa-evt1.dts      | 1157 +++++++++++++++++
- .../aspeed/aspeed-bmc-facebook-anacapa.dts    | 1155 +---------------
- 2 files changed, 1158 insertions(+), 1154 deletions(-)
+ .../aspeed-bmc-facebook-anacapa-evt1.dts      | 1164 +++++++++++++++++
+ .../aspeed/aspeed-bmc-facebook-anacapa.dts    | 1162 +---------------
+ 2 files changed, 1165 insertions(+), 1161 deletions(-)
  create mode 100644 arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-anacapa-evt1.dts
 
 diff --git a/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-anacapa-evt1.dts b/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-anacapa-evt1.dts
 new file mode 100644
-index 000000000000..ec043396adfb
+index 000000000000..19a8ae2f2886
 --- /dev/null
 +++ b/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-anacapa-evt1.dts
-@@ -0,0 +1,1157 @@
+@@ -0,0 +1,1164 @@
 +// SPDX-License-Identifier: GPL-2.0-or-later
 +
 +/dts-v1/;
@@ -195,18 +195,24 @@ index 000000000000..ec043396adfb
 +	status = "okay";
 +
 +	flash@0 {
++		compatible = "jedec,spi-nor";
++		reg = <0>;
 +		status = "okay";
 +		m25p,fast-read;
 +		label = "bmc";
 +		spi-max-frequency = <50000000>;
++		spi-rx-bus-width = <2>;
 +#include "openbmc-flash-layout-128.dtsi"
 +	};
 +
 +	flash@1 {
++		compatible = "jedec,spi-nor";
++		reg = <1>;
 +		status = "okay";
 +		m25p,fast-read;
 +		label = "alt-bmc";
 +		spi-max-frequency = <50000000>;
++		spi-rx-bus-width = <2>;
 +	};
 +};
 +
@@ -1130,6 +1136,7 @@ index 000000000000..ec043396adfb
 +
 +	flash@0 {
 +		compatible = "jedec,spi-nor";
++		reg = <0>;
 +		label = "pnor";
 +		spi-max-frequency = <12000000>;
 +		spi-tx-bus-width = <2>;
@@ -1185,10 +1192,10 @@ index 000000000000..ec043396adfb
 +	status = "okay";
 +};
 diff --git a/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-anacapa.dts b/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-anacapa.dts
-index a120d4e22ff6..7c09bb3e28ff 100644
+index fec78c11ac50..7c09bb3e28ff 100644
 --- a/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-anacapa.dts
 +++ b/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-anacapa.dts
-@@ -1,1157 +1,4 @@
+@@ -1,1164 +1,4 @@
  // SPDX-License-Identifier: GPL-2.0-or-later
  
  /dts-v1/;
@@ -1357,18 +1364,24 @@ index a120d4e22ff6..7c09bb3e28ff 100644
 -	status = "okay";
 -
 -	flash@0 {
+-		compatible = "jedec,spi-nor";
+-		reg = <0>;
 -		status = "okay";
 -		m25p,fast-read;
 -		label = "bmc";
 -		spi-max-frequency = <50000000>;
+-		spi-rx-bus-width = <2>;
 -#include "openbmc-flash-layout-128.dtsi"
 -	};
 -
 -	flash@1 {
+-		compatible = "jedec,spi-nor";
+-		reg = <1>;
 -		status = "okay";
 -		m25p,fast-read;
 -		label = "alt-bmc";
 -		spi-max-frequency = <50000000>;
+-		spi-rx-bus-width = <2>;
 -	};
 -};
 -
@@ -2292,6 +2305,7 @@ index a120d4e22ff6..7c09bb3e28ff 100644
 -
 -	flash@0 {
 -		compatible = "jedec,spi-nor";
+-		reg = <0>;
 -		label = "pnor";
 -		spi-max-frequency = <12000000>;
 -		spi-tx-bus-width = <2>;
@@ -2348,5 +2362,5 @@ index a120d4e22ff6..7c09bb3e28ff 100644
 -};
 +#include "aspeed-bmc-facebook-anacapa-evt1.dts"
 -- 
-2.56.1
+2.53.1-Meta
 

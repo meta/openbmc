@@ -1,4 +1,4 @@
-From ebb09a8c3c0433e8203a4e39714514662062bdd2 Mon Sep 17 00:00:00 2001
+From 82d734311d00faf9ed4d2cef6df49524a7c2bad7 Mon Sep 17 00:00:00 2001
 From: Colin Huang <colin.huang2@amd.com>
 Date: Wed, 8 Apr 2026 15:53:05 +0800
 Subject: [PATCH] ARM: dts: aspeed: anacapa: evt2: enable APML I3C bus
@@ -13,10 +13,10 @@ Signed-off-by: Colin Huang <colin.huang2@amd.com>
  1 file changed, 14 insertions(+)
 
 diff --git a/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-anacapa-evt2.dts b/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-anacapa-evt2.dts
-index c5d582542268..99e2025f93e1 100644
+index cc3dd96b022f..0b63e6d7da20 100644
 --- a/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-anacapa-evt2.dts
 +++ b/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-anacapa-evt2.dts
-@@ -864,6 +864,20 @@ &i2c15 {
+@@ -870,6 +870,20 @@ &i2c15 {
  	status = "okay";
  };
  
@@ -38,5 +38,5 @@ index c5d582542268..99e2025f93e1 100644
  	aspeed,lpc-io-reg = <0xca8>;
  	status = "okay";
 -- 
-2.56.1
+2.53.1-Meta
 

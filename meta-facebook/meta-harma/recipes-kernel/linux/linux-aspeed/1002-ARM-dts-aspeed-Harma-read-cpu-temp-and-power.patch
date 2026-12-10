@@ -1,4 +1,4 @@
-From 9e243f618b58ef60de6d1e7bf439ec62dcb68c78 Mon Sep 17 00:00:00 2001
+From 962d1e3c965a06f0baeb106873740f4040082b39 Mon Sep 17 00:00:00 2001
 From: Peter Yin <peteryin.openbmc@gmail.com>
 Date: Fri, 14 Jun 2024 13:36:36 +0800
 Subject: [PATCH] ARM: dts: aspeed: Harma: read cpu temp and power
@@ -14,10 +14,10 @@ Signed-off-by: Peter Yin <peteryin.openbmc@gmail.com>
  1 file changed, 10 insertions(+)
 
 diff --git a/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-harma.dts b/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-harma.dts
-index 41cbe585cbad..af877019cb1e 100644
+index 60b53d147b94..f42fc1deca7f 100644
 --- a/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-harma.dts
 +++ b/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-harma.dts
-@@ -435,6 +435,16 @@ power-monitor@45 {
+@@ -443,6 +443,16 @@ power-monitor@45 {
  
  &i2c7 {
  	status = "okay";
@@ -35,5 +35,5 @@ index 41cbe585cbad..af877019cb1e 100644
  
  &i2c8 {
 -- 
-2.53.0-Meta
+2.53.1-Meta
 

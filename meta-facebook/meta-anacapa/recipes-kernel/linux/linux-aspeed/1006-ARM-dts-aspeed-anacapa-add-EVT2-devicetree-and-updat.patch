@@ -1,4 +1,4 @@
-From 106c4b4e61bc5df014d260fdb3b7b0e600cd3cf3 Mon Sep 17 00:00:00 2001
+From de8f8b776ec021e12814c8db1a48d169c6f6d44b Mon Sep 17 00:00:00 2001
 From: Colin Huang <colin.huang2@amd.com>
 Date: Tue, 7 Apr 2026 21:13:27 +0800
 Subject: [PATCH] ARM: dts: aspeed: anacapa: add EVT2 devicetree and update
@@ -12,17 +12,17 @@ LORE: https://lore.kernel.org/all/20260409-anacapa-devlop-phase-devicetree-v2-0-
 
 Signed-off-by: Colin Huang <colin.huang2@amd.com>
 ---
- .../aspeed-bmc-facebook-anacapa-evt2.dts      | 1117 +++++++++++++++++
+ .../aspeed-bmc-facebook-anacapa-evt2.dts      | 1124 +++++++++++++++++
  .../aspeed/aspeed-bmc-facebook-anacapa.dts    |    2 +-
- 2 files changed, 1118 insertions(+), 1 deletion(-)
+ 2 files changed, 1125 insertions(+), 1 deletion(-)
  create mode 100644 arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-anacapa-evt2.dts
 
 diff --git a/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-anacapa-evt2.dts b/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-anacapa-evt2.dts
 new file mode 100644
-index 000000000000..fc69243b409a
+index 000000000000..f6a4b13948b1
 --- /dev/null
 +++ b/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-anacapa-evt2.dts
-@@ -0,0 +1,1117 @@
+@@ -0,0 +1,1124 @@
 +// SPDX-License-Identifier: GPL-2.0-or-later
 +
 +/dts-v1/;
@@ -191,18 +191,24 @@ index 000000000000..fc69243b409a
 +	status = "okay";
 +
 +	flash@0 {
++		compatible = "jedec,spi-nor";
++		reg = <0>;
 +		status = "okay";
 +		m25p,fast-read;
 +		label = "bmc";
 +		spi-max-frequency = <50000000>;
++		spi-rx-bus-width = <2>;
 +#include "openbmc-flash-layout-128.dtsi"
 +	};
 +
 +	flash@1 {
++		compatible = "jedec,spi-nor";
++		reg = <1>;
 +		status = "okay";
 +		m25p,fast-read;
 +		label = "alt-bmc";
 +		spi-max-frequency = <50000000>;
++		spi-rx-bus-width = <2>;
 +	};
 +};
 +
@@ -1086,6 +1092,7 @@ index 000000000000..fc69243b409a
 +
 +	flash@0 {
 +		compatible = "jedec,spi-nor";
++		reg = <0>;
 +		label = "pnor";
 +		spi-max-frequency = <12000000>;
 +		spi-tx-bus-width = <2>;
@@ -1151,5 +1158,5 @@ index 7c09bb3e28ff..5946961804e0 100644
 -#include "aspeed-bmc-facebook-anacapa-evt1.dts"
 +#include "aspeed-bmc-facebook-anacapa-evt2.dts"
 -- 
-2.56.1
+2.53.1-Meta
 

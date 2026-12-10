@@ -1,4 +1,4 @@
-From dd703fa86e2c81d8480b31ce603979e3f8ff4a09 Mon Sep 17 00:00:00 2001
+From 199c457e1eeb29e0b3adbba9b75f5a4cedfb4582 Mon Sep 17 00:00:00 2001
 From: Yang Chen <yangchen.openbmc@gmail.com>
 Date: Tue, 25 Jun 2024 21:19:15 +0800
 Subject: [PATCH] minerva: modify i2c-2 clock percentage
@@ -10,10 +10,10 @@ Summary:
  1 file changed, 1 insertion(+)
 
 diff --git a/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-minerva.dts b/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-minerva.dts
-index ca592ab69d3e..3a796234797e 100644
+index 98dda49baac5..7d55300c93a1 100644
 --- a/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-minerva.dts
 +++ b/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-minerva.dts
-@@ -298,6 +298,7 @@ eeprom@54 {
+@@ -304,6 +304,7 @@ eeprom@54 {
  
  &i2c2 {
  	status = "okay";
@@ -22,5 +22,5 @@ index ca592ab69d3e..3a796234797e 100644
  	i2c-mux@77 {
  		compatible = "nxp,pca9548";
 -- 
-2.53.0-Meta
+2.53.1-Meta
 

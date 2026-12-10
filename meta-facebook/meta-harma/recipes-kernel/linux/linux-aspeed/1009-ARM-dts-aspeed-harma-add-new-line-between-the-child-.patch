@@ -1,4 +1,4 @@
-From 3f02385ce370260c6643299606cb60fbf2dc8f61 Mon Sep 17 00:00:00 2001
+From 8513ef6c567b75f60943e5e34935a05808b4e87b Mon Sep 17 00:00:00 2001
 From: Peter Yin <peter.yin@quantatw.com>
 Date: Wed, 17 Sep 2025 15:33:57 +0800
 Subject: [PATCH] ARM: dts: aspeed: harma: add new line between the child nodes
@@ -14,10 +14,10 @@ Signed-off-by: Peter Yin <peter.yin@quantatw.com>
  1 file changed, 6 insertions(+)
 
 diff --git a/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-harma.dts b/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-harma.dts
-index c52ba08b0e69..ef5705f89c00 100644
+index 318833e25cfe..b45a8a02b2d4 100644
 --- a/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-harma.dts
 +++ b/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-harma.dts
-@@ -562,26 +562,32 @@ power-sensor@20 {
+@@ -570,26 +570,32 @@ power-sensor@20 {
  				compatible = "mps,mp5990";
  				reg = <0x20>;
  			};
@@ -51,5 +51,5 @@ index c52ba08b0e69..ef5705f89c00 100644
  				compatible = "infineon,xdpe152c4";
  				reg = <0x68>;
 -- 
-2.53.0-Meta
+2.53.1-Meta
 

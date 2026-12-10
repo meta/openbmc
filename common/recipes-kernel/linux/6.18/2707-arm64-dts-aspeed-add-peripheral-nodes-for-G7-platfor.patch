@@ -1,4 +1,4 @@
-From 9d598a0bfd13da440f2d4eb0f65fd6fe462e13ba Mon Sep 17 00:00:00 2001
+From 1d831cd08cb90e833e79580fcf2621a06bc1d793 Mon Sep 17 00:00:00 2001
 From: Cosmo Chou <cosmo.chou@quantatw.com>
 Date: Thu, 16 Apr 2026 09:49:37 +0800
 Subject: [PATCH] arm64: dts: aspeed: add peripheral nodes for G7 platforms
@@ -16,7 +16,7 @@ Signed-off-by: Cosmo Chou <cosmo.chou@quantatw.com>
  1 file changed, 616 insertions(+)
 
 diff --git a/arch/arm64/boot/dts/aspeed/aspeed-g7-soc1.dtsi b/arch/arm64/boot/dts/aspeed/aspeed-g7-soc1.dtsi
-index bc990f79e693..709edcaa3e2a 100644
+index 053673cc4b8e..7667224f9c65 100644
 --- a/arch/arm64/boot/dts/aspeed/aspeed-g7-soc1.dtsi
 +++ b/arch/arm64/boot/dts/aspeed/aspeed-g7-soc1.dtsi
 @@ -109,6 +109,22 @@ spi2: spi@14030000 {
@@ -69,23 +69,23 @@ index bc990f79e693..709edcaa3e2a 100644
  	sdio_controller: sdc@14080000 {
  		compatible = "aspeed,ast2700-sd-controller", "aspeed,ast2600-sd-controller";
  		reg = <0 0x14080000 0 0x100>;
-@@ -247,6 +283,7 @@ adc0: adc@14c00000 {
- 		resets = <&syscon1 SCU1_RESET_ADC>;
+@@ -248,6 +284,7 @@ adc0: adc@14c00000 {
  		interrupts-extended = <&intc1 80>;
+ 		aspeed,trim-syscon = <&syscon1>;
  		#io-channel-cells = <1>;
 +		aspeed,scu = <&syscon1>;
  		status = "disabled";
  	};
  
-@@ -257,6 +294,7 @@ adc1: adc@14c00100 {
- 		resets = <&syscon1 SCU1_RESET_ADC>;
+@@ -259,6 +296,7 @@ adc1: adc@14c00100 {
  		interrupts-extended = <&intc1 80>;
+ 		aspeed,trim-syscon = <&syscon1>;
  		#io-channel-cells = <1>;
 +		aspeed,scu = <&syscon1>;
  		status = "disabled";
  	};
  
-@@ -291,6 +329,15 @@ pinctrl1: pinctrl@400 {
+@@ -293,6 +331,15 @@ pinctrl1: pinctrl@400 {
  		};
  	};
  
@@ -101,7 +101,7 @@ index bc990f79e693..709edcaa3e2a 100644
  	gpio1: gpio@14c0b000 {
  		#gpio-cells = <2>;
  		gpio-controller;
-@@ -315,6 +362,8 @@ sgpiom0: sgpiom@14c0c000 {
+@@ -317,6 +364,8 @@ sgpiom0: sgpiom@14c0c000 {
  		interrupt-controller;
  		#interrupt-cells = <2>;
  		bus-frequency = <12000000>;
@@ -110,7 +110,7 @@ index bc990f79e693..709edcaa3e2a 100644
  		status = "disabled";
  	};
  
-@@ -332,6 +381,22 @@ sgpiom1: sgpiom@14c0d000 {
+@@ -334,6 +383,22 @@ sgpiom1: sgpiom@14c0d000 {
  		status = "disabled";
  	};
  
@@ -133,7 +133,7 @@ index bc990f79e693..709edcaa3e2a 100644
  	intc1: interrupt-controller@14c18000 {
  		compatible = "aspeed,ast2700-intc1";
  		reg = <0 0x14c18000 0 0x400>;
-@@ -347,6 +412,294 @@ intc1: interrupt-controller@14c18000 {
+@@ -349,6 +414,294 @@ intc1: interrupt-controller@14c18000 {
  			<50 1 &bootmcu_hlic 11>; /* only 1 pin to BootMCU */
  	};
  
@@ -428,7 +428,7 @@ index bc990f79e693..709edcaa3e2a 100644
  	uart0: serial@14c33000 {
  		compatible = "ns16550a";
  		reg = <0x0 0x14c33000 0x0 0x100>;
-@@ -554,4 +907,267 @@ fsim1: fsi@23800000 {
+@@ -556,4 +909,267 @@ fsim1: fsi@23800000 {
  	};
  };
  
@@ -697,5 +697,5 @@ index bc990f79e693..709edcaa3e2a 100644
 +
  #include "aspeed-g7-soc1-pinctrl.dtsi"
 -- 
-2.52.0
+2.53.1-Meta
 

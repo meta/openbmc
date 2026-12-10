@@ -23,7 +23,7 @@ KBRANCH = "dev-6.18"
 KSRC ?= "git://github.com/openbmc/linux;protocol=https;branch=${KBRANCH}"
 SRC_URI += "${KSRC}"
 
-SRCREV = "b6a494359f8e7466f38349b98b578025572a9eeb"
+SRCREV = "3726eaf3f7e7287041ba228fc23d560acfe807b8"
 LINUX_VERSION ?= "6.18.67"
 LINUX_VERSION_EXTENSION ?= "-aspeed"
 PR = "r1"

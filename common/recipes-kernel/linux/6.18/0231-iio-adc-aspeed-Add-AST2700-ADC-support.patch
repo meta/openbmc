@@ -1,4 +1,4 @@
-From 735303ef1a259dd92035908809aa1bbfc662b124 Mon Sep 17 00:00:00 2001
+From 4a9461428cfb304aa4a37fc0d477f0031b56b213 Mon Sep 17 00:00:00 2001
 From: Billy Tsai <billy_tsai@aspeedtech.com>
 Date: Mon, 3 Nov 2025 18:52:17 +0800
 Subject: [PATCH] iio: adc: aspeed: Add AST2700 ADC support
@@ -43,10 +43,10 @@ index 6e61ba53cd5c..6b5044ffdd02 100644
  			};
  
 diff --git a/arch/arm/boot/dts/aspeed/aspeed-g6.dtsi b/arch/arm/boot/dts/aspeed/aspeed-g6.dtsi
-index b35b2390c98a..2b582f74b24c 100644
+index 3a2d13af50ff..55452ebf002c 100644
 --- a/arch/arm/boot/dts/aspeed/aspeed-g6.dtsi
 +++ b/arch/arm/boot/dts/aspeed/aspeed-g6.dtsi
-@@ -447,6 +447,7 @@ adc0: adc@1e6e9000 {
+@@ -391,6 +391,7 @@ adc0: adc@1e6e9000 {
  				resets = <&syscon ASPEED_RESET_ADC>;
  				interrupts = <GIC_SPI 46 IRQ_TYPE_LEVEL_HIGH>;
  				#io-channel-cells = <1>;
@@ -54,7 +54,7 @@ index b35b2390c98a..2b582f74b24c 100644
  				status = "disabled";
  			};
  
-@@ -457,6 +458,7 @@ adc1: adc@1e6e9100 {
+@@ -401,6 +402,7 @@ adc1: adc@1e6e9100 {
  				resets = <&syscon ASPEED_RESET_ADC>;
  				interrupts = <GIC_SPI 46 IRQ_TYPE_LEVEL_HIGH>;
  				#io-channel-cells = <1>;

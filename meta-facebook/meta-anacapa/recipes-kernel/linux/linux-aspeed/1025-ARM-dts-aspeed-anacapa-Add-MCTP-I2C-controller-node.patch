@@ -1,4 +1,4 @@
-From 6d2b25620a1b462b2bc536e8c76f7b6c2f8ba3c5 Mon Sep 17 00:00:00 2001
+From 09e076a1ce7a04d2e6e95e087d1d9dd70cd55903 Mon Sep 17 00:00:00 2001
 From: Dirk Chen <dirkchen@amd.com>
 Date: Fri, 28 Aug 2026 16:33:56 +0800
 Subject: [PATCH] ARM: dts: aspeed: anacapa: Add MCTP I2C controller node
@@ -17,10 +17,10 @@ Signed-off-by: Dirk Chen <dirkchen@amd.com>
  1 file changed, 8 insertions(+)
 
 diff --git a/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-anacapa-evt2.dts b/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-anacapa-evt2.dts
-index 71d4278063c3..6c5acf9cf85e 100644
+index 871a9ead6faf..f5c97489034c 100644
 --- a/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-anacapa-evt2.dts
 +++ b/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-anacapa-evt2.dts
-@@ -466,6 +466,14 @@ i2c4mux0ch7: i2c@7 {
+@@ -472,6 +472,14 @@ i2c4mux0ch7: i2c@7 {
  // AMC
  &i2c5 {
  	status = "okay";

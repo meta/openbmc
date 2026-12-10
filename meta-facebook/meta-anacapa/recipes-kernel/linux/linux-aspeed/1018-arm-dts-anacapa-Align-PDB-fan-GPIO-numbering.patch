@@ -1,4 +1,4 @@
-From e92e008ace3c97cb6d38b8a13df16e3022fcc908 Mon Sep 17 00:00:00 2001
+From 24db5aed9eee7b7d9c75b99757112cc400fcc6a8 Mon Sep 17 00:00:00 2001
 From: Rex Fu <Rex.Fu@amd.com>
 Date: Fri, 26 Jun 2026 16:44:47 +0800
 Subject: [PATCH] arm: dts: anacapa: Align PDB fan GPIO numbering
@@ -23,10 +23,10 @@ Signed-off-by: Rex Fu <Rex.Fu@amd.com>
  1 file changed, 10 insertions(+), 10 deletions(-)
 
 diff --git a/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-anacapa-evt2.dts b/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-anacapa-evt2.dts
-index ee8ca37f02d6..e92c09b6c5f1 100644
+index 097824257c92..9b4d9f21f373 100644
 --- a/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-anacapa-evt2.dts
 +++ b/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-anacapa-evt2.dts
-@@ -543,11 +543,11 @@ gpio@24 {
+@@ -549,11 +549,11 @@ gpio@24 {
  					"RPDB_EAM2_PRSNT_MOS_N_R", "RPDB_EAM3_PRSNT_MOS_N_R",
  					"RPDB_PWRGD_P50V_HSC4_SYS_R",
  					"RPDB_PWRGD_P50V_STBY_SYS_BUF_R",
@@ -43,7 +43,7 @@ index ee8ca37f02d6..e92c09b6c5f1 100644
  					"", "";
  			};
  
-@@ -592,11 +592,11 @@ gpio@24 {
+@@ -598,11 +598,11 @@ gpio@24 {
  				interrupts = <174 IRQ_TYPE_LEVEL_LOW>;
  
  				gpio-line-names =

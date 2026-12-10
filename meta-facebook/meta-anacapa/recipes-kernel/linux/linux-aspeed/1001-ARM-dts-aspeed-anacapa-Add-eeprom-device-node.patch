@@ -1,4 +1,4 @@
-From f551e375b3a7c8b3082eb943c7726e2583becd66 Mon Sep 17 00:00:00 2001
+From 7c4722ab8a65c630d083015ab4af6e171140472f Mon Sep 17 00:00:00 2001
 From: Colin Huang <u8813345@gmail.com>
 Date: Mon, 2 Mar 2026 11:17:59 +0800
 Subject: [PATCH] ARM: dts: aspeed: anacapa: Add eeprom device node
@@ -15,10 +15,10 @@ Signed-off-by: Colin Huang <u8813345@gmail.com>
  1 file changed, 5 insertions(+)
 
 diff --git a/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-anacapa.dts b/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-anacapa.dts
-index 671ebc819588..80147fe777e3 100644
+index 0fe9ebe18eef..2cddbc14a279 100644
 --- a/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-anacapa.dts
 +++ b/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-anacapa.dts
-@@ -598,6 +598,11 @@ eeprom@50 {
+@@ -604,6 +604,11 @@ eeprom@50 {
  		reg = <0x50>;
  	};
  

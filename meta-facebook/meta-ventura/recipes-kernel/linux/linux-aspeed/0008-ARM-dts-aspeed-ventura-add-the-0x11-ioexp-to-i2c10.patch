@@ -16,11 +16,11 @@ Verified to function correctly on the Ventura platform.
 
 Signed-off-by: P.K. Lee <pkleequanta@gmail.com>
 ---
- .../aspeed/aspeed-bmc-facebook-ventura.dts    | 444 +++++++++---------
- 1 file changed, 229 insertions(+), 215 deletions(-)
+ .../aspeed/aspeed-bmc-facebook-ventura.dts    | 456 +++++++++---------
+ 1 file changed, 235 insertions(+), 221 deletions(-)
 
 diff --git a/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-ventura.dts b/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-ventura.dts
-index ecf1420f2bd5..8570f121496c 100644
+index 6d38a452b4a8..cc380ccb6b05 100644
 --- a/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-ventura.dts
 +++ b/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-ventura.dts
 @@ -201,7 +201,7 @@ led-22 {
@@ -32,24 +32,30 @@ index ecf1420f2bd5..8570f121496c 100644
  		};
  
  		led-24 {
-@@ -659,50 +659,6 @@ tpm@0 {
+@@ -659,56 +659,6 @@ tpm@0 {
  	};
  };
  
 -&fmc {
 -	status = "okay";
 -	flash@0 {
+-		compatible = "jedec,spi-nor";
+-		reg = <0>;
 -		status = "okay";
 -		m25p,fast-read;
 -		label = "bmc";
 -		spi-max-frequency = <50000000>;
+-		spi-rx-bus-width = <2>;
 -#include "openbmc-flash-layout-128.dtsi"
 -	};
 -	flash@1 {
+-		compatible = "jedec,spi-nor";
+-		reg = <1>;
 -		status = "okay";
 -		m25p,fast-read;
 -		label = "alt-bmc";
 -		spi-max-frequency = <50000000>;
+-		spi-rx-bus-width = <2>;
 -	};
 -};
 -
@@ -83,7 +89,7 @@ index ecf1420f2bd5..8570f121496c 100644
  &adc0 {
  	vref-supply = <&p1v8_bmc_aux>;
  	status = "okay";
-@@ -722,6 +678,31 @@ &adc1 {
+@@ -728,6 +678,37 @@ &adc1 {
  	pinctrl-0 = <&pinctrl_adc10_default>;
  };
  
@@ -98,24 +104,30 @@ index ecf1420f2bd5..8570f121496c 100644
 +&fmc {
 +	status = "okay";
 +	flash@0 {
++		compatible = "jedec,spi-nor";
++		reg = <0>;
 +		status = "okay";
 +		m25p,fast-read;
 +		label = "bmc";
 +		spi-max-frequency = <50000000>;
++		spi-rx-bus-width = <2>;
 +#include "openbmc-flash-layout-128.dtsi"
 +	};
 +	flash@1 {
++		compatible = "jedec,spi-nor";
++		reg = <1>;
 +		status = "okay";
 +		m25p,fast-read;
 +		label = "alt-bmc";
 +		spi-max-frequency = <50000000>;
++		spi-rx-bus-width = <2>;
 +	};
 +};
 +
  &gpio0 {
  	gpio-line-names =
  	/*A0-A7*/	"","","","","","","","",
-@@ -752,170 +733,6 @@ &gpio0 {
+@@ -758,170 +739,6 @@ &gpio0 {
  	/*Z0-Z7*/	"","","","","","","","";
  };
  
@@ -286,7 +298,7 @@ index ecf1420f2bd5..8570f121496c 100644
  &i2c0 {
  	status = "okay";
  
-@@ -1233,7 +1050,7 @@ i2c3mux0ch5: i2c@5 {
+@@ -1239,7 +1056,7 @@ i2c3mux0ch5: i2c@5 {
  			reg = <5>;
  
  			pwm@20 {
@@ -295,7 +307,7 @@ index ecf1420f2bd5..8570f121496c 100644
  				reg = <0x20>;
  				#address-cells = <1>;
  				#size-cells = <0>;
-@@ -1442,6 +1259,25 @@ gpio@10 {
+@@ -1448,6 +1265,25 @@ gpio@10 {
  		"IT_STOP_PUMP_SPARE", "IT_STOP_PUMP",
  		"", "",
  		"", "",
@@ -321,7 +333,7 @@ index ecf1420f2bd5..8570f121496c 100644
  		"", "",
  		"", "",
  		"", "",
-@@ -1514,11 +1350,6 @@ power-monitor@44 {
+@@ -1520,11 +1356,6 @@ power-monitor@44 {
  		compatible = "lltc,ltc4286";
  		reg = <0x44>;
  	};
@@ -333,7 +345,7 @@ index ecf1420f2bd5..8570f121496c 100644
  };
  
  &i2c14 {
-@@ -1576,3 +1407,186 @@ eeprom@56 {
+@@ -1582,3 +1413,186 @@ eeprom@56 {
  		reg = <0x56>;
  	};
  };

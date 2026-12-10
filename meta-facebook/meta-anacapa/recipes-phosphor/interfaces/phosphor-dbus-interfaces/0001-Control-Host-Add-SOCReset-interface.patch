@@ -1,4 +1,4 @@
-From be7c565d3fcd434ccec281a481c2122d51dc96d7 Mon Sep 17 00:00:00 2001
+From 819e485eeb0be641356bb1d089df4c70af2460d7 Mon Sep 17 00:00:00 2001
 From: Rex Fu <rex.fu@amd.com>
 Date: Wed, 25 Nov 2026 14:22:57 +0800
 Subject: [PATCH] Control: Host: Add SOCReset interface
@@ -20,7 +20,7 @@ Signed-off-by: Rex Fu <rex.fu@amd.com>
 
 diff --git a/gen/xyz/openbmc_project/Control/Host/SOCReset/meson.build b/gen/xyz/openbmc_project/Control/Host/SOCReset/meson.build
 new file mode 100644
-index 0000000..d632547
+index 00000000..d6325478
 --- /dev/null
 +++ b/gen/xyz/openbmc_project/Control/Host/SOCReset/meson.build
 @@ -0,0 +1,40 @@
@@ -65,7 +65,7 @@ index 0000000..d632547
 +)
 +
 diff --git a/gen/xyz/openbmc_project/Control/Host/meson.build b/gen/xyz/openbmc_project/Control/Host/meson.build
-index 2af8525..8e96d58 100644
+index 2af8525d..8e96d585 100644
 --- a/gen/xyz/openbmc_project/Control/Host/meson.build
 +++ b/gen/xyz/openbmc_project/Control/Host/meson.build
 @@ -1,5 +1,6 @@
@@ -108,7 +108,7 @@ index 2af8525..8e96d58 100644
      input: [
 diff --git a/yaml/xyz/openbmc_project/Control/Host/SOCReset.interface.yaml b/yaml/xyz/openbmc_project/Control/Host/SOCReset.interface.yaml
 new file mode 100644
-index 0000000..86e12c7
+index 00000000..86e12c7e
 --- /dev/null
 +++ b/yaml/xyz/openbmc_project/Control/Host/SOCReset.interface.yaml
 @@ -0,0 +1,9 @@
@@ -122,5 +122,5 @@ index 0000000..86e12c7
 +      errors:
 +          - xyz.openbmc_project.Common.Error.InternalFailure
 -- 
-2.43.0
+2.53.1-Meta
 

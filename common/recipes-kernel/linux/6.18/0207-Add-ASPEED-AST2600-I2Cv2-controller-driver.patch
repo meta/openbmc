@@ -1,4 +1,4 @@
-From 00d6d7f56a0858141cd26b469870a7c5bbcc711c Mon Sep 17 00:00:00 2001
+From ed2a85460aaaf39b6f5e4d0e3050bba3addfd254 Mon Sep 17 00:00:00 2001
 From: YikaiTsai-wiwynn <yikai_tsai@wiwynn.com>
 Date: Tue, 29 Oct 2024 09:43:50 +0800
 Subject: [PATCH] Add ASPEED AST2600 I2Cv2 controller driver
@@ -21,10 +21,10 @@ Link: https://github.com/AspeedTech-BMC/linux/blob/b63c1f0480be8ae892618d48aa0d0
  create mode 100644 drivers/i2c/busses/i2c-ast2600.c
 
 diff --git a/arch/arm/boot/dts/aspeed/aspeed-g6.dtsi b/arch/arm/boot/dts/aspeed/aspeed-g6.dtsi
-index 14b2bfe0881c..d2a6bfb65b9d 100644
+index 979f1850f39e..4de6e4cff310 100644
 --- a/arch/arm/boot/dts/aspeed/aspeed-g6.dtsi
 +++ b/arch/arm/boot/dts/aspeed/aspeed-g6.dtsi
-@@ -882,12 +882,18 @@ bus@1e78a000 {
+@@ -826,12 +826,18 @@ bus@1e78a000 {
  				#address-cells = <1>;
  				#size-cells = <1>;
  				ranges = <0 0x1e78a000 0x1000>;
@@ -45,7 +45,7 @@ index 14b2bfe0881c..d2a6bfb65b9d 100644
  					clocks = <&syscon ASPEED_CLK_APB2>;
  					resets = <&syscon ASPEED_RESET_I2C>;
  					interrupts = <GIC_SPI 110 IRQ_TYPE_LEVEL_HIGH>;
-@@ -900,8 +906,9 @@ i2c0: i2c@80 {
+@@ -844,8 +850,9 @@ i2c0: i2c@80 {
  				i2c1: i2c@100 {
  					#address-cells = <1>;
  					#size-cells = <0>;
@@ -57,7 +57,7 @@ index 14b2bfe0881c..d2a6bfb65b9d 100644
  					clocks = <&syscon ASPEED_CLK_APB2>;
  					resets = <&syscon ASPEED_RESET_I2C>;
  					interrupts = <GIC_SPI 111 IRQ_TYPE_LEVEL_HIGH>;
-@@ -914,8 +921,9 @@ i2c1: i2c@100 {
+@@ -858,8 +865,9 @@ i2c1: i2c@100 {
  				i2c2: i2c@180 {
  					#address-cells = <1>;
  					#size-cells = <0>;
@@ -69,7 +69,7 @@ index 14b2bfe0881c..d2a6bfb65b9d 100644
  					clocks = <&syscon ASPEED_CLK_APB2>;
  					resets = <&syscon ASPEED_RESET_I2C>;
  					interrupts = <GIC_SPI 112 IRQ_TYPE_LEVEL_HIGH>;
-@@ -928,8 +936,9 @@ i2c2: i2c@180 {
+@@ -872,8 +880,9 @@ i2c2: i2c@180 {
  				i2c3: i2c@200 {
  					#address-cells = <1>;
  					#size-cells = <0>;
@@ -81,7 +81,7 @@ index 14b2bfe0881c..d2a6bfb65b9d 100644
  					clocks = <&syscon ASPEED_CLK_APB2>;
  					resets = <&syscon ASPEED_RESET_I2C>;
  					interrupts = <GIC_SPI 113 IRQ_TYPE_LEVEL_HIGH>;
-@@ -942,8 +951,9 @@ i2c3: i2c@200 {
+@@ -886,8 +895,9 @@ i2c3: i2c@200 {
  				i2c4: i2c@280 {
  					#address-cells = <1>;
  					#size-cells = <0>;
@@ -93,7 +93,7 @@ index 14b2bfe0881c..d2a6bfb65b9d 100644
  					clocks = <&syscon ASPEED_CLK_APB2>;
  					resets = <&syscon ASPEED_RESET_I2C>;
  					interrupts = <GIC_SPI 114 IRQ_TYPE_LEVEL_HIGH>;
-@@ -956,8 +966,9 @@ i2c4: i2c@280 {
+@@ -900,8 +910,9 @@ i2c4: i2c@280 {
  				i2c5: i2c@300 {
  					#address-cells = <1>;
  					#size-cells = <0>;
@@ -105,7 +105,7 @@ index 14b2bfe0881c..d2a6bfb65b9d 100644
  					clocks = <&syscon ASPEED_CLK_APB2>;
  					resets = <&syscon ASPEED_RESET_I2C>;
  					interrupts = <GIC_SPI 115 IRQ_TYPE_LEVEL_HIGH>;
-@@ -970,8 +981,9 @@ i2c5: i2c@300 {
+@@ -914,8 +925,9 @@ i2c5: i2c@300 {
  				i2c6: i2c@380 {
  					#address-cells = <1>;
  					#size-cells = <0>;
@@ -117,7 +117,7 @@ index 14b2bfe0881c..d2a6bfb65b9d 100644
  					clocks = <&syscon ASPEED_CLK_APB2>;
  					resets = <&syscon ASPEED_RESET_I2C>;
  					interrupts = <GIC_SPI 116 IRQ_TYPE_LEVEL_HIGH>;
-@@ -984,8 +996,9 @@ i2c6: i2c@380 {
+@@ -928,8 +940,9 @@ i2c6: i2c@380 {
  				i2c7: i2c@400 {
  					#address-cells = <1>;
  					#size-cells = <0>;
@@ -129,7 +129,7 @@ index 14b2bfe0881c..d2a6bfb65b9d 100644
  					clocks = <&syscon ASPEED_CLK_APB2>;
  					resets = <&syscon ASPEED_RESET_I2C>;
  					interrupts = <GIC_SPI 117 IRQ_TYPE_LEVEL_HIGH>;
-@@ -998,8 +1011,9 @@ i2c7: i2c@400 {
+@@ -942,8 +955,9 @@ i2c7: i2c@400 {
  				i2c8: i2c@480 {
  					#address-cells = <1>;
  					#size-cells = <0>;
@@ -141,7 +141,7 @@ index 14b2bfe0881c..d2a6bfb65b9d 100644
  					clocks = <&syscon ASPEED_CLK_APB2>;
  					resets = <&syscon ASPEED_RESET_I2C>;
  					interrupts = <GIC_SPI 118 IRQ_TYPE_LEVEL_HIGH>;
-@@ -1012,8 +1026,9 @@ i2c8: i2c@480 {
+@@ -956,8 +970,9 @@ i2c8: i2c@480 {
  				i2c9: i2c@500 {
  					#address-cells = <1>;
  					#size-cells = <0>;
@@ -153,7 +153,7 @@ index 14b2bfe0881c..d2a6bfb65b9d 100644
  					clocks = <&syscon ASPEED_CLK_APB2>;
  					resets = <&syscon ASPEED_RESET_I2C>;
  					interrupts = <GIC_SPI 119 IRQ_TYPE_LEVEL_HIGH>;
-@@ -1026,8 +1041,9 @@ i2c9: i2c@500 {
+@@ -970,8 +985,9 @@ i2c9: i2c@500 {
  				i2c10: i2c@580 {
  					#address-cells = <1>;
  					#size-cells = <0>;
@@ -165,7 +165,7 @@ index 14b2bfe0881c..d2a6bfb65b9d 100644
  					clocks = <&syscon ASPEED_CLK_APB2>;
  					resets = <&syscon ASPEED_RESET_I2C>;
  					interrupts = <GIC_SPI 120 IRQ_TYPE_LEVEL_HIGH>;
-@@ -1040,8 +1056,9 @@ i2c10: i2c@580 {
+@@ -984,8 +1000,9 @@ i2c10: i2c@580 {
  				i2c11: i2c@600 {
  					#address-cells = <1>;
  					#size-cells = <0>;
@@ -177,7 +177,7 @@ index 14b2bfe0881c..d2a6bfb65b9d 100644
  					clocks = <&syscon ASPEED_CLK_APB2>;
  					resets = <&syscon ASPEED_RESET_I2C>;
  					interrupts = <GIC_SPI 121 IRQ_TYPE_LEVEL_HIGH>;
-@@ -1054,8 +1071,9 @@ i2c11: i2c@600 {
+@@ -998,8 +1015,9 @@ i2c11: i2c@600 {
  				i2c12: i2c@680 {
  					#address-cells = <1>;
  					#size-cells = <0>;
@@ -189,7 +189,7 @@ index 14b2bfe0881c..d2a6bfb65b9d 100644
  					clocks = <&syscon ASPEED_CLK_APB2>;
  					resets = <&syscon ASPEED_RESET_I2C>;
  					interrupts = <GIC_SPI 122 IRQ_TYPE_LEVEL_HIGH>;
-@@ -1068,8 +1086,9 @@ i2c12: i2c@680 {
+@@ -1012,8 +1030,9 @@ i2c12: i2c@680 {
  				i2c13: i2c@700 {
  					#address-cells = <1>;
  					#size-cells = <0>;
@@ -201,7 +201,7 @@ index 14b2bfe0881c..d2a6bfb65b9d 100644
  					clocks = <&syscon ASPEED_CLK_APB2>;
  					resets = <&syscon ASPEED_RESET_I2C>;
  					interrupts = <GIC_SPI 123 IRQ_TYPE_LEVEL_HIGH>;
-@@ -1082,8 +1101,9 @@ i2c13: i2c@700 {
+@@ -1026,8 +1045,9 @@ i2c13: i2c@700 {
  				i2c14: i2c@780 {
  					#address-cells = <1>;
  					#size-cells = <0>;
@@ -213,7 +213,7 @@ index 14b2bfe0881c..d2a6bfb65b9d 100644
  					clocks = <&syscon ASPEED_CLK_APB2>;
  					resets = <&syscon ASPEED_RESET_I2C>;
  					interrupts = <GIC_SPI 124 IRQ_TYPE_LEVEL_HIGH>;
-@@ -1096,8 +1116,9 @@ i2c14: i2c@780 {
+@@ -1040,8 +1060,9 @@ i2c14: i2c@780 {
  				i2c15: i2c@800 {
  					#address-cells = <1>;
  					#size-cells = <0>;
@@ -3433,5 +3433,5 @@ index 000000000000..c572672437b7
 +MODULE_DESCRIPTION("ASPEED AST2600 I2C Controller Driver");
 +MODULE_LICENSE("GPL");
 -- 
-2.53.0
+2.53.1-Meta
 

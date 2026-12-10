@@ -1,4 +1,4 @@
-From 5bac94f06317039ce9683ff99dcb5d0d1011f4e2 Mon Sep 17 00:00:00 2001
+From 50f3fda0828fcf85cb7b5bf8fe9034c92b11e634 Mon Sep 17 00:00:00 2001
 From: Peter Yin <peter.yin@quantatw.com>
 Date: Wed, 17 Sep 2025 16:06:53 +0800
 Subject: [PATCH] ARM: dts: aspeed: harma: add retimer sgpio
@@ -12,10 +12,10 @@ for power fail monitor.
  1 file changed, 3 insertions(+), 2 deletions(-)
 
 diff --git a/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-harma.dts b/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-harma.dts
-index e11a6eaddf72..93dcec4baf22 100644
+index cbc538fcfc22..e95d5957b30c 100644
 --- a/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-harma.dts
 +++ b/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-harma.dts
-@@ -867,9 +867,10 @@ &sgpiom0 {
+@@ -875,9 +875,10 @@ &sgpiom0 {
  	"","",
  	"irq-pvddcore0-ocp-alert","",
  	"irq-pvddcore1-ocp-alert","",
@@ -29,5 +29,5 @@ index e11a6eaddf72..93dcec4baf22 100644
  	"presence-lower-fanboard2","",
  	/*P0-P3 line 240-247*/
 -- 
-2.53.0-Meta
+2.53.1-Meta
 

@@ -1,4 +1,4 @@
-From fa3cfe76536cf16065100631776d6d36e377bcdf Mon Sep 17 00:00:00 2001
+From 628d36d154d383800686474165dfbbb9fc7c55f6 Mon Sep 17 00:00:00 2001
 From: Andy Chung <Andy.Chung@amd.com>
 Date: Thu, 23 Apr 2026 06:30:02 +0800
 Subject: [PATCH] configurations: revise OPC NIC sensor name
@@ -34,5 +34,5 @@ index 2ab1c56..c80209c 100644
      "Type": "Board",
      "xyz.openbmc_project.Inventory.Decorator.Asset": {
 -- 
-2.34.1
+2.53.1-Meta
 

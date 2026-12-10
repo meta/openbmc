@@ -1,4 +1,4 @@
-From f9eb12158074ff75cd6c0fda236fb0b016e97d74 Mon Sep 17 00:00:00 2001
+From 771e5ba4b452b0a339d99678708207084a6c9395 Mon Sep 17 00:00:00 2001
 From: Rex Fu <rex.fu@amd.com>
 Date: Fri, 21 Aug 2026 09:55:19 +0800
 Subject: [PATCH] configurations: samsung: Add PM9D3a E1.S naming
@@ -15,7 +15,7 @@ Signed-off-by: Rex Fu <rex.fu@amd.com>
  1 file changed, 200 insertions(+), 24 deletions(-)
 
 diff --git a/configurations/samsung/pm9d3a.json b/configurations/samsung/pm9d3a.json
-index 22477c2..49f8c16 100644
+index 22477c2..3117edd 100644
 --- a/configurations/samsung/pm9d3a.json
 +++ b/configurations/samsung/pm9d3a.json
 @@ -1,26 +1,202 @@
@@ -246,5 +246,5 @@ index 22477c2..49f8c16 100644
 -}
 +]
 -- 
-2.43.0
+2.53.1-Meta
 

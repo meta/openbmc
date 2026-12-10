@@ -1,4 +1,4 @@
-From 63a45471064a2ea519fdc5021d3459314458ab9c Mon Sep 17 00:00:00 2001
+From e33b15b9efb2078b7dbaf953e76505019f7b7825 Mon Sep 17 00:00:00 2001
 From: Colin Huang <colin.huang2@amd.com>
 Date: Fri, 4 Dec 2026 13:13:15 +0800
 Subject: [PATCH] configurations: micron: Add 7600 E1.S naming
@@ -257,3 +257,6 @@ index 770c484..99ec367 100644
      }
 -}
 +]
+-- 
+2.53.1-Meta
+

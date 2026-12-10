@@ -1,4 +1,4 @@
-From 5fe49cf2ee506aabd878306438aa7b898cef5ef5 Mon Sep 17 00:00:00 2001
+From bff1a8f68364496be1bb91908f826f734325dff6 Mon Sep 17 00:00:00 2001
 From: Peter Yin <peteryin.openbmc@gmail.com>
 Date: Wed, 13 Mar 2024 09:19:06 +0800
 Subject: [PATCH] ARM: dts: aspeed-g6: add pcc config in aspeed-g6.dtsi
@@ -9,10 +9,10 @@ Add PCC config in aspeed-g6.dtsi
  1 file changed, 7 insertions(+)
 
 diff --git a/arch/arm/boot/dts/aspeed/aspeed-g6.dtsi b/arch/arm/boot/dts/aspeed/aspeed-g6.dtsi
-index 6241ba0092c3..8dfe81db0346 100644
+index 5314438511cd..662eb3a5981b 100644
 --- a/arch/arm/boot/dts/aspeed/aspeed-g6.dtsi
 +++ b/arch/arm/boot/dts/aspeed/aspeed-g6.dtsi
-@@ -671,6 +671,13 @@ lpc_snoop: lpc-snoop@80 {
+@@ -615,6 +615,13 @@ lpc_snoop: lpc-snoop@80 {
  					status = "disabled";
  				};
  
@@ -27,5 +27,5 @@ index 6241ba0092c3..8dfe81db0346 100644
  					compatible = "aspeed,ast2600-lhc";
  					reg = <0xa0 0x24 0xc8 0x8>;
 -- 
-2.52.0
+2.53.1-Meta
 

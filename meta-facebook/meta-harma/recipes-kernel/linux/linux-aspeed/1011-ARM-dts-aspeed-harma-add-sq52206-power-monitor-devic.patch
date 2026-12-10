@@ -1,4 +1,4 @@
-From fa047890f080be19db5fb08fd9851c76b974a6c5 Mon Sep 17 00:00:00 2001
+From 348d81637973295153085e0ed4bc9684a744763c Mon Sep 17 00:00:00 2001
 From: Peter Yin <peter.yin@quantatw.com>
 Date: Wed, 17 Sep 2025 15:57:25 +0800
 Subject: [PATCH] ARM: dts: aspeed: harma: add sq52206 power monitor device
@@ -13,10 +13,10 @@ Signed-off-by: Peter Yin <peter.yin@quantatw.com>
  1 file changed, 17 insertions(+), 11 deletions(-)
 
 diff --git a/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-harma.dts b/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-harma.dts
-index 8b9ff836cf02..e11a6eaddf72 100644
+index bd9b1ff31109..cbc538fcfc22 100644
 --- a/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-harma.dts
 +++ b/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-harma.dts
-@@ -380,14 +380,15 @@ eeprom@52 {
+@@ -388,14 +388,15 @@ eeprom@52 {
  		reg = <0x52>;
  	};
  
@@ -38,7 +38,7 @@ index 8b9ff836cf02..e11a6eaddf72 100644
  	};
  
  	power-monitor@44 {
-@@ -396,16 +397,21 @@ power-monitor@44 {
+@@ -404,16 +405,21 @@ power-monitor@44 {
  		shunt-resistor-micro-ohms = <250>;
  	};
  
@@ -66,5 +66,5 @@ index 8b9ff836cf02..e11a6eaddf72 100644
  
  &i2c5 {
 -- 
-2.53.0-Meta
+2.53.1-Meta
 

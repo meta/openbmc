@@ -1,4 +1,4 @@
-From b1151b9eb4f23ecf8215ac8beb98a3cc565fcb56 Mon Sep 17 00:00:00 2001
+From 1dba700e41814d2a5f13cfbcfafa7baeb55d86c7 Mon Sep 17 00:00:00 2001
 From: Potin Lai <potin.lai@quantatw.com>
 Date: Wed, 11 Mar 2026 13:20:57 +0800
 Subject: [PATCH] ARM: dts: aspeed: sanmiguel: Add SSIF DTS properties
@@ -14,10 +14,10 @@ Signed-off-by: Potin Lai <potin.lai@quantatw.com>
  1 file changed, 3 insertions(+)
 
 diff --git a/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-sanmiguel.dts b/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-sanmiguel.dts
-index d7ed497d7227..265cc125418e 100644
+index 73d013cf3dc6..2cda727d7296 100644
 --- a/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-sanmiguel.dts
 +++ b/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-sanmiguel.dts
-@@ -190,10 +190,13 @@ &gpio1 {
+@@ -196,10 +196,13 @@ &gpio1 {
  
  &i2c0 {
  	status = "okay";
@@ -32,5 +32,5 @@ index d7ed497d7227..265cc125418e 100644
  };
  
 -- 
-2.52.0
+2.53.1-Meta
 

@@ -1,4 +1,4 @@
-From 7a58be9319a91d9f9761eecb4533ec75a97b42f8 Mon Sep 17 00:00:00 2001
+From a730075c087862ec75820e0c5edaab3f598c802d Mon Sep 17 00:00:00 2001
 From: Potin Lai <potin.lai.pt@gmail.com>
 Date: Thu, 30 Jul 2026 10:03:29 +0800
 Subject: [PATCH] ARM: dts: aspeed: sanmiguel: Disable HSC nodes
@@ -17,10 +17,10 @@ Signed-off-by: Potin Lai <potin.lai.pt@gmail.com>
  1 file changed, 8 insertions(+)
 
 diff --git a/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-sanmiguel.dts b/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-sanmiguel.dts
-index 49a2987bdfbe..bcec9f8ef0d0 100644
+index eabda8dc3e50..8a7b278ef7a8 100644
 --- a/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-sanmiguel.dts
 +++ b/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-sanmiguel.dts
-@@ -697,45 +697,53 @@ &i2c9 {
+@@ -703,45 +703,53 @@ &i2c9 {
  	pdb_mps_hsc1: power-monitor@10 {
  		compatible = "mps,mp5926";
  		reg = <0x10>;
@@ -75,5 +75,5 @@ index 49a2987bdfbe..bcec9f8ef0d0 100644
  
  	pdb_ioexp_20: gpio@20 {
 -- 
-2.53.0-Meta
+2.53.1-Meta
 

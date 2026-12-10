@@ -1,4 +1,4 @@
-From 9cd47ce6eb692fbdec4a298219a241cfc8dbcbac Mon Sep 17 00:00:00 2001
+From fb36159fea3acda61311a903b03ab901ab923e2f Mon Sep 17 00:00:00 2001
 From: Andy Chung <Andy.Chung@amd.com>
 Date: Fri, 27 Mar 2026 13:56:07 +0800
 Subject: [PATCH] Enable NIC MCTP over I2C
@@ -8,10 +8,10 @@ Subject: [PATCH] Enable NIC MCTP over I2C
  1 file changed, 65 insertions(+), 2 deletions(-)
 
 diff --git a/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-anacapa.dts b/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-anacapa.dts
-index 855834fce40e..d630f5c0ef68 100644
+index 5fcdb08faff5..fec78c11ac50 100644
 --- a/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-anacapa.dts
 +++ b/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-anacapa.dts
-@@ -627,38 +627,67 @@ eeprom@56 {
+@@ -633,38 +633,67 @@ eeprom@56 {
  // R Bridge Board
  &i2c10 {
  	status = "okay";
@@ -80,7 +80,7 @@ index 855834fce40e..d630f5c0ef68 100644
  		};
  		i2c10mux0ch5: i2c@5 {
  			reg = <5>;
-@@ -704,38 +733,72 @@ i2c10mux0ch7: i2c@7 {
+@@ -710,38 +739,72 @@ i2c10mux0ch7: i2c@7 {
  // L Bridge Board
  &i2c11 {
  	status = "okay";

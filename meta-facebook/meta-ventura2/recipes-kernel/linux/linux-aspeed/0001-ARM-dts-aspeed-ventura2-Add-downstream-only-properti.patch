@@ -1,8 +1,8 @@
-From 0042b5671f6bc0a1430ab1175c66e9f1b4abead5 Mon Sep 17 00:00:00 2001
+From f71632d229d726bee7769011619fbffe7b0504cc Mon Sep 17 00:00:00 2001
 From: Kyle Hsieh <Kyle.Hsieh@quantatw.com>
 Date: Fri, 6 Nov 2026 10:58:06 +0800
-Subject: [PATCH 1/2] ARM: dts: aspeed: ventura2: Add downstream-only
- properties and nodes
+Subject: [PATCH] ARM: dts: aspeed: ventura2: Add downstream-only properties
+ and nodes
 
 Add the devicetree settings that the upstream Ventura2 devicetree cannot
 carry:
@@ -27,10 +27,10 @@ Signed-off-by: Kyle Hsieh <Kyle.Hsieh@quantatw.com>
  1 file changed, 28 insertions(+), 3 deletions(-)
 
 diff --git a/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-ventura2.dts b/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-ventura2.dts
-index ce873ecfd9e9..d4e9c88321ba 100644
+index 1d7985a3c6e4..7db1301a45fa 100644
 --- a/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-ventura2.dts
 +++ b/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-ventura2.dts
-@@ -468,6 +468,18 @@ i2c0mux0ch7: i2c@7 {
+@@ -474,6 +474,18 @@ i2c0mux0ch7: i2c@7 {
  			fan-controller@20 {
  				compatible = "maxim,max31790";
  				reg = <0x20>;
@@ -49,7 +49,7 @@ index ce873ecfd9e9..d4e9c88321ba 100644
  			};
  
  			fanctl1: fan-controller@23 {
-@@ -580,13 +592,13 @@ i2c1mux0ch7: i2c@7 {
+@@ -586,13 +598,13 @@ i2c1mux0ch7: i2c@7 {
  };
  
  &i2c2 {
@@ -65,7 +65,7 @@ index ce873ecfd9e9..d4e9c88321ba 100644
  
  	status = "okay";
  
-@@ -2152,6 +2164,8 @@ eeprom@56 {
+@@ -2158,6 +2170,8 @@ eeprom@56 {
  };
  
  &i2c10 {
@@ -74,7 +74,7 @@ index ce873ecfd9e9..d4e9c88321ba 100644
  	status = "okay";
  
  	/*
-@@ -2483,6 +2497,11 @@ gpio@67 {
+@@ -2489,6 +2503,11 @@ gpio@67 {
  			"", "",
  			"", "";
  	};
@@ -86,7 +86,7 @@ index ce873ecfd9e9..d4e9c88321ba 100644
  };
  
  &i2c11 {
-@@ -2546,7 +2565,7 @@ i2c11mux0ch7: i2c@7 {
+@@ -2552,7 +2571,7 @@ i2c11mux0ch7: i2c@7 {
  };
  
  &i2c12 {
@@ -95,7 +95,7 @@ index ce873ecfd9e9..d4e9c88321ba 100644
  
  	status = "okay";
  };
-@@ -2713,7 +2732,13 @@ &mac3 {
+@@ -2719,7 +2738,13 @@ &mac3 {
  	pinctrl-0 = <&pinctrl_rmii4_default>;
  	pinctrl-names = "default";
  	use-ncsi;
@@ -110,5 +110,5 @@ index ce873ecfd9e9..d4e9c88321ba 100644
  };
  
 -- 
-2.56.1
+2.53.1-Meta
 

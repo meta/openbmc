@@ -1,4 +1,4 @@
-From 590b323a87c9ee08b6e23003cd05588b1001cc88 Mon Sep 17 00:00:00 2001
+From f1ddf0a22f90506c794b97f8ef800280ad56e786 Mon Sep 17 00:00:00 2001
 From: Rex Fu <rex.fu@amd.com>
 Date: Wed, 25 Nov 2026 14:22:57 +0800
 Subject: [PATCH] host-state: Add SOCReset to pulse RSMRST
@@ -44,10 +44,10 @@ index bed4119..25d3762 100644
      try
      {
 diff --git a/meson.build b/meson.build
-index e49698d..6e403a4 100644
+index a0378f4..1e63fc8 100644
 --- a/meson.build
 +++ b/meson.build
-@@ -164,6 +164,7 @@ executable(
+@@ -158,6 +158,7 @@ executable(
      'host_state_manager.cpp',
      'host_state_manager_main.cpp',
      'host_check.cpp',
@@ -141,5 +141,5 @@ index 0000000..af3f0a5
 +
 +} // namespace phosphor::state::manager
 -- 
-2.43.0
+2.53.1-Meta
 

@@ -1,4 +1,4 @@
-From d32b2070709d93574a799355a687ddec829dc222 Mon Sep 17 00:00:00 2001
+From c55d3a05b8eddb920b006aa8b8a0c0f981dad411 Mon Sep 17 00:00:00 2001
 From: Akshay Gupta <akshay.gupta@amd.com>
 Date: Fri, 8 May 2026 13:26:25 +0530
 Subject: [PATCH] arm: dts: anacapa: Modify the RMI/TSI device IDs
@@ -11,10 +11,10 @@ device recognition.
  2 files changed, 28 insertions(+), 20 deletions(-)
 
 diff --git a/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-anacapa-evt1.dts b/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-anacapa-evt1.dts
-index e845e89c723f..8982d1d9dbd5 100644
+index c3987ca8058a..4e0959a6f92f 100644
 --- a/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-anacapa-evt1.dts
 +++ b/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-anacapa-evt1.dts
-@@ -188,16 +188,20 @@ &gfx {
+@@ -194,16 +194,20 @@ &gfx {
  
  // CPU SIC/SID (APML)
  &i3c0 {
@@ -46,10 +46,10 @@ index e845e89c723f..8982d1d9dbd5 100644
  
  &gpio0 {
 diff --git a/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-anacapa-evt2.dts b/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-anacapa-evt2.dts
-index 4c932f5a833d..040c4c08dd93 100644
+index b4db00dac844..0c446a8f61e5 100644
 --- a/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-anacapa-evt2.dts
 +++ b/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-anacapa-evt2.dts
-@@ -934,16 +934,20 @@ &i2c15 {
+@@ -940,16 +940,20 @@ &i2c15 {
  
  // CPU SIC/SID (APML)
  &i3c0 {
@@ -81,5 +81,5 @@ index 4c932f5a833d..040c4c08dd93 100644
  
  &kcs2 {
 -- 
-2.56.1
+2.53.1-Meta
 

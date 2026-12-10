@@ -1,4 +1,4 @@
-From 74075440be5b2cc9b74f4c74ee331163eef49ebf Mon Sep 17 00:00:00 2001
+From 3150f3da0e044afda3e3cdd5f01755d5b70729c2 Mon Sep 17 00:00:00 2001
 From: Akshay Gupta <Akshay.Gupta@amd.com>
 Date: Tue, 7 Apr 2026 12:09:32 +0530
 Subject: [PATCH] arm: dts: anacapa: Enable JTAG1
@@ -12,10 +12,10 @@ Signed-off-by: Akshay Gupta <Akshay.Gupta@amd.com>
  2 files changed, 10 insertions(+)
 
 diff --git a/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-anacapa-evt1.dts b/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-anacapa-evt1.dts
-index e2dafdb127ed..f3b58fb79167 100644
+index 19a8ae2f2886..c3987ca8058a 100644
 --- a/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-anacapa-evt1.dts
 +++ b/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-anacapa-evt1.dts
-@@ -310,6 +310,11 @@ &gpio1 {
+@@ -316,6 +316,11 @@ &gpio1 {
  	"FM_BMC_PROT_LS_EN", "AC_PWR_BMC_BTN_N", "", "";
  };
  
@@ -28,10 +28,10 @@ index e2dafdb127ed..f3b58fb79167 100644
  &i2c0 {
  	status = "okay";
 diff --git a/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-anacapa-evt2.dts b/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-anacapa-evt2.dts
-index a99cd0ecf59c..c3ab9746d069 100644
+index 573215fa4239..b4db00dac844 100644
 --- a/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-anacapa-evt2.dts
 +++ b/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-anacapa-evt2.dts
-@@ -324,6 +324,11 @@ &gpio1 {
+@@ -330,6 +330,11 @@ &gpio1 {
  	"FM_BMC_PROT_LS_EN", "AC_PWR_BMC_BTN_N", "", "";
  };
  

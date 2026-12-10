@@ -1,4 +1,4 @@
-From 556b1f940825eb19c65b1182245d60ad5d75f67c Mon Sep 17 00:00:00 2001
+From 3b43db7032a19ba72206d602783f42f1a84a40f8 Mon Sep 17 00:00:00 2001
 From: Carl Lee <carl.lee@amd.com>
 Date: Wed, 9 Sep 2026 16:21:31 +0800
 Subject: [PATCH] ARM: dts: aspeed: anacapa: add NCT7363 fan controllers
@@ -17,10 +17,10 @@ Signed-off-by: Carl Lee <carl.lee@amd.com>
  1 file changed, 86 insertions(+)
 
 diff --git a/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-anacapa-evt2.dts b/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-anacapa-evt2.dts
-index 6c5acf9cf85e..8482fa7145f4 100644
+index f5c97489034c..e1982e0360f2 100644
 --- a/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-anacapa-evt2.dts
 +++ b/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-anacapa-evt2.dts
-@@ -516,6 +516,45 @@ adc@1f {
+@@ -522,6 +522,45 @@ adc@1f {
  				ti,mode = /bits/ 8 <1>;
  			};
  
@@ -66,7 +66,7 @@ index 6c5acf9cf85e..8482fa7145f4 100644
  			gpio@22 {
  				compatible = "nxp,pca9555";
  				reg = <0x22>;
-@@ -590,6 +629,53 @@ gpio@22 {
+@@ -596,6 +635,53 @@ gpio@22 {
  					"LPDB_PWRGD_P50V_HSC5_SYS_R","";
  			};
  

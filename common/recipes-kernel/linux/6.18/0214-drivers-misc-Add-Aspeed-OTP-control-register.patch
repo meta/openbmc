@@ -1,4 +1,4 @@
-From 5853f0bafdcbd8b7ff82502932129a02667317f6 Mon Sep 17 00:00:00 2001
+From f23184930c4ccbc1df75f69eba20395a92ad84a3 Mon Sep 17 00:00:00 2001
 From: Johnny Huang <johnny_huang@aspeedtech.com>
 Date: Mon, 26 Dec 2022 10:04:48 +0800
 Subject: [PATCH] drivers/misc: Add Aspeed OTP control register
@@ -29,10 +29,10 @@ Change-Id: Ic2e8c2bf829dbde4d4e437c97edcc0a4591bcb46
  create mode 100644 include/uapi/linux/otp_ast2700.h
 
 diff --git a/arch/arm/boot/dts/aspeed/aspeed-g6.dtsi b/arch/arm/boot/dts/aspeed/aspeed-g6.dtsi
-index 8dfe81db0346..2673cc964356 100644
+index 662eb3a5981b..ec9e33f0a702 100644
 --- a/arch/arm/boot/dts/aspeed/aspeed-g6.dtsi
 +++ b/arch/arm/boot/dts/aspeed/aspeed-g6.dtsi
-@@ -1310,6 +1310,12 @@ fsim1: fsi@1e79b100 {
+@@ -1254,6 +1254,12 @@ fsim1: fsi@1e79b100 {
  				interrupt-controller;
  				status = "disabled";
  			};
@@ -1730,5 +1730,5 @@ index 000000000000..382075fd5422
 +
 +#endif /* _UAPI_LINUX_OTP_AST2700_H */
 -- 
-2.53.0
+2.53.1-Meta
 

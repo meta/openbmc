@@ -1,4 +1,4 @@
-From 6b2d6b88685c0356d55fa69ac125d089ae5bc66a Mon Sep 17 00:00:00 2001
+From af6d751fe50522de14ed82b16d9e15940fb82595 Mon Sep 17 00:00:00 2001
 From: Rex Fu <Rex.Fu@amd.com>
 Date: Fri, 26 Jun 2026 17:07:14 +0800
 Subject: [PATCH] arm: dts: anacapa: Align leakage SGPIO pin names
@@ -23,10 +23,10 @@ Signed-off-by: Rex Fu <Rex.Fu@amd.com>
  1 file changed, 7 insertions(+), 7 deletions(-)
 
 diff --git a/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-anacapa-evt2.dts b/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-anacapa-evt2.dts
-index 5ebe210a7d5f..55080f90f652 100644
+index 9b4d9f21f373..be3fb6076bb5 100644
 --- a/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-anacapa-evt2.dts
 +++ b/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-anacapa-evt2.dts
-@@ -1014,7 +1014,7 @@ &sgpiom0 {
+@@ -1020,7 +1020,7 @@ &sgpiom0 {
  	"Channel0_leakage_EAM3", "FM_CPU_FPGA_JTAG_MUX_SEL",
  	"Channel1_leakage_EAM0", "FM_SCM_JTAG_MUX_SEL",
  	"Channel2_leakage_Manifold1", "FM_BRIDGE_JTAG_MUX_SEL",
@@ -35,7 +35,7 @@ index 5ebe210a7d5f..55080f90f652 100644
  	"Channel4_leakage_Manifold2", "BMC_AINIC0_WP_R2_L",
  	"Channel5_leakage_EAM1", "BMC_AINIC1_WP_R2_L",
  	"Channel6_leakage_CPU_DIMM", "CPLD_BUF_R_AGPIO330",
-@@ -1024,19 +1024,19 @@ &sgpiom0 {
+@@ -1030,19 +1030,19 @@ &sgpiom0 {
  	"RSVD_RMC_GPIO3", "RTM_MUX_L",
  	"LEAK_DETECT_RMC_N", "RTM_MUX_R",
  	"HDR_P0_NMI_BTN_BUF_R_N", "FPGA_JTAG_SCM_DBREQ_N",
@@ -62,5 +62,5 @@ index 5ebe210a7d5f..55080f90f652 100644
  	"", "",
  
 -- 
-2.56.1
+2.53.1-Meta
 

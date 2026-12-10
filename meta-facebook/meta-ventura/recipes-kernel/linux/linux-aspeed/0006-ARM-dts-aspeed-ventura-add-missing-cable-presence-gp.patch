@@ -24,11 +24,11 @@ We have adjusted their positions accordingly.
 
 Signed-off-by: Jason Hsu <Jason-Hsu@quantatw.com>
 ---
- .../aspeed/aspeed-bmc-facebook-ventura.dts    | 615 ++++++++++--------
- 1 file changed, 346 insertions(+), 269 deletions(-)
+ .../aspeed/aspeed-bmc-facebook-ventura.dts    | 627 ++++++++++--------
+ 1 file changed, 352 insertions(+), 275 deletions(-)
 
 diff --git a/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-ventura.dts b/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-ventura.dts
-index 54528a560f77..72076cf2f635 100644
+index ef34c67c967b..8079abbbbc0b 100644
 --- a/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-ventura.dts
 +++ b/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-ventura.dts
 @@ -53,8 +53,8 @@ chosen {
@@ -60,24 +60,30 @@ index 54528a560f77..72076cf2f635 100644
  		compatible = "spi-gpio";
  		#address-cells = <1>;
  		#size-cells = <0>;
-@@ -659,6 +659,50 @@ tpm@0 {
+@@ -659,6 +659,56 @@ tpm@0 {
  	};
  };
  
 +&fmc {
 +	status = "okay";
 +	flash@0 {
++		compatible = "jedec,spi-nor";
++		reg = <0>;
 +		status = "okay";
 +		m25p,fast-read;
 +		label = "bmc";
 +		spi-max-frequency = <50000000>;
++		spi-rx-bus-width = <2>;
 +#include "openbmc-flash-layout-128.dtsi"
 +	};
 +	flash@1 {
++		compatible = "jedec,spi-nor";
++		reg = <1>;
 +		status = "okay";
 +		m25p,fast-read;
 +		label = "alt-bmc";
 +		spi-max-frequency = <50000000>;
++		spi-rx-bus-width = <2>;
 +	};
 +};
 +
@@ -111,7 +117,7 @@ index 54528a560f77..72076cf2f635 100644
  &adc0 {
  	vref-supply = <&p1v8_bmc_aux>;
  	status = "okay";
-@@ -668,7 +712,6 @@ &adc0 {
+@@ -668,7 +718,6 @@ &adc0 {
  		&pinctrl_adc2_default &pinctrl_adc3_default
  		&pinctrl_adc4_default &pinctrl_adc5_default
  		&pinctrl_adc6_default &pinctrl_adc7_default>;
@@ -119,7 +125,7 @@ index 54528a560f77..72076cf2f635 100644
  };
  
  &adc1 {
-@@ -679,29 +722,198 @@ &adc1 {
+@@ -679,35 +728,198 @@ &adc1 {
  	pinctrl-0 = <&pinctrl_adc10_default>;
  };
  
@@ -313,17 +319,23 @@ index 54528a560f77..72076cf2f635 100644
 +&wdt1 {
  	status = "okay";
 -	flash@0 {
+-		compatible = "jedec,spi-nor";
+-		reg = <0>;
 -		status = "okay";
 -		m25p,fast-read;
 -		label = "bmc";
 -		spi-max-frequency = <50000000>;
+-		spi-rx-bus-width = <2>;
 -#include "openbmc-flash-layout-128.dtsi"
 -	};
 -	flash@1 {
+-		compatible = "jedec,spi-nor";
+-		reg = <1>;
 -		status = "okay";
 -		m25p,fast-read;
 -		label = "alt-bmc";
 -		spi-max-frequency = <50000000>;
+-		spi-rx-bus-width = <2>;
 -	};
 +	pinctrl-names = "default";
 +	pinctrl-0 = <&pinctrl_wdtrst1_default>;
@@ -335,7 +347,7 @@ index 54528a560f77..72076cf2f635 100644
  };
  
  &i2c0 {
-@@ -940,10 +1152,10 @@ i2c3mux0ch3: i2c@3 {
+@@ -946,10 +1158,10 @@ i2c3mux0ch3: i2c@3 {
  			#size-cells = <0>;
  			reg = <3>;
  
@@ -350,7 +362,7 @@ index 54528a560f77..72076cf2f635 100644
  			};
  
  			fan_leds_g1_gpio: gpio@21 {
-@@ -963,16 +1175,16 @@ fan_leds_g1_gpio: gpio@21 {
+@@ -969,16 +1181,16 @@ fan_leds_g1_gpio: gpio@21 {
  				"", "";
  			};
  
@@ -373,7 +385,7 @@ index 54528a560f77..72076cf2f635 100644
  		};
  
  		i2c3mux0ch4: i2c@4 {
-@@ -980,10 +1192,10 @@ i2c3mux0ch4: i2c@4 {
+@@ -986,10 +1198,10 @@ i2c3mux0ch4: i2c@4 {
  			#size-cells = <0>;
  			reg = <4>;
  
@@ -388,7 +400,7 @@ index 54528a560f77..72076cf2f635 100644
  			};
  
  			fan_leds_g2_gpio: gpio@21 {
-@@ -1003,16 +1215,16 @@ fan_leds_g2_gpio: gpio@21 {
+@@ -1009,16 +1221,16 @@ fan_leds_g2_gpio: gpio@21 {
  				"", "";
  			};
  
@@ -411,7 +423,7 @@ index 54528a560f77..72076cf2f635 100644
  		};
  
  		i2c3mux0ch5: i2c@5 {
-@@ -1026,12 +1238,12 @@ pwm@20 {
+@@ -1032,12 +1244,12 @@ pwm@20 {
  				#address-cells = <1>;
  				#size-cells = <0>;
  				channel@2 {
@@ -428,7 +440,7 @@ index 54528a560f77..72076cf2f635 100644
  				};
  			};
  
-@@ -1094,6 +1306,7 @@ i2c3mux0ch6: i2c@6 {
+@@ -1100,6 +1312,7 @@ i2c3mux0ch6: i2c@6 {
  			#address-cells = <1>;
  			#size-cells = <0>;
  			reg = <6>;
@@ -436,7 +448,7 @@ index 54528a560f77..72076cf2f635 100644
  			// REAR-IO Board FRU
  			eeprom@56 {
  				compatible = "atmel,24c128";
-@@ -1117,17 +1330,19 @@ &i2c4 {
+@@ -1123,17 +1336,19 @@ &i2c4 {
  &i2c5 {
  	status = "okay";
  
@@ -459,7 +471,7 @@ index 54528a560f77..72076cf2f635 100644
  	temperature-sensor@4e {
  		compatible = "ti,tmp75";
  		reg = <0x4e>;
-@@ -1137,7 +1352,8 @@ temperature-sensor@4f {
+@@ -1143,7 +1358,8 @@ temperature-sensor@4f {
  		compatible = "ti,tmp75";
  		reg = <0x4f>;
  	};
@@ -469,7 +481,7 @@ index 54528a560f77..72076cf2f635 100644
  	eeprom@54 {
  		compatible = "atmel,24c128";
  		reg = <0x54>;
-@@ -1191,19 +1407,19 @@ ipmb@10 {
+@@ -1197,19 +1413,19 @@ ipmb@10 {
  &i2c9 {
  	status = "okay";
  
@@ -492,7 +504,7 @@ index 54528a560f77..72076cf2f635 100644
  	eeprom@56 {
  		compatible = "atmel,24c64";
  		reg = <0x56>;
-@@ -1213,11 +1429,87 @@ eeprom@56 {
+@@ -1219,11 +1435,87 @@ eeprom@56 {
  &i2c10 {
  	status = "okay";
  
@@ -580,7 +592,7 @@ index 54528a560f77..72076cf2f635 100644
  	power-monitor@44 {
  		compatible = "lltc,ltc4286";
  		reg = <0x44>;
-@@ -1278,224 +1570,9 @@ tray_leds_g6_gpio: gpio@26 {
+@@ -1284,224 +1576,9 @@ tray_leds_g6_gpio: gpio@26 {
  		#gpio-cells = <2>;
  	};
  

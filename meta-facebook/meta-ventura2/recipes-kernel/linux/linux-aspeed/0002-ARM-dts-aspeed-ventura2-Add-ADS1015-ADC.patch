@@ -1,7 +1,7 @@
-From 8bd569920d17c7b95535ead33481fc2235334024 Mon Sep 17 00:00:00 2001
+From 1e9e72817ec5f9534c84da249a296d5f038648d0 Mon Sep 17 00:00:00 2001
 From: Kyle Hsieh <Kyle.Hsieh@quantatw.com>
 Date: Fri, 6 Nov 2026 11:01:50 +0800
-Subject: [PATCH 2/2] ARM: dts: aspeed: ventura2: Add ADS1015 ADC
+Subject: [PATCH] ARM: dts: aspeed: ventura2: Add ADS1015 ADC
 
 Backport the ADS1015 portion of the Ventura2 follow-up series
 submitted upstream:
@@ -19,10 +19,10 @@ Signed-off-by: Kyle Hsieh <Kyle.Hsieh@quantatw.com>
  1 file changed, 7 insertions(+)
 
 diff --git a/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-ventura2.dts b/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-ventura2.dts
-index d4e9c88321ba..1d531b8a0197 100644
+index 7db1301a45fa..0767634c9151 100644
 --- a/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-ventura2.dts
 +++ b/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-ventura2.dts
-@@ -2430,6 +2430,13 @@ power-monitor@44 {
+@@ -2436,6 +2436,13 @@ power-monitor@44 {
  		shunt-resistor-micro-ohms = <500>;
  	};
  
@@ -37,5 +37,5 @@ index d4e9c88321ba..1d531b8a0197 100644
  		compatible = "nxp,pca9555";
  		reg = <0x64>;
 -- 
-2.56.1
+2.53.1-Meta
 

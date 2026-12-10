@@ -1,4 +1,4 @@
-From bb6def7754fe5b44588233060a1f6b661cba5f84 Mon Sep 17 00:00:00 2001
+From 62285af94104a99474acc009a503672aa86f59bf Mon Sep 17 00:00:00 2001
 From: Peter Yin <peter.yin@quantatw.com>
 Date: Fri, 30 Aug 2024 15:45:27 +0800
 Subject: [PATCH] ARM: dts: aspeed: Harma: revise i2c0 and i2c2 duty cycle
@@ -13,10 +13,10 @@ Signed-off-by: Peter Yin <peter.yin@quantatw.com>
  1 file changed, 2 insertions(+)
 
 diff --git a/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-harma.dts b/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-harma.dts
-index 9bba25187e60..007af6d29e2a 100644
+index 2c24aa1fcd6c..2c184c85c109 100644
 --- a/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-harma.dts
 +++ b/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-harma.dts
-@@ -203,6 +203,7 @@ &kcs3 {
+@@ -211,6 +211,7 @@ &kcs3 {
  
  &i2c0 {
  	status = "okay";
@@ -24,7 +24,7 @@ index 9bba25187e60..007af6d29e2a 100644
  
  	pwm@5e {
  		compatible = "maxim,max31790";
-@@ -283,6 +284,7 @@ eeprom@50 {
+@@ -291,6 +292,7 @@ eeprom@50 {
  
  &i2c2 {
  	status = "okay";
@@ -33,5 +33,5 @@ index 9bba25187e60..007af6d29e2a 100644
  	pwm@5e {
  		compatible = "maxim,max31790";
 -- 
-2.53.0-Meta
+2.53.1-Meta
 

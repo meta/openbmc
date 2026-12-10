@@ -1,4 +1,4 @@
-From 938573933a452cd915dfa6899fd01f8a1694cb30 Mon Sep 17 00:00:00 2001
+From c875322687ebd1fc9a10458d3379237321e2c071 Mon Sep 17 00:00:00 2001
 From: Rex Fu <Rex.Fu@amd.com>
 Date: Wed, 23 Sep 2026 16:39:45 +0800
 Subject: [PATCH] arm: dts: anacapa: Align Cable and SSD SGPIO pin names
@@ -21,10 +21,10 @@ Signed-off-by: Rex Fu <Rex.Fu@amd.com>
  1 file changed, 8 insertions(+), 8 deletions(-)
 
 diff --git a/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-anacapa-evt2.dts b/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-anacapa-evt2.dts
-index 9caa8216dc99..550ca8585040 100644
+index e1982e0360f2..a0d5a0b21852 100644
 --- a/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-anacapa-evt2.dts
 +++ b/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-anacapa-evt2.dts
-@@ -1153,9 +1153,9 @@ &sgpiom0 {
+@@ -1159,9 +1159,9 @@ &sgpiom0 {
  	"L_PRSNT_EDSFF1_N", "",
  	"R_PRSNT_EDSFF2_N", "",
  	"R_PRSNT_EDSFF3_N", "",
@@ -36,7 +36,7 @@ index 9caa8216dc99..550ca8585040 100644
  	"PRSNT_NFC_BOARD_R", "",
  
  	/* H0-H7 line 112-127 */
-@@ -1165,8 +1165,8 @@ &sgpiom0 {
+@@ -1171,8 +1171,8 @@ &sgpiom0 {
  	"R_BNIC2_FLT", "",
  	"R_BNIC3_FLT", "",
  	"R_RTM_SW_FLT", "",
@@ -47,7 +47,7 @@ index 9caa8216dc99..550ca8585040 100644
  
  	/* I0-I7 line 128-143 */
  	"EAM0_BRD_PRSNT_R_L", "",
-@@ -1199,10 +1199,10 @@ &sgpiom0 {
+@@ -1205,10 +1205,10 @@ &sgpiom0 {
  	"PDB_ALERT_R_N", "",
  
  	/* L0-L7 line 176-191 */
@@ -63,5 +63,5 @@ index 9caa8216dc99..550ca8585040 100644
  	"CPU0_CORETYPE1", "",
  	"CPU0_CORETYPE2", "",
 -- 
-2.56.1
+2.53.1-Meta
 

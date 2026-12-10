@@ -1,4 +1,4 @@
-From 05d8cf9b05fc864df987d73bd5002e7758bd3920 Mon Sep 17 00:00:00 2001
+From 688e47fbcd5f502384fa1d4b31dfd098a8b71136 Mon Sep 17 00:00:00 2001
 From: Andy Chung <Andy.Chung@amd.com>
 Date: Mon, 25 May 2026 14:05:38 +0800
 Subject: [PATCH] configuration: anacapa: Update Mortaro sensors under NIC

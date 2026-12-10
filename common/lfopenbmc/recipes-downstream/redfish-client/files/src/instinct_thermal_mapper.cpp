@@ -18,13 +18,19 @@ using EventSeverity = redfish_binding::LogEntry::EventSeverity;
 namespace ThermalError = sdbusplus::error::xyz::openbmc_project::state::Thermal;
 
 /**
- * Define the key strings to be identified according to the specification.
+ * Define the key strings to be identified according to the AMC event
+ * specification. These strings are a contract with the AMC firmware; a change
+ * in wording there must be mirrored here.
  */
 const std::vector<std::string> thermalKeywords = {
     "Critical - Throttling due to VR Hot",
     "Critical - Throttling due to Die Over Temp",
     "Critical - Throttling due to HBM Over Temp",
     "Critical Temperature Fault",
+    "TDIODE thermal trap",
+    "Warning - Throttling due to VR Hot",
+    "Warning - Throttling due to Die Over Temp",
+    "Warning - Throttling due to HBM Over Temp",
 };
 
 std::string getFailureData(const MsgArgs& args)
@@ -107,11 +113,11 @@ void InstinctThermalMapper::map(redfish_binding::LogEntry::LogEntry& entry) {
     };
 
     // Determine the mapped BMC event based on the Severity.
-    auto severity = entry.getSeverity().hasValue()
-                        ? entry.getSeverity().value()
-                        : EventSeverity::Critical;
+    auto& maybeSeverity = entry.getSeverity();
+    bool isCritical = (maybeSeverity.hasValue() &&
+                       maybeSeverity.value() == EventSeverity::Critical);
 
-    if (severity == EventSeverity::Critical)
+    if (isCritical)
     {
         commitWithOem(ThermalError::DeviceOverOperatingTemperatureFault(
             "DEVICE", source,

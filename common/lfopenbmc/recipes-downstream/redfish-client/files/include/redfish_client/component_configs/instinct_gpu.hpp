@@ -5,12 +5,11 @@
 namespace redfish_client::component_config
 {
 
-inline void registerInstinctGpuMappers(
-    const std::optional<core::SensorConfig>& sensorConfig)
+inline void registerInstinctGpuMappers()
 {
     auto& registry = core::LogEntryMapperRegistry::instance();
 
-    registry.registerMapper(std::make_unique<core::InstinctGpuMapper>(sensorConfig->associationPath),
+    registry.registerMapper(std::make_unique<core::InstinctGpuMapper>(),
                             107);
 }
 

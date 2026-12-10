@@ -49,7 +49,7 @@ std::string extractOrigin(redfish_binding::LogEntry::LogEntry& entry)
             return origin.value().getOdataId().value();
         }
     }
-    return "Unknown Source";
+    return std::string(kUnknownSource);
 }
 
 std::optional<OemData> extractOemData(

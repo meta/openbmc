@@ -32,7 +32,13 @@ tests = {
         'helper.cpp',
     ],
     'config_tests': ['config_tests.cpp'],
+    'amc_events_tests': ['amc_events_tests.cpp'],
 }
+
+# Tests that start a fake xyz.openbmc_project.Logging service claim that
+# well-known bus name, so they must not run alongside one another (or alongside
+# anything else that does): committed entries would land in the wrong process.
+serial_tests = ['amc_events_tests', 'log_service_handler_tests']
 
 foreach name, sources : tests
     test(
@@ -46,5 +52,6 @@ foreach name, sources : tests
             link_with: redfish_client_library,
             include_directories: ['../', '../include/'],
         ),
+        is_parallel: name not in serial_tests,
     )
 endforeach

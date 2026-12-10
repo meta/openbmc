@@ -5,12 +5,11 @@
 namespace redfish_client::component_config
 {
 
-inline void registerInstinctAmcMappers(
-    const std::optional<core::SensorConfig>& sensorConfig)
+inline void registerInstinctAmcMappers()
 {
     auto& registry = core::LogEntryMapperRegistry::instance();
 
-    registry.registerMapper(std::make_unique<core::InstinctAmcMapper>(sensorConfig->associationPath),
+    registry.registerMapper(std::make_unique<core::InstinctAmcMapper>(),
                             108);
 }
 

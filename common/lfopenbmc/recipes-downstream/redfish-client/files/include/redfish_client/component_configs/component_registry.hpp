@@ -55,11 +55,11 @@ inline void registerComponent(const std::string& componentName,
     }
     else if (componentName == "instinct_gpu")
     {
-        registerInstinctGpuMappers(config.sensorConfig);
+        registerInstinctGpuMappers();
     }
     else if (componentName == "instinct_amc")
     {
-        registerInstinctAmcMappers(config.sensorConfig);
+        registerInstinctAmcMappers();
     }
     else if (componentName == "instinct_thermal")
     {

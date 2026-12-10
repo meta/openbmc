@@ -6,6 +6,7 @@
 #include "redfish-binding/LogEntry_EventSeverity.hpp"
 #include <xyz/openbmc_project/Logging/Extension/CPER/Processed/common.hpp>
 
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -25,7 +26,8 @@ std::string_view getSuffix(const std::string& messageId)
     return pos == std::string_view::npos ? id : id.substr(pos + 1);
 }
 
-std::string getFailureType(std::string_view suffix, const MsgArgs& args)
+std::string getFailureType(std::string_view suffix, const MsgArgs& args,
+                           const std::string& messageId)
 {
     auto getArg = [&args](size_t index) -> std::string_view {
         if (index < args.size())
@@ -55,14 +57,21 @@ std::string getFailureType(std::string_view suffix, const MsgArgs& args)
     {
         lg2::warning("InstinctGpuMapper: unhandled suffix '{SUFFIX}'",
                      "SUFFIX", suffix);
-        return "unknown";
+        // The AMC's own Message text is deliberately not used: a fixed pattern
+        // built from the message id and arguments keeps the output predictable.
+        std::string text = std::format("Unrecognized event '{}'", messageId);
+        for (const auto& arg : args)
+        {
+            text += std::format(" [{}]", arg);
+        }
+        return text;
     }
 }
 
 template <typename T>
-T makeGPUError(const auto& associationPath, const auto& failure_type)
+T makeGPUError(const auto& source, const auto& failure_type)
 {
-    return T("SOURCE", sdbusplus::object_path(associationPath),
+    return T("SOURCE", sdbusplus::object_path(source),
              "FAILURE_TYPE", failure_type);
 }
 } // anonymous namespace
@@ -87,6 +96,13 @@ bool InstinctGpuMapper::canHandle(
         return false;
     }
 
+    auto& maybeSeverity = entry.getSeverity();
+    if (maybeSeverity.hasValue() &&
+        maybeSeverity.value() == EventSeverity::OK)
+    {
+        return false;
+    }
+
     auto& maybeMessageArgs = entry.getMessageArgs();
     return maybeMessageArgs.hasValue() && !maybeMessageArgs.value().empty();
 }
@@ -96,7 +112,7 @@ void InstinctGpuMapper::map(redfish_binding::LogEntry::LogEntry& entry)
     auto oemData = extractOemData(entry);
     auto severity = entry.getSeverity().hasValue()
                         ? entry.getSeverity().value()
-                        : EventSeverity::Critical;
+                        : EventSeverity::Warning;
 
     std::optional<sdbusplus::common::xyz::openbmc_project::logging::extension::cper::Processed::properties_t> maybeCper;
 
@@ -128,13 +144,15 @@ void InstinctGpuMapper::map(redfish_binding::LogEntry::LogEntry& entry)
     static const MsgArgs kNoArgs;
     auto& maybeArgs = entry.getMessageArgs();
     const MsgArgs& args = maybeArgs.hasValue() ? maybeArgs.value() : kNoArgs;
-    auto suffix = getSuffix(entry.getMessageId().value());
-    auto failure_type = getFailureType(suffix, args);
+    const auto& messageId = entry.getMessageId().value();
+    auto source = extractOrigin(entry);
+    auto suffix = getSuffix(messageId);
+    auto failure_type = getFailureType(suffix, args, messageId);
 
     if (severity == EventSeverity::Critical) {
-        commitWithOem(makeGPUError<GPUError::AcceleratorCritical>(associationPath, failure_type));
+        commitWithOem(makeGPUError<GPUError::AcceleratorCritical>(source, failure_type));
     } else {
-        commitWithOem(makeGPUError<GPUError::AcceleratorFailed>(associationPath, failure_type));
+        commitWithOem(makeGPUError<GPUError::AcceleratorFailed>(source, failure_type));
     }
 }
 

@@ -21,13 +21,11 @@ namespace CPERExtension =
     sdbusplus::common::xyz::openbmc_project::logging::extension::cper;
 namespace CPERTypes = sdbusplus::common::xyz::openbmc_project::logging::cper;
 
-constexpr auto unknownSource = "Unknown Source";
-
 std::string getSource(auto& maybeLinks)
 {
     if (!maybeLinks.hasValue())
     {
-        return unknownSource;
+        return std::string(kUnknownSource);
     }
 
     auto& origin = maybeLinks.value().getOriginOfCondition();
@@ -37,7 +35,7 @@ std::string getSource(auto& maybeLinks)
         return origin.value().getOdataId().value();
     }
 
-    return unknownSource;
+    return std::string(kUnknownSource);
 }
 
 std::string getNotificationType(auto& maybeCPER)

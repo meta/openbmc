@@ -75,6 +75,13 @@ bool InstinctPowerSupplyMapper::canHandle(
         return false;
     }
 
+    // The origin is committed as an object path, so an entry without one
+    // cannot be mapped here.
+    if (extractOrigin(entry) == kUnknownSource)
+    {
+        return false;
+    }
+
     auto suffix = getSuffix(msgId);
     return suffix == "PowerSupplyFailed"        ||
            suffix == "PowerSupplyGroupCritical" ||

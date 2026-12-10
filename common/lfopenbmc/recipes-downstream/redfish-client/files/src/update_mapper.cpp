@@ -97,6 +97,7 @@ bool UpdateMapper::canHandle(redfish_binding::LogEntry::LogEntry& entry) const
                suffix == "TargetDetermined"        ||
                suffix == "UpdateSuccessful"        ||
                suffix == "ActivateFailed"          ||
+               suffix == "ApplyFailed"             ||
                suffix == "TransferFailed"          ||
                suffix == "UpdateNotApplicable"     ||
                suffix == "InstallingOnComponent"   ||
@@ -150,8 +151,12 @@ void UpdateMapper::map(redfish_binding::LogEntry::LogEntry& entry)
     {
         commitWithOem(makeImageTarget<UpdateError::VerificationFailed>(args));
     }
-    else if (suffix == "ActivateFailed")
+    else if (suffix == "ActivateFailed" || suffix == "ApplyFailed")
     {
+        // ApplyFailed is deprecated in the Redfish Update registry (v1.4.0),
+        // and phosphor-dbus-interfaces replaced its ApplyFailed error with
+        // ActivateFailed, so Update.ApplyFailed is reported as ActivateFailed.
+        // Both carry the same (image, target) arguments.
         commitWithOem(makeImageTarget<UpdateError::ActivateFailed>(args));
     }
     else if (suffix == "TransferFailed")

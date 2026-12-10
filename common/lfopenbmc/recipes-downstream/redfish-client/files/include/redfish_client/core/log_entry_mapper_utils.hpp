@@ -4,6 +4,7 @@
 
 #include <optional>
 #include <string>
+#include <string_view>
 
 namespace redfish_client::core {
 
@@ -12,8 +13,12 @@ namespace redfish_client::core {
 std::optional<std::string> extractSeverity(
     redfish_binding::LogEntry::LogEntry& entry);
 
+// What extractOrigin returns when an entry has no OriginOfCondition. Compare
+// against this constant rather than repeating the literal.
+inline constexpr std::string_view kUnknownSource = "Unknown Source";
+
 // Extracts the origin URL from a log entry's OriginOfCondition link.
-// Returns "Unknown Source" if the origin is not available.
+// Returns kUnknownSource if the origin is not available.
 std::string extractOrigin(redfish_binding::LogEntry::LogEntry& entry);
 
 // Extracts OEM data from log entry if present.

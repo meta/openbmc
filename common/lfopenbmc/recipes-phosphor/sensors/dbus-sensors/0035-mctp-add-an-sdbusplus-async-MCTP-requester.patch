@@ -1,0 +1,330 @@
+From 14b5fa361e94dfa4544ef984f33d46774fa01ad9 Mon Sep 17 00:00:00 2001
+From: Andy Chung <Andy.Chung@amd.com>
+Date: Wed, 30 Sep 2026 10:51:21 +0800
+Subject: [PATCH] mctp: add an sdbusplus::async MCTP requester
+
+Add an AF_MCTP request/response transport built on sdbusplus::async, so
+that a daemon speaking MCTP does not have to run a boost::asio event
+loop next to the async context it already has for D-Bus.
+
+The socket is used directly rather than through boost::asio::generic:
+fdio watches it for readability and supplies the response timeout, and
+a lock serializes requests so that only one task awaits the fdio at a
+time.
+
+The caller passes the VDM binding, which selects the MCTP message type.
+
+Tested: built with -Damd-bulk-telemetry=enabled and -Dtests=enabled.
+
+Upstream-Status: Submitted [https://gerrit.openbmc.org/c/openbmc/dbus-sensors/+/95106]
+
+Change-Id: I98a2940c51beedaa7703d808163f3033a53a5452
+Signed-off-by: Andy Chung <Andy.Chung@amd.com>
+---
+ src/MctpAsyncRequester.cpp | 174 +++++++++++++++++++++++++++++++++++++
+ src/MctpAsyncRequester.hpp |  88 +++++++++++++++++++
+ src/meson.build            |  12 +++
+ 3 files changed, 274 insertions(+)
+ create mode 100644 src/MctpAsyncRequester.cpp
+ create mode 100644 src/MctpAsyncRequester.hpp
+
+diff --git a/src/MctpAsyncRequester.cpp b/src/MctpAsyncRequester.cpp
+new file mode 100644
+index 0000000..a3dbbc8
+--- /dev/null
++++ b/src/MctpAsyncRequester.cpp
+@@ -0,0 +1,174 @@
++/*
++ * SPDX-FileCopyrightText: Copyright OpenBMC Authors
++ * SPDX-License-Identifier: Apache-2.0
++ */
++
++#include "MctpAsyncRequester.hpp"
++
++#include <sdbusplus/async.hpp>
++
++// Because of issues with glibc not matching linux, these have to come after
++// anything that implicitly pulls in the system network headers.
++// clang-format off
++#include <linux/mctp.h>
++#include <sys/socket.h>
++#include <sys/types.h>
++#include <unistd.h>
++// clang-format on
++
++#include <bit>
++#include <cerrno>
++#include <chrono>
++#include <cstddef>
++#include <cstdint>
++#include <expected>
++#include <optional>
++#include <span>
++#include <system_error>
++#include <vector>
++
++namespace mctp
++{
++
++namespace
++{
++
++// The largest MCTP message, with room for the binding header.
++constexpr size_t maxMessageSize = 65536 + 256;
++
++sockaddr_mctp addressOf(uint8_t eid, uint8_t msgType)
++{
++    sockaddr_mctp addr{};
++    addr.smctp_family = AF_MCTP;
++    addr.smctp_network = MCTP_NET_ANY;
++    addr.smctp_addr.s_addr = eid;
++    addr.smctp_type = msgType;
++    addr.smctp_tag = MCTP_TAG_OWNER;
++    return addr;
++}
++
++int openSocket()
++{
++    const int fd = ::socket(AF_MCTP, SOCK_DGRAM | SOCK_NONBLOCK, 0);
++    if (fd < 0)
++    {
++        throw std::system_error(errno, std::generic_category(),
++                                "AF_MCTP socket");
++    }
++
++    return fd;
++}
++
++} // namespace
++
++AsyncRequester::Socket::~Socket()
++{
++    ::close(fd);
++}
++
++AsyncRequester::AsyncRequester(sdbusplus::async::context& ctx,
++                               VdmBinding binding,
++                               std::chrono::microseconds timeout) :
++    binding(binding), socket(openSocket()), fdio(ctx, socket.fd, timeout),
++    recvBuffer(maxMessageSize)
++{}
++
++uint8_t AsyncRequester::nextIid(uint8_t eid)
++{
++    uint8_t& iid = iids[eid];
++    iid = static_cast<uint8_t>((iid + 1) & instanceIdBitMask);
++    return iid;
++}
++
++std::optional<std::errc> AsyncRequester::sendMsg(
++    uint8_t eid, std::span<const uint8_t> msg) const
++{
++    sockaddr_mctp addr = addressOf(eid, binding.msgType);
++    const ssize_t sent =
++        ::sendto(socket.fd, msg.data(), msg.size(), 0,
++                 std::bit_cast<sockaddr*>(&addr), sizeof(addr));
++    if (sent < 0)
++    {
++        return static_cast<std::errc>(errno);
++    }
++
++    if (static_cast<size_t>(sent) != msg.size())
++    {
++        return std::errc::message_size;
++    }
++
++    return std::nullopt;
++}
++
++auto AsyncRequester::sendRecvMsg(uint8_t eid, std::span<const uint8_t> reqMsg)
++    -> sdbusplus::async::task<Response>
++{
++    if (reqMsg.size() < binding.headerSize)
++    {
++        co_return std::unexpected(std::errc::invalid_argument);
++    }
++
++    sdbusplus::async::lock_guard guard{socketMutex};
++    co_await guard.lock();
++
++    request.assign(reqMsg.begin(), reqMsg.end());
++    uint8_t& control = request[binding.instanceIdOffset];
++    const uint8_t iid = nextIid(eid);
++    control = static_cast<uint8_t>((control & ~instanceIdBitMask) | iid);
++
++    if (auto error = sendMsg(eid, request))
++    {
++        co_return std::unexpected(*error);
++    }
++
++    co_return co_await recvMsg(eid, iid);
++}
++
++auto AsyncRequester::recvMsg(uint8_t eid, uint8_t iid)
++    -> sdbusplus::async::task<Response>
++{
++    while (true)
++    {
++        try
++        {
++            co_await fdio.next();
++        }
++        catch (const sdbusplus::async::fdio_timeout_exception&)
++        {
++            co_return std::unexpected(std::errc::timed_out);
++        }
++
++        sockaddr_mctp from{};
++        socklen_t fromLen = sizeof(from);
++        const ssize_t length =
++            ::recvfrom(socket.fd, recvBuffer.data(), recvBuffer.size(), 0,
++                       std::bit_cast<sockaddr*>(&from), &fromLen);
++        if (length < 0)
++        {
++            if (errno == EAGAIN || errno == EWOULDBLOCK)
++            {
++                continue;
++            }
++            co_return std::unexpected(static_cast<std::errc>(errno));
++        }
++
++        const std::span<const uint8_t> msg(recvBuffer.data(),
++                                           static_cast<size_t>(length));
++        if (msg.size() < binding.headerSize ||
++            from.smctp_type != binding.msgType || from.smctp_addr.s_addr != eid)
++        {
++            continue;
++        }
++
++        const uint8_t control = msg[binding.instanceIdOffset];
++        if ((control & (requestBitMask | datagramBitMask)) != 0 ||
++            (control & instanceIdBitMask) != iid)
++        {
++            continue;
++        }
++
++        co_return std::vector<uint8_t>(msg.begin(), msg.end());
++    }
++}
++
++} // namespace mctp
+diff --git a/src/MctpAsyncRequester.hpp b/src/MctpAsyncRequester.hpp
+new file mode 100644
+index 0000000..f842e86
+--- /dev/null
++++ b/src/MctpAsyncRequester.hpp
+@@ -0,0 +1,88 @@
++/*
++ * SPDX-FileCopyrightText: Copyright OpenBMC Authors
++ * SPDX-License-Identifier: Apache-2.0
++ */
++
++#pragma once
++
++#include <sdbusplus/async/context.hpp>
++#include <sdbusplus/async/fdio.hpp>
++#include <sdbusplus/async/mutex.hpp>
++#include <sdbusplus/async/task.hpp>
++
++#include <chrono>
++#include <cstddef>
++#include <cstdint>
++#include <expected>
++#include <map>
++#include <optional>
++#include <span>
++#include <system_error>
++#include <vector>
++
++namespace mctp
++{
++
++// Rq/D/instance-ID byte layout, as in the DSP0236 control message header.
++constexpr uint8_t instanceIdBitMask = 0b00011111;
++constexpr uint8_t datagramBitMask = 0b01000000;
++constexpr uint8_t requestBitMask = 0b10000000;
++
++struct VdmBinding
++{
++    uint8_t msgType;
++    size_t headerSize;
++    size_t instanceIdOffset;
++};
++
++inline constexpr auto defaultResponseTimeout = std::chrono::seconds{2};
++
++// Owns the AF_MCTP socket for one VDM message type and turns a request into an
++// awaitable response.
++class AsyncRequester
++{
++  public:
++    AsyncRequester() = delete;
++    AsyncRequester(const AsyncRequester&) = delete;
++    AsyncRequester(AsyncRequester&&) = delete;
++    AsyncRequester& operator=(const AsyncRequester&) = delete;
++    AsyncRequester& operator=(AsyncRequester&&) = delete;
++    ~AsyncRequester() = default;
++
++    explicit AsyncRequester(
++        sdbusplus::async::context& ctx, VdmBinding binding,
++        std::chrono::microseconds timeout = defaultResponseTimeout);
++
++    using Response = std::expected<std::vector<uint8_t>, std::errc>;
++
++    auto sendRecvMsg(uint8_t eid, std::span<const uint8_t> reqMsg)
++        -> sdbusplus::async::task<Response>;
++
++  private:
++    struct Socket
++    {
++        explicit Socket(int fd) : fd(fd) {}
++        Socket(const Socket&) = delete;
++        Socket(Socket&&) = delete;
++        Socket& operator=(const Socket&) = delete;
++        Socket& operator=(Socket&&) = delete;
++        ~Socket();
++
++        int fd;
++    };
++
++    auto recvMsg(uint8_t eid, uint8_t iid) -> sdbusplus::async::task<Response>;
++    std::optional<std::errc> sendMsg(uint8_t eid,
++                                     std::span<const uint8_t> msg) const;
++    uint8_t nextIid(uint8_t eid);
++
++    VdmBinding binding;
++    Socket socket;
++    sdbusplus::async::fdio fdio;
++    sdbusplus::async::mutex socketMutex{"mctp::AsyncRequester"};
++    std::map<uint8_t, uint8_t> iids;
++    std::vector<uint8_t> request;
++    std::vector<uint8_t> recvBuffer;
++};
++
++} // namespace mctp
+diff --git a/src/meson.build b/src/meson.build
+index 2e7d82e..5c5766c 100644
+--- a/src/meson.build
++++ b/src/meson.build
+@@ -111,6 +111,18 @@ mctpasio_dep = declare_dependency(
+     dependencies: default_deps,
+ )
+ 
++mctpasync_a = static_library(
++    'mctpasync_a',
++    'MctpAsyncRequester.cpp',
++    dependencies: [sdbusplus],
++)
++
++mctpasync_dep = declare_dependency(
++    include_directories: ['.'],
++    link_with: [mctpasync_a],
++    dependencies: [sdbusplus],
++)
++
+ notifywatch_a = static_library(
+     'notifywatch_a',
+     'NotifyWatch.cpp',
+-- 
+2.34.1
+

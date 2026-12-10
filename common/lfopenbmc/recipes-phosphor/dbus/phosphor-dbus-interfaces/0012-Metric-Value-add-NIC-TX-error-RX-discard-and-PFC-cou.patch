@@ -1,0 +1,65 @@
+From 821c6dbfcd0c113b9a8f7696c586545a296ce491 Mon Sep 17 00:00:00 2001
+From: Andy Chung <Andy.Chung@amd.com>
+Date: Thu, 22 Oct 2026 16:06:53 +0800
+Subject: [PATCH] Metric/Value: add NIC TX error, RX discard and PFC counters
+
+Redfish reports the transmission errors seen on a network port as the
+TXErrors property of its PortMetrics resource, the frames discarded in
+the port's receive path as RXDiscards, and the priority flow control
+frames it sends and receives as TXPFCFrames and RXPFCFrames in the
+Networking object [1].
+
+Add the nic/tx_errors, nic/rx_discards, nic/tx_pfc_frames and
+nic/rx_pfc_frames paths under the Port metrics, so a producer can
+publish them.
+
+[1]: https://redfish.dmtf.org/schemas/v1/PortMetrics_v1.xml
+
+Upstream-Status: Submitted [https://gerrit.openbmc.org/c/openbmc/phosphor-dbus-interfaces/+/96166]
+
+Change-Id: I90b703ad66878d62ea2853132482674997529355
+Signed-off-by: Andy Chung <Andy.Chung@amd.com>
+---
+ .../Metric/Value.interface.yaml               | 19 +++++++++++++++++++
+ 1 file changed, 19 insertions(+)
+
+diff --git a/yaml/xyz/openbmc_project/Metric/Value.interface.yaml b/yaml/xyz/openbmc_project/Metric/Value.interface.yaml
+index a829ce5..e5aa7d8 100644
+--- a/yaml/xyz/openbmc_project/Metric/Value.interface.yaml
++++ b/yaml/xyz/openbmc_project/Metric/Value.interface.yaml
+@@ -287,6 +287,15 @@ paths:
+             description: >
+                 The total number of received errors on a port since reset.
+             value: nic/rx_errors
++          - name: NICTXErrors
++            description: >
++                The total number of transmission errors on a port since reset.
++            value: nic/tx_errors
++          - name: NICRXDiscards
++            description: >
++                The total number of frames discarded in a port's receive path
++                since reset.
++            value: nic/rx_discards
+           - name: NICRXFrames
+             description: >
+                 The total number of frames received on a port since reset.
+@@ -300,6 +309,16 @@ paths:
+                 The total number of transmitted frames that were discarded on a
+                 port since reset.
+             value: nic/tx_discards
++          - name: NICRXPFCFrames
++            description: >
++                The total number of priority flow control (PFC) frames received
++                on a port since reset.
++            value: nic/rx_pfc_frames
++          - name: NICTXPFCFrames
++            description: >
++                The total number of priority flow control (PFC) frames
++                transmitted on a port since reset.
++            value: nic/tx_pfc_frames
+           - name: NICRDMATXReadRequests
+             description: >
+                 The total number of RDMA read requests transmitted on a port
+-- 
+2.34.1
+

@@ -1,0 +1,866 @@
+From 43f4d1467cc090fa40d39e1c0c46a46de839ef27 Mon Sep 17 00:00:00 2001
+From: Andy Chung <Andy.Chung@amd.com>
+Date: Wed, 28 Oct 2026 16:41:50 +0800
+Subject: [PATCH] amd-bulk-telemetry: publish the PCIe link and its error
+ counters
+
+Decode the PCIe state and NBIO counter categories and publish the NIC's
+host link as a PCIeDevice with its function and upstream port: link
+generation, width, state and health, plus the link error counters as
+Metric.Value objects measuring the port.
+
+Tested: on a system with AINICs, every NIC publishes its PCIe device,
+function and port on D-Bus, and the error counters under
+/xyz/openbmc_project/metric/<port>/pcie/.
+
+Upstream-Status: Submitted [https://gerrit.openbmc.org/c/openbmc/dbus-sensors/+/96484]
+
+Change-Id: I9df01575b83537b69f13e123793cc9ec3926c618
+Signed-off-by: Andy Chung <Andy.Chung@amd.com>
+---
+ src/amd-bulk-telemetry/AmdBulkDevice.cpp      |   8 +
+ src/amd-bulk-telemetry/NbioCounters.cpp       | 109 +++++++++++
+ src/amd-bulk-telemetry/NbioCounters.hpp       |  26 +++
+ src/amd-bulk-telemetry/NetworkAdapter.cpp     |  17 +-
+ src/amd-bulk-telemetry/NetworkAdapter.hpp     |   6 +
+ src/amd-bulk-telemetry/PcieState.cpp          | 173 +++++++++++++++++
+ src/amd-bulk-telemetry/PcieState.hpp          |  25 +++
+ src/amd-bulk-telemetry/meson.build            |   2 +
+ src/tests/amd-bulk-telemetry/meson.build      |   4 +
+ .../amd-bulk-telemetry/test_NbioCounters.cpp  | 125 ++++++++++++
+ .../amd-bulk-telemetry/test_PcieState.cpp     | 182 ++++++++++++++++++
+ 11 files changed, 669 insertions(+), 8 deletions(-)
+ create mode 100644 src/amd-bulk-telemetry/NbioCounters.cpp
+ create mode 100644 src/amd-bulk-telemetry/NbioCounters.hpp
+ create mode 100644 src/amd-bulk-telemetry/PcieState.cpp
+ create mode 100644 src/amd-bulk-telemetry/PcieState.hpp
+ create mode 100644 src/tests/amd-bulk-telemetry/test_NbioCounters.cpp
+ create mode 100644 src/tests/amd-bulk-telemetry/test_PcieState.cpp
+
+diff --git a/src/amd-bulk-telemetry/AmdBulkDevice.cpp b/src/amd-bulk-telemetry/AmdBulkDevice.cpp
+index ea09619..752493b 100644
+--- a/src/amd-bulk-telemetry/AmdBulkDevice.cpp
++++ b/src/amd-bulk-telemetry/AmdBulkDevice.cpp
+@@ -6,9 +6,11 @@
+ #include "AmdBulkDevice.hpp"
+ 
+ #include "BulkTelemetryCommands.hpp"
++#include "NbioCounters.hpp"
+ #include "NetworkAdapter.hpp"
+ #include "OcpVdmIana.hpp"
+ #include "OsfpStats.hpp"
++#include "PcieState.hpp"
+ #include "RdmaStats.hpp"
+ #include "XrmacStats.hpp"
+ 
+@@ -319,6 +321,12 @@ void AmdBulkDevice::updateData(const Category& category, size_t instance,
+         case rdma_stats::categoryUidPrefix:
+             rdma_stats::update(*adapter, instance, data);
+             break;
++        case pcie_state::categoryUidPrefix:
++            pcie_state::update(*adapter, instance, data);
++            break;
++        case nbio_counters::categoryUidPrefix:
++            nbio_counters::update(*adapter, instance, category.uniqueIds, data);
++            break;
+         default:
+             break;
+     }
+diff --git a/src/amd-bulk-telemetry/NbioCounters.cpp b/src/amd-bulk-telemetry/NbioCounters.cpp
+new file mode 100644
+index 0000000..257a84b
+--- /dev/null
++++ b/src/amd-bulk-telemetry/NbioCounters.cpp
+@@ -0,0 +1,109 @@
++/*
++ * SPDX-FileCopyrightText: Copyright OpenBMC Authors
++ * SPDX-License-Identifier: Apache-2.0
++ */
++
++#include "NbioCounters.hpp"
++
++#include "BulkTelemetryMessage.hpp"
++#include "NetworkAdapter.hpp"
++
++#include <phosphor-logging/lg2.hpp>
++
++#include <array>
++#include <cstddef>
++#include <cstdint>
++#include <optional>
++#include <span>
++#include <string_view>
++#include <vector>
++
++namespace ocp::bulk::nbio_counters
++{
++
++namespace
++{
++
++using Unit = MetricInfo::Unit;
++
++constexpr size_t counterSize = sizeof(uint64_t);
++
++constexpr uint32_t recoveries = 0x0005B018;
++constexpr uint32_t rxErrors = 0x00057078;
++constexpr uint32_t unsupportedRequests = 0x0005337E;
++constexpr uint32_t naksReceived = 0x00057076;
++constexpr uint32_t invalidCrc = 0x0005707B;
++constexpr uint32_t replays = 0x0005907C;
++
++struct CounterInfo
++{
++    std::string_view name;
++    Unit unit;
++    uint32_t uniqueId;
++};
++
++constexpr std::array<CounterInfo, 6> counterTable{{
++    {"l0_to_recovery_count", Unit::Count, recoveries},
++    {"rx_errors", Unit::Count, rxErrors},
++    {"unsupported_request_count", Unit::Count, unsupportedRequests},
++    {"nak_received_count", Unit::Count, naksReceived},
++    {"dllp_crc_error_count", Unit::Count, invalidCrc},
++    {"replay_count", Unit::Count, replays},
++}};
++
++} // namespace
++
++std::vector<PortCounter> decode(std::span<const uint32_t> uniqueIds,
++                                std::span<const uint8_t> data)
++{
++    const size_t expectedSize = uniqueIds.size() * counterSize;
++    if (data.size() != expectedSize)
++    {
++        lg2::error("NBIO block is {SIZE} bytes, expected {EXPECTED}", "SIZE",
++                   data.size(), "EXPECTED", expectedSize);
++        return {};
++    }
++
++    auto read = [&](uint32_t uniqueId) -> std::optional<uint64_t> {
++        for (size_t element = 0; element < uniqueIds.size(); element++)
++        {
++            if (uniqueIds[element] != uniqueId)
++            {
++                continue;
++            }
++
++            return readLe<uint64_t>(
++                data.subspan(element * counterSize).first<sizeof(uint64_t)>());
++        }
++
++        return std::nullopt;
++    };
++
++    std::vector<PortCounter> counters;
++    counters.reserve(counterTable.size());
++
++    for (const CounterInfo& counter : counterTable)
++    {
++        const std::optional<uint64_t> value = read(counter.uniqueId);
++        if (value.has_value())
++        {
++            counters.emplace_back(counter.name, counter.unit, *value);
++        }
++    }
++
++    return counters;
++}
++
++void update(NetworkAdapter& adapter, size_t instance,
++            std::span<const uint32_t> uniqueIds, std::span<const uint8_t> data)
++{
++    const std::vector<PortCounter> counters = decode(uniqueIds, data);
++    if (counters.empty())
++    {
++        return;
++    }
++
++    adapter.updatePcieCounters(instance, counters);
++}
++
++} // namespace ocp::bulk::nbio_counters
+diff --git a/src/amd-bulk-telemetry/NbioCounters.hpp b/src/amd-bulk-telemetry/NbioCounters.hpp
+new file mode 100644
+index 0000000..744a506
+--- /dev/null
++++ b/src/amd-bulk-telemetry/NbioCounters.hpp
+@@ -0,0 +1,26 @@
++/*
++ * SPDX-FileCopyrightText: Copyright OpenBMC Authors
++ * SPDX-License-Identifier: Apache-2.0
++ */
++
++#pragma once
++
++#include "NetworkAdapter.hpp"
++
++#include <cstddef>
++#include <cstdint>
++#include <span>
++#include <vector>
++
++namespace ocp::bulk::nbio_counters
++{
++
++inline constexpr uint32_t categoryUidPrefix = 0x0005;
++
++std::vector<PortCounter> decode(std::span<const uint32_t> uniqueIds,
++                                std::span<const uint8_t> data);
++
++void update(NetworkAdapter& adapter, size_t instance,
++            std::span<const uint32_t> uniqueIds, std::span<const uint8_t> data);
++
++} // namespace ocp::bulk::nbio_counters
+diff --git a/src/amd-bulk-telemetry/NetworkAdapter.cpp b/src/amd-bulk-telemetry/NetworkAdapter.cpp
+index ebd8440..a764923 100644
+--- a/src/amd-bulk-telemetry/NetworkAdapter.cpp
++++ b/src/amd-bulk-telemetry/NetworkAdapter.cpp
+@@ -75,12 +75,6 @@ std::string pcieDeviceId(const std::string& boardName, size_t instance)
+ // Only the physical function of an endpoint is reachable over sideband.
+ constexpr auto pcieFunctionId = "0";
+ 
+-PortInfo::LinkStatus linkStatusOf(const PcieLink& link)
+-{
+-    return link.available ? PortInfo::LinkStatus::LinkUp
+-                          : PortInfo::LinkStatus::LinkDown;
+-}
+-
+ } // namespace
+ 
+ AdapterObject::AdapterObject(sdbusplus::async::context& ctx,
+@@ -179,6 +173,7 @@ PcieFunctionObject::PcieFunctionObject(
+     PcieFunctionServer(
+         ctx, path,
+         PcieFunctionServer::PCIeFunction::properties_t{
++            .bus_number = link.busNumber,
+             .subsystem_id = link.subsystemId,
+             .subsystem_vendor_id = link.subsystemVendorId},
+         PcieFunctionServer::Definitions::properties_t{
+@@ -198,7 +193,10 @@ PciePortObject::PciePortObject(
+             .port_protocol = PortInfo::PortProtocol::PCIe,
+             .port_type = PortInfo::PortType::Upstream,
+             .width = link.lanesInUse,
+-            .link_status = linkStatusOf(link)},
++            .link_state = link.linkState,
++            .link_status = link.linkStatus},
++        PciePortServer::OperationalStatus::properties_t{
++            .functional = link.functional},
+         PciePortServer::Definitions::properties_t{
+             .associations =
+                 Associations{{"connected_to", "connecting", adapterPath}}},
+@@ -454,10 +452,13 @@ void NetworkAdapter::updatePcieLink(size_t instance, const PcieLink& link)
+     entry.device->max_lanes(link.maxLanes);
+     entry.device->lanes_in_use(link.lanesInUse);
+     entry.device->available(link.available);
++    entry.function->bus_number(link.busNumber);
+     entry.function->subsystem_id(link.subsystemId);
+     entry.function->subsystem_vendor_id(link.subsystemVendorId);
+     entry.port->width(link.lanesInUse);
+-    entry.port->link_status(linkStatusOf(link));
++    entry.port->link_state(link.linkState);
++    entry.port->link_status(link.linkStatus);
++    entry.port->functional(link.functional);
+ }
+ 
+ void NetworkAdapter::updatePcieCounters(size_t instance,
+diff --git a/src/amd-bulk-telemetry/NetworkAdapter.hpp b/src/amd-bulk-telemetry/NetworkAdapter.hpp
+index 4658bba..32bc353 100644
+--- a/src/amd-bulk-telemetry/NetworkAdapter.hpp
++++ b/src/amd-bulk-telemetry/NetworkAdapter.hpp
+@@ -90,9 +90,13 @@ struct PcieLink
+         PcieSlotInfo::Generations::Unknown;
+     size_t maxLanes = 0;
+     size_t lanesInUse = 0;
++    uint8_t busNumber = 0;
++    PortInfo::LinkState linkState = PortInfo::LinkState::Unknown;
++    PortInfo::LinkStatus linkStatus = PortInfo::LinkStatus::Unknown;
+     uint16_t subsystemVendorId = 0;
+     uint16_t subsystemId = 0;
+     bool available = false;
++    bool functional = true;
+ };
+ 
+ class AdapterObject;
+@@ -215,6 +219,8 @@ class PciePortObject;
+ using PciePortServer = sdbusplus::async::server_t<
+     PciePortObject,
+     sdbusplus::aserver::xyz::openbmc_project::inventory::connector::Port,
++    sdbusplus::aserver::xyz::openbmc_project::state::decorator::
++        OperationalStatus,
+     sdbusplus::aserver::xyz::openbmc_project::association::Definitions>;
+ 
+ class PciePortObject : public PciePortServer
+diff --git a/src/amd-bulk-telemetry/PcieState.cpp b/src/amd-bulk-telemetry/PcieState.cpp
+new file mode 100644
+index 0000000..e3f561b
+--- /dev/null
++++ b/src/amd-bulk-telemetry/PcieState.cpp
+@@ -0,0 +1,173 @@
++/*
++ * SPDX-FileCopyrightText: Copyright OpenBMC Authors
++ * SPDX-License-Identifier: Apache-2.0
++ */
++
++#include "PcieState.hpp"
++
++#include "NetworkAdapter.hpp"
++
++#include <phosphor-logging/lg2.hpp>
++
++#include <array>
++#include <cstddef>
++#include <cstdint>
++#include <cstring>
++#include <optional>
++#include <span>
++
++namespace ocp::bulk::pcie_state
++{
++
++namespace
++{
++
++constexpr size_t faultReasonLength = 80;
++
++// Values are little endian.
++struct PcieStateData
++{
++    uint32_t port;
++    int32_t capGen;
++    int32_t capWidth;
++    int32_t curGen;
++    int32_t curWidth;
++    uint8_t curReversed;
++    uint8_t priBus;
++    uint8_t secBus;
++    uint8_t subBus;
++    uint16_t laneMask;
++    uint16_t subVendorId;
++    uint16_t subDeviceId;
++    uint8_t crs;
++    uint8_t powerDown;
++    uint32_t macUp;
++    uint32_t state;
++    uint32_t event;
++    std::array<char, faultReasonLength> faultReason;
++    std::array<char, faultReasonLength> lastFaultReason;
++};
++
++using Generations = PcieSlotInfo::Generations;
++
++enum class PciePortState : uint32_t
++{
++    Off = 0,
++    Down,
++    MacUp,
++    LinkUp,
++    Up,
++    Fault,
++};
++
++enum class PcieMacState : uint32_t
++{
++    Down = 0,
++    Up,
++};
++
++constexpr std::array<Generations, 6> generations{
++    Generations::Gen1, Generations::Gen2, Generations::Gen3,
++    Generations::Gen4, Generations::Gen5, Generations::Gen6};
++
++Generations generationOf(int32_t encoded)
++{
++    if (encoded < 1 || static_cast<size_t>(encoded) > generations.size())
++    {
++        return Generations::Unknown;
++    }
++
++    return generations[static_cast<size_t>(encoded) - 1];
++}
++
++PortInfo::LinkState linkStateOf(PciePortState state)
++{
++    switch (state)
++    {
++        case PciePortState::Off:
++            return PortInfo::LinkState::Disabled;
++        case PciePortState::Down:
++        case PciePortState::MacUp:
++        case PciePortState::LinkUp:
++        case PciePortState::Up:
++        case PciePortState::Fault:
++            return PortInfo::LinkState::Enabled;
++        default:
++            return PortInfo::LinkState::Unknown;
++    }
++}
++
++PortInfo::LinkStatus linkStatusOf(PciePortState state, PcieMacState macUp,
++                                  uint8_t powerDown)
++{
++    if (powerDown != 0 || state == PciePortState::Off)
++    {
++        return PortInfo::LinkStatus::NoLink;
++    }
++
++    switch (state)
++    {
++        case PciePortState::Down:
++        case PciePortState::Fault:
++            return PortInfo::LinkStatus::LinkDown;
++        case PciePortState::MacUp:
++            return macUp == PcieMacState::Up ? PortInfo::LinkStatus::Training
++                                             : PortInfo::LinkStatus::LinkDown;
++        case PciePortState::LinkUp:
++            return macUp == PcieMacState::Up ? PortInfo::LinkStatus::Starting
++                                             : PortInfo::LinkStatus::LinkDown;
++        case PciePortState::Up:
++            return macUp == PcieMacState::Up ? PortInfo::LinkStatus::LinkUp
++                                             : PortInfo::LinkStatus::LinkDown;
++        default:
++            return PortInfo::LinkStatus::Unknown;
++    }
++}
++
++} // namespace
++
++std::optional<PcieLink> decode(std::span<const uint8_t> data)
++{
++    if (data.size() != sizeof(PcieStateData))
++    {
++        lg2::error("PCIe state block is {SIZE} bytes, expected {EXPECTED}",
++                   "SIZE", data.size(), "EXPECTED", sizeof(PcieStateData));
++        return std::nullopt;
++    }
++
++    PcieStateData raw{};
++    std::memcpy(&raw, data.data(), sizeof(raw));
++
++    const PciePortState portState = static_cast<PciePortState>(raw.state);
++    const PcieMacState macState =
++        raw.macUp == 0 ? PcieMacState::Down : PcieMacState::Up;
++
++    return PcieLink{
++        .generationSupported = generationOf(raw.capGen),
++        .generationInUse = generationOf(raw.curGen),
++        .maxLanes = raw.capWidth > 0 ? static_cast<size_t>(raw.capWidth) : 0,
++        .lanesInUse = raw.curWidth > 0 ? static_cast<size_t>(raw.curWidth) : 0,
++        .busNumber = raw.priBus,
++        .linkState = linkStateOf(portState),
++        .linkStatus = linkStatusOf(portState, macState, raw.powerDown),
++        .subsystemVendorId = raw.subVendorId,
++        .subsystemId = raw.subDeviceId,
++        .available = raw.powerDown == 0 && macState == PcieMacState::Up,
++        .functional = portState != PciePortState::Fault &&
++                      raw.faultReason[0] == '\0',
++    };
++}
++
++void update(NetworkAdapter& adapter, size_t instance,
++            std::span<const uint8_t> data)
++{
++    const std::optional<PcieLink> link = decode(data);
++    if (!link)
++    {
++        return;
++    }
++
++    adapter.updatePcieLink(instance, *link);
++}
++
++} // namespace ocp::bulk::pcie_state
+diff --git a/src/amd-bulk-telemetry/PcieState.hpp b/src/amd-bulk-telemetry/PcieState.hpp
+new file mode 100644
+index 0000000..a84d7d4
+--- /dev/null
++++ b/src/amd-bulk-telemetry/PcieState.hpp
+@@ -0,0 +1,25 @@
++/*
++ * SPDX-FileCopyrightText: Copyright OpenBMC Authors
++ * SPDX-License-Identifier: Apache-2.0
++ */
++
++#pragma once
++
++#include "NetworkAdapter.hpp"
++
++#include <cstddef>
++#include <cstdint>
++#include <optional>
++#include <span>
++
++namespace ocp::bulk::pcie_state
++{
++
++inline constexpr uint32_t categoryUidPrefix = 0x000A;
++
++std::optional<PcieLink> decode(std::span<const uint8_t> data);
++
++void update(NetworkAdapter& adapter, size_t instance,
++            std::span<const uint8_t> data);
++
++} // namespace ocp::bulk::pcie_state
+diff --git a/src/amd-bulk-telemetry/meson.build b/src/amd-bulk-telemetry/meson.build
+index 92cf993..8b13bd3 100644
+--- a/src/amd-bulk-telemetry/meson.build
++++ b/src/amd-bulk-telemetry/meson.build
+@@ -3,9 +3,11 @@ amd_bulk_telemetry_sources = files(
+     'BulkTelemetryCommands.cpp',
+     'BulkTelemetryMessage.cpp',
+     'MctpDiscovery.cpp',
++    'NbioCounters.cpp',
+     'NetworkAdapter.cpp',
+     'OcpVdmIana.cpp',
+     'OsfpStats.cpp',
++    'PcieState.cpp',
+     'RdmaStats.cpp',
+     'XrmacStats.cpp',
+ )
+diff --git a/src/tests/amd-bulk-telemetry/meson.build b/src/tests/amd-bulk-telemetry/meson.build
+index 557fe14..2c3250c 100644
+--- a/src/tests/amd-bulk-telemetry/meson.build
++++ b/src/tests/amd-bulk-telemetry/meson.build
+@@ -6,15 +6,19 @@ test(
+         'test_AmdBulkTelemetry',
+         'test_BulkTelemetryCommands.cpp',
+         'test_BulkTelemetryMessage.cpp',
++        'test_NbioCounters.cpp',
+         'test_OsfpStats.cpp',
++        'test_PcieState.cpp',
+         'test_RdmaStats.cpp',
+         'test_XrmacStats.cpp',
+         files(
+             amd_bulk_telemetry_dir / 'BulkTelemetryCommands.cpp',
+             amd_bulk_telemetry_dir / 'BulkTelemetryMessage.cpp',
++            amd_bulk_telemetry_dir / 'NbioCounters.cpp',
+             amd_bulk_telemetry_dir / 'NetworkAdapter.cpp',
+             amd_bulk_telemetry_dir / 'OcpVdmIana.cpp',
+             amd_bulk_telemetry_dir / 'OsfpStats.cpp',
++            amd_bulk_telemetry_dir / 'PcieState.cpp',
+             amd_bulk_telemetry_dir / 'RdmaStats.cpp',
+             amd_bulk_telemetry_dir / 'XrmacStats.cpp',
+         ),
+diff --git a/src/tests/amd-bulk-telemetry/test_NbioCounters.cpp b/src/tests/amd-bulk-telemetry/test_NbioCounters.cpp
+new file mode 100644
+index 0000000..aa257b7
+--- /dev/null
++++ b/src/tests/amd-bulk-telemetry/test_NbioCounters.cpp
+@@ -0,0 +1,125 @@
++/*
++ * SPDX-FileCopyrightText: Copyright OpenBMC Authors
++ * SPDX-License-Identifier: Apache-2.0
++ */
++
++#include "NbioCounters.hpp"
++#include "NetworkAdapter.hpp"
++
++#include <array>
++#include <cstddef>
++#include <cstdint>
++#include <string_view>
++#include <vector>
++
++#include <gtest/gtest.h>
++
++namespace ocp::bulk::nbio_counters
++{
++namespace
++{
++
++constexpr size_t counterSize = 8;
++
++constexpr std::array<uint32_t, 28> firmwareUniqueIds{
++    0x0005B003, 0x0005B018, 0x0005B00D, 0x0005B01C, 0x00057078, 0x00057077,
++    0x00057076, 0x0005707B, 0x0005007B, 0x00050075, 0x0005307A, 0x0005337E,
++    0x0005907C, 0x00059074, 0x00059073, 0x0005906A, 0x00059069, 0x00059078,
++    0x00059077, 0x000590FF, 0x000510FE, 0x000510F3, 0x000510E2, 0x000510F8,
++    0x000520CE, 0x000520CA, 0x000520B0, 0x000520C0};
++
++constexpr size_t recoveriesElement = 1;
++constexpr size_t naksReceivedElement = 6;
++constexpr size_t crcErrorsElement = 7;
++constexpr size_t unsupportedRequestsElement = 11;
++constexpr size_t replaysElement = 12;
++constexpr size_t rxErrorsElement = 4;
++
++// Each counter's value comes from its element index, so reading the wrong
++// offset gives an obviously wrong number.
++constexpr uint64_t valueFor(size_t element)
++{
++    return 100 + element;
++}
++
++std::vector<uint32_t> uniqueIds()
++{
++    return {firmwareUniqueIds.begin(), firmwareUniqueIds.end()};
++}
++
++std::vector<uint8_t> makeCounterPayload()
++{
++    std::vector<uint8_t> data(firmwareUniqueIds.size() * counterSize, 0);
++    for (size_t element = 0; element < firmwareUniqueIds.size(); element++)
++    {
++        uint64_t value = valueFor(element);
++        for (size_t byte = 0; byte < counterSize; byte++)
++        {
++            data[(element * counterSize) + byte] =
++                static_cast<uint8_t>(value >> (byte * 8));
++        }
++    }
++    return data;
++}
++
++const PortCounter* findCounter(const std::vector<PortCounter>& counters,
++                               std::string_view name)
++{
++    for (const PortCounter& counter : counters)
++    {
++        if (counter.name == name)
++        {
++            return &counter;
++        }
++    }
++    return nullptr;
++}
++
++TEST(NbioCounters, DecodesTheCountersMetricValueDefines)
++{
++    const std::vector<PortCounter> counters =
++        decode(uniqueIds(), makeCounterPayload());
++
++    ASSERT_EQ(counters.size(), 6U);
++
++    const PortCounter* recoveries =
++        findCounter(counters, "l0_to_recovery_count");
++    ASSERT_NE(recoveries, nullptr);
++    EXPECT_EQ(recoveries->value, valueFor(recoveriesElement));
++    EXPECT_EQ(recoveries->unit, MetricInfo::Unit::Count);
++
++    const PortCounter* rxErrors = findCounter(counters, "rx_errors");
++    ASSERT_NE(rxErrors, nullptr);
++    EXPECT_EQ(rxErrors->value, valueFor(rxErrorsElement));
++    EXPECT_EQ(rxErrors->unit, MetricInfo::Unit::Count);
++
++    const PortCounter* unsupported =
++        findCounter(counters, "unsupported_request_count");
++    ASSERT_NE(unsupported, nullptr);
++    EXPECT_EQ(unsupported->value, valueFor(unsupportedRequestsElement));
++    EXPECT_EQ(unsupported->unit, MetricInfo::Unit::Count);
++
++    const PortCounter* naks = findCounter(counters, "nak_received_count");
++    ASSERT_NE(naks, nullptr);
++    EXPECT_EQ(naks->value, valueFor(naksReceivedElement));
++
++    const PortCounter* crcErrors =
++        findCounter(counters, "dllp_crc_error_count");
++    ASSERT_NE(crcErrors, nullptr);
++    EXPECT_EQ(crcErrors->value, valueFor(crcErrorsElement));
++
++    const PortCounter* replays = findCounter(counters, "replay_count");
++    ASSERT_NE(replays, nullptr);
++    EXPECT_EQ(replays->value, valueFor(replaysElement));
++}
++
++TEST(NbioCounters, RejectsWrongSize)
++{
++    std::vector<uint8_t> data = makeCounterPayload();
++    data.pop_back();
++
++    EXPECT_TRUE(decode(uniqueIds(), data).empty());
++}
++
++} // namespace
++} // namespace ocp::bulk::nbio_counters
+diff --git a/src/tests/amd-bulk-telemetry/test_PcieState.cpp b/src/tests/amd-bulk-telemetry/test_PcieState.cpp
+new file mode 100644
+index 0000000..b03f81e
+--- /dev/null
++++ b/src/tests/amd-bulk-telemetry/test_PcieState.cpp
+@@ -0,0 +1,182 @@
++/*
++ * SPDX-FileCopyrightText: Copyright OpenBMC Authors
++ * SPDX-License-Identifier: Apache-2.0
++ */
++
++#include "NetworkAdapter.hpp"
++#include "PcieState.hpp"
++
++#include <array>
++#include <cstddef>
++#include <cstdint>
++#include <cstring>
++#include <optional>
++#include <vector>
++
++#include <gtest/gtest.h>
++
++namespace ocp::bulk::pcie_state
++{
++namespace
++{
++
++using Generations = PcieSlotInfo::Generations;
++
++constexpr size_t payloadSize = 204;
++constexpr size_t capGenOffset = 4;
++constexpr size_t capWidthOffset = 8;
++constexpr size_t curGenOffset = 12;
++constexpr size_t curWidthOffset = 16;
++constexpr size_t priBusOffset = 21;
++constexpr size_t powerDownOffset = 31;
++constexpr size_t macUpOffset = 32;
++constexpr size_t stateOffset = 36;
++constexpr size_t faultReasonOffset = 44;
++constexpr size_t subVendorIdOffset = 26;
++constexpr size_t subDeviceIdOffset = 28;
++
++std::vector<uint8_t> makePortStatePayload()
++{
++    return std::vector<uint8_t>(payloadSize, 0);
++}
++
++void writeU16(std::vector<uint8_t>& data, size_t offset, uint16_t value)
++{
++    std::memcpy(data.data() + offset, &value, sizeof(value));
++}
++
++void writeI32(std::vector<uint8_t>& data, size_t offset, int32_t value)
++{
++    std::memcpy(data.data() + offset, &value, sizeof(value));
++}
++
++// EXPECT_TRUE is nonfatal, so return a default value if decoding failed.
++PcieLink decoded(const std::vector<uint8_t>& data)
++{
++    const std::optional<PcieLink> link = decode(data);
++    EXPECT_TRUE(link.has_value());
++    return link.value_or(PcieLink{});
++}
++
++TEST(PcieState, DecodesValidPayload)
++{
++    std::vector<uint8_t> data = makePortStatePayload();
++    writeI32(data, capGenOffset, 6);
++    writeI32(data, capWidthOffset, 16);
++    writeI32(data, curGenOffset, 5);
++    writeI32(data, curWidthOffset, 8);
++    writeI32(data, macUpOffset, 1);
++    writeU16(data, subVendorIdOffset, 0x1dd8);
++    writeU16(data, subDeviceIdOffset, 0x5304);
++    data[priBusOffset] = 0x42;
++
++    const PcieLink link = decoded(data);
++    EXPECT_EQ(link.generationSupported, Generations::Gen6);
++    EXPECT_EQ(link.generationInUse, Generations::Gen5);
++    EXPECT_EQ(link.maxLanes, 16U);
++    EXPECT_EQ(link.lanesInUse, 8U);
++    EXPECT_TRUE(link.available);
++    EXPECT_TRUE(link.functional);
++    EXPECT_EQ(link.subsystemVendorId, 0x1dd8);
++    EXPECT_EQ(link.subsystemId, 0x5304);
++    EXPECT_EQ(link.busNumber, 0x42);
++}
++
++TEST(PcieState, MapsPortStateToLinkStateAndStatus)
++{
++    using LinkState = PortInfo::LinkState;
++    using LinkStatus = PortInfo::LinkStatus;
++
++    struct Case
++    {
++        int32_t state;
++        int32_t macUp;
++        LinkState linkState;
++        LinkStatus linkStatus;
++    };
++
++    constexpr std::array<Case, 11> cases{{
++        {0, 0, LinkState::Disabled, LinkStatus::NoLink},
++        {0, 1, LinkState::Disabled, LinkStatus::NoLink},
++        {1, 1, LinkState::Enabled, LinkStatus::LinkDown},
++        {2, 1, LinkState::Enabled, LinkStatus::Training},
++        {2, 0, LinkState::Enabled, LinkStatus::LinkDown},
++        {3, 1, LinkState::Enabled, LinkStatus::Starting},
++        {3, 0, LinkState::Enabled, LinkStatus::LinkDown},
++        {4, 1, LinkState::Enabled, LinkStatus::LinkUp},
++        {4, 0, LinkState::Enabled, LinkStatus::LinkDown},
++        {5, 1, LinkState::Enabled, LinkStatus::LinkDown},
++        {6, 1, LinkState::Unknown, LinkStatus::Unknown},
++    }};
++
++    for (const Case& c : cases)
++    {
++        SCOPED_TRACE(testing::Message()
++                     << "state " << c.state << " macUp " << c.macUp);
++        std::vector<uint8_t> data = makePortStatePayload();
++        writeI32(data, stateOffset, c.state);
++        writeI32(data, macUpOffset, c.macUp);
++
++        const PcieLink link = decoded(data);
++        EXPECT_EQ(link.linkState, c.linkState);
++        EXPECT_EQ(link.linkStatus, c.linkStatus);
++        EXPECT_EQ(link.available, c.macUp != 0);
++    }
++}
++
++TEST(PcieState, ReportsFaultReasonAsNotFunctional)
++{
++    std::vector<uint8_t> data = makePortStatePayload();
++    data[faultReasonOffset] = 'F';
++
++    const PcieLink link = decoded(data);
++    EXPECT_FALSE(link.functional);
++}
++
++TEST(PcieState, ReportsFaultStateAsNotFunctional)
++{
++    constexpr int32_t faultState = 5;
++    std::vector<uint8_t> data = makePortStatePayload();
++    writeI32(data, stateOffset, faultState);
++
++    const PcieLink link = decoded(data);
++    EXPECT_FALSE(link.functional);
++}
++
++TEST(PcieState, ReportsOutOfRangeLinkFieldsAsUnknown)
++{
++    std::vector<uint8_t> data = makePortStatePayload();
++    writeI32(data, capGenOffset, 7);
++    writeI32(data, curGenOffset, 0);
++    writeI32(data, capWidthOffset, -1);
++    writeI32(data, curWidthOffset, -1);
++
++    const PcieLink link = decoded(data);
++    EXPECT_EQ(link.generationSupported, Generations::Unknown);
++    EXPECT_EQ(link.generationInUse, Generations::Unknown);
++    EXPECT_EQ(link.maxLanes, 0U);
++    EXPECT_EQ(link.lanesInUse, 0U);
++}
++
++TEST(PcieState, ReportsPoweredDownPortAsUnavailable)
++{
++    std::vector<uint8_t> data = makePortStatePayload();
++    writeI32(data, stateOffset, 4);
++    writeI32(data, macUpOffset, 1);
++    data[powerDownOffset] = 1;
++
++    const PcieLink link = decoded(data);
++    EXPECT_FALSE(link.available);
++    EXPECT_EQ(link.linkStatus, PortInfo::LinkStatus::NoLink);
++}
++
++TEST(PcieState, RejectsWrongSize)
++{
++    std::vector<uint8_t> data = makePortStatePayload();
++    data.pop_back();
++
++    EXPECT_FALSE(decode(data).has_value());
++}
++
++} // namespace
++} // namespace ocp::bulk::pcie_state
+-- 
+2.34.1
+

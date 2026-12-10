@@ -66,6 +66,10 @@ SRC_URI:append = " \
 SRC_URI:append = " \
     file://0430-port-look-up-port-metrics-through-a-table.patch \
     file://0431-MetricReportDefinition-accept-PortMetrics-properties.patch \
+    file://0432-bmcweb-use-Item.PCIeFunction-for-PCIeFunction-GET.patch \
+    file://0433-port-add-NIC-PCIe-link-and-transceiver-metrics.patch \
+    file://0434-port-add-SFP-and-link-properties.patch \
+    file://0435-pcie-add-PCIeFunction-BusNumber.patch \
 "
 
 # Carry Software.Update events into the update task's messages, so a task

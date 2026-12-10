@@ -1,0 +1,985 @@
+From 81c6a4b290974c117c40fff9a3514f10dabf1dea Mon Sep 17 00:00:00 2001
+From: Ender Hsieh <andhsieh@nvidia.com>
+Date: Mon, 9 Mar 2026 17:43:09 +0900
+Subject: [PATCH] bmcweb: use Item.PCIeFunction for PCIeFunction GET
+
+Previously, PCIeFunction properties were sourced from deprecated string
+properties (e.g. Function0DeviceId) on the PCIeDevice D-Bus object under
+Item.PCIeDevice. These properties have been moved to the dedicated
+Item.PCIeFunction interface:
+
+- Item.PCIeDevice.interface.yaml (deprecated Function* properties)
+- Item.PCIeFunction.interface.yaml (new per-function interface)
+
+PCIeFunction objects are discovered via the exposing association on the
+PCIeDevice path using getAssociatedSubTreePaths. The Redfish Id and URL
+segment are taken directly from the D-Bus object path filename (e.g.
+Function0). The FunctionNumber property on Item.PCIeFunction provides
+the integer FunctionId value.
+
+Note: This changes the PCIe function URL from /PCIeFunctions/<n> to
+/PCIeFunctions/<D-Bus name> (e.g. /PCIeFunctions/Function0). The integer
+function number remains available as the FunctionId property in the
+response body.
+
+Unit tests for the DeviceClass and FunctionType decoding are added.
+
+Tested: Build an image for nvl32-obmc machine with the following patches
+cherry-picked:
+
+```
+1. Install mctpd, now built by a recipe of its own:
+   https://gerrit.openbmc.org/c/openbmc/openbmc/+/95990
+
+$ curl -k GET https://{BMC_IP}/redfish/v1/Systems/<str>/PCIeDevices/GPU_*_*/
+{
+  ...
+  "PCIeFunctions": {
+    "@odata.id": "/redfish/v1/Systems/system/PCIeDevices/GPU_0_0/PCIeFunctions"
+  },
+  ...
+}
+
+$ curl -k GET https://{BMC_IP}/redfish/v1/Systems/<str>/PCIeDevices/GPU_*_*/PCIeFunctions
+{
+  "@odata.id": "/redfish/v1/Systems/system/PCIeDevices/GPU_*_*/PCIeFunctions",
+  "@odata.type": "#PCIeFunctionCollection.PCIeFunctionCollection",
+  "Description": "Collection of PCIe Functions for PCIe Device GPU_*_*",
+  "Members": [
+    {
+      "@odata.id": "/redfish/v1/Systems/system/PCIeDevices/GPU_*_*/PCIeFunctions/<str>"
+    }
+  ],
+  "Members@odata.count": 1,
+  "Name": "PCIe Function Collection"
+}
+
+$ curl -k GET https://{BMC_IP}/redfish/v1/Systems/<str>/PCIeDevices/GPU_*_*/PCIeFunctions/<str>
+{
+  "@odata.id": "/redfish/v1/Systems/system/PCIeDevices/GPU_*_*/PCIeFunctions/<str>",
+  "@odata.type": "#PCIeFunction.v1_2_3.PCIeFunction",
+  "ClassCode": "0x...",
+  "DeviceClass": "ProcessingAccelerators",
+  "DeviceId": "0x...",
+  "FunctionId": 0,
+  "FunctionType": "Physical",
+  "Id": "<str>",
+  "Links": {
+    "PCIeDevice": {
+      "@odata.id": "/redfish/v1/Systems/system/PCIeDevices/GPU_*_*"
+    }
+  },
+  "Name": "PCIe Function",
+  "RevisionId": "0x...",
+  "SubsystemId": "0x...",
+  "SubsystemVendorId": "0x...",
+  "VendorId": "0x..."
+}
+```
+
+1. Verified PCIeFunctions link appears on PCIeDevice GET response.
+2. Verified PCIeFunctionCollection lists Function0 as member.
+3. Verified PCIeFunction GET returns FunctionId, DeviceClass, VendorId,
+   DeviceId, ClassCode, and RevisionId.
+4. Ran Redfish Service Validator:
+   Summary - PASS: 10434, WARN: 372, FAIL: 1, NOT TESTED: 16678
+   Validating /redfish/v1/Managers/bmc...
+     - Pass: 44, Warn: 0, Fail: 1, Skip: 28
+   The FAIL is pre-existing and unrelated to this change.
+
+Upstream-Status: Submitted [https://gerrit.openbmc.org/c/openbmc/bmcweb/+/92323]
+
+Change-Id: I87e918c5aa50a50e2a46b196d8b1578c3c2904f5
+Signed-off-by: Ender Hsieh <andhsieh@nvidia.com>
+---
+ docs/Redfish.md                               |  22 +
+ redfish-core/include/utils/pcie_util.hpp      | 173 ++++++++
+ redfish-core/lib/pcie.hpp                     | 385 ++++++++++++------
+ test/meson.build                              |   1 +
+ .../include/utils/pcie_util_test.cpp          | 163 ++++++++
+ 5 files changed, 614 insertions(+), 130 deletions(-)
+ create mode 100644 test/redfish-core/include/utils/pcie_util_test.cpp
+
+diff --git a/docs/Redfish.md b/docs/Redfish.md
+index add5872..6a2bd4b 100644
+--- a/docs/Redfish.md
++++ b/docs/Redfish.md
+@@ -1151,6 +1151,28 @@ functions the same like the default implementation under the System resource.
+ - Status
+ - UUID
+ 
++### /redfish/v1/Systems/system/PCIeDevices/{PCIeDevice}/PCIeFunctions/
++
++#### PCIeFunctionCollection
++
++- Members
++- `Members@odata.count`
++
++### /redfish/v1/Systems/system/PCIeDevices/{PCIeDevice}/PCIeFunctions/{PCIeFunction}/
++
++#### PCIeFunction
++
++- ClassCode
++- DeviceClass
++- DeviceId
++- FunctionId
++- FunctionType
++- Links/PCIeDevice
++- RevisionId
++- SubsystemId
++- SubsystemVendorId
++- VendorId
++
+ ### /redfish/v1/Systems/system/Processors/
+ 
+ #### ProcessorCollection
+diff --git a/redfish-core/include/utils/pcie_util.hpp b/redfish-core/include/utils/pcie_util.hpp
+index c13ade7..c519822 100644
+--- a/redfish-core/include/utils/pcie_util.hpp
++++ b/redfish-core/include/utils/pcie_util.hpp
+@@ -6,6 +6,7 @@
+ 
+ #include "async_resp.hpp"
+ #include "generated/enums/pcie_device.hpp"
++#include "generated/enums/pcie_function.hpp"
+ #include "generated/enums/pcie_slots.hpp"
+ #include "utils/collection.hpp"
+ 
+@@ -49,6 +50,178 @@ inline void getPCIeDeviceList(
+         "/xyz/openbmc_project/inventory", jsonKeyName);
+ }
+ 
++inline std::optional<pcie_function::DeviceClass> dbusDeviceClassToRf(
++    const std::string& deviceClass)
++{
++    if (deviceClass ==
++        "xyz.openbmc_project.Inventory.Item.PCIeFunction.DeviceClasses.Bridge")
++    {
++        return pcie_function::DeviceClass::Bridge;
++    }
++    if (deviceClass ==
++        "xyz.openbmc_project.Inventory.Item.PCIeFunction.DeviceClasses"
++        ".CommunicationController")
++    {
++        return pcie_function::DeviceClass::CommunicationController;
++    }
++    if (deviceClass ==
++        "xyz.openbmc_project.Inventory.Item.PCIeFunction.DeviceClasses"
++        ".Coprocessor")
++    {
++        return pcie_function::DeviceClass::Coprocessor;
++    }
++    if (deviceClass ==
++        "xyz.openbmc_project.Inventory.Item.PCIeFunction.DeviceClasses"
++        ".DisplayController")
++    {
++        return pcie_function::DeviceClass::DisplayController;
++    }
++    if (deviceClass ==
++        "xyz.openbmc_project.Inventory.Item.PCIeFunction.DeviceClasses"
++        ".DockingStation")
++    {
++        return pcie_function::DeviceClass::DockingStation;
++    }
++    if (deviceClass ==
++        "xyz.openbmc_project.Inventory.Item.PCIeFunction.DeviceClasses"
++        ".EncryptionController")
++    {
++        return pcie_function::DeviceClass::EncryptionController;
++    }
++    if (deviceClass ==
++        "xyz.openbmc_project.Inventory.Item.PCIeFunction.DeviceClasses"
++        ".GenericSystemPeripheral")
++    {
++        return pcie_function::DeviceClass::GenericSystemPeripheral;
++    }
++    if (deviceClass ==
++        "xyz.openbmc_project.Inventory.Item.PCIeFunction.DeviceClasses"
++        ".InputDeviceController")
++    {
++        return pcie_function::DeviceClass::InputDeviceController;
++    }
++    if (deviceClass ==
++        "xyz.openbmc_project.Inventory.Item.PCIeFunction.DeviceClasses"
++        ".IntelligentController")
++    {
++        return pcie_function::DeviceClass::IntelligentController;
++    }
++    if (deviceClass ==
++        "xyz.openbmc_project.Inventory.Item.PCIeFunction.DeviceClasses"
++        ".MassStorageController")
++    {
++        return pcie_function::DeviceClass::MassStorageController;
++    }
++    if (deviceClass ==
++        "xyz.openbmc_project.Inventory.Item.PCIeFunction.DeviceClasses"
++        ".MemoryController")
++    {
++        return pcie_function::DeviceClass::MemoryController;
++    }
++    if (deviceClass ==
++        "xyz.openbmc_project.Inventory.Item.PCIeFunction.DeviceClasses"
++        ".MultimediaController")
++    {
++        return pcie_function::DeviceClass::MultimediaController;
++    }
++    if (deviceClass ==
++        "xyz.openbmc_project.Inventory.Item.PCIeFunction.DeviceClasses"
++        ".NetworkController")
++    {
++        return pcie_function::DeviceClass::NetworkController;
++    }
++    if (deviceClass ==
++        "xyz.openbmc_project.Inventory.Item.PCIeFunction.DeviceClasses"
++        ".NonEssentialInstrumentation")
++    {
++        return pcie_function::DeviceClass::NonEssentialInstrumentation;
++    }
++    if (deviceClass ==
++        "xyz.openbmc_project.Inventory.Item.PCIeFunction.DeviceClasses.Other")
++    {
++        return pcie_function::DeviceClass::Other;
++    }
++    if (deviceClass ==
++        "xyz.openbmc_project.Inventory.Item.PCIeFunction.DeviceClasses"
++        ".ProcessingAccelerators")
++    {
++        return pcie_function::DeviceClass::ProcessingAccelerators;
++    }
++    if (deviceClass ==
++        "xyz.openbmc_project.Inventory.Item.PCIeFunction.DeviceClasses"
++        ".Processor")
++    {
++        return pcie_function::DeviceClass::Processor;
++    }
++    if (deviceClass ==
++        "xyz.openbmc_project.Inventory.Item.PCIeFunction.DeviceClasses"
++        ".SatelliteCommunicationsController")
++    {
++        return pcie_function::DeviceClass::SatelliteCommunicationsController;
++    }
++    if (deviceClass ==
++        "xyz.openbmc_project.Inventory.Item.PCIeFunction.DeviceClasses"
++        ".SerialBusController")
++    {
++        return pcie_function::DeviceClass::SerialBusController;
++    }
++    if (deviceClass ==
++        "xyz.openbmc_project.Inventory.Item.PCIeFunction.DeviceClasses"
++        ".SignalProcessingController")
++    {
++        return pcie_function::DeviceClass::SignalProcessingController;
++    }
++    if (deviceClass ==
++        "xyz.openbmc_project.Inventory.Item.PCIeFunction.DeviceClasses"
++        ".UnassignedClass")
++    {
++        return pcie_function::DeviceClass::UnassignedClass;
++    }
++    if (deviceClass ==
++        "xyz.openbmc_project.Inventory.Item.PCIeFunction.DeviceClasses"
++        ".UnclassifiedDevice")
++    {
++        return pcie_function::DeviceClass::UnclassifiedDevice;
++    }
++    if (deviceClass ==
++        "xyz.openbmc_project.Inventory.Item.PCIeFunction.DeviceClasses"
++        ".WirelessController")
++    {
++        return pcie_function::DeviceClass::WirelessController;
++    }
++    if (deviceClass ==
++        "xyz.openbmc_project.Inventory.Item.PCIeFunction.DeviceClasses"
++        ".Unknown")
++    {
++        return std::nullopt;
++    }
++    return pcie_function::DeviceClass::Invalid;
++}
++
++inline std::optional<pcie_function::FunctionType> dbusFunctionTypeToRf(
++    const std::string& functionType)
++{
++    if (functionType ==
++        "xyz.openbmc_project.Inventory.Item.PCIeFunction.FunctionTypes"
++        ".Physical")
++    {
++        return pcie_function::FunctionType::Physical;
++    }
++    if (functionType ==
++        "xyz.openbmc_project.Inventory.Item.PCIeFunction.FunctionTypes"
++        ".Virtual")
++    {
++        return pcie_function::FunctionType::Virtual;
++    }
++    if (functionType ==
++        "xyz.openbmc_project.Inventory.Item.PCIeFunction.FunctionTypes"
++        ".Unknown")
++    {
++        return std::nullopt;
++    }
++    return pcie_function::FunctionType::Invalid;
++}
++
+ inline std::optional<pcie_slots::SlotTypes> dbusSlotTypeToRf(
+     const std::string& slotType)
+ {
+diff --git a/redfish-core/lib/pcie.hpp b/redfish-core/lib/pcie.hpp
+index df12065..d408c79 100644
+--- a/redfish-core/lib/pcie.hpp
++++ b/redfish-core/lib/pcie.hpp
+@@ -35,7 +35,6 @@
+ #include <sdbusplus/unpack_properties.hpp>
+ 
+ #include <array>
+-#include <charconv>
+ #include <cstddef>
+ #include <cstdint>
+ #include <format>
+@@ -45,7 +44,6 @@
+ #include <optional>
+ #include <string>
+ #include <string_view>
+-#include <system_error>
+ #include <utility>
+ #include <variant>
+ 
+@@ -663,42 +661,152 @@ inline void requestRoutesSystemPCIeDevice(App& app)
+             std::bind_front(handlePCIeDeviceGet, std::ref(app)));
+ }
+ 
+-inline void addPCIeFunctionList(
+-    crow::Response& res, const std::string& pcieDeviceId,
+-    const dbus::utility::DBusPropertiesMap& pcieDevProperties)
++inline void addPCIeFunctionPropertiesFromInterface(
++    crow::Response& resp, const dbus::utility::DBusPropertiesMap& props)
+ {
+-    nlohmann::json& pcieFunctionList = res.jsonValue["Members"];
+-    pcieFunctionList = nlohmann::json::array();
+-    static constexpr const int maxPciFunctionNum = 8;
++    const uint16_t* vendorId = nullptr;
++    const uint16_t* deviceId = nullptr;
++    const uint16_t* subsystemVendorId = nullptr;
++    const uint16_t* subsystemId = nullptr;
++    const uint8_t* functionNumber = nullptr;
++    const uint8_t* revisionId = nullptr;
++    const uint8_t* baseClassCode = nullptr;
++    const uint8_t* subClassCode = nullptr;
++    const uint8_t* programmingInterface = nullptr;
++    const std::string* deviceClass = nullptr;
++    const std::string* functionType = nullptr;
++
++    const bool success = sdbusplus::unpackPropertiesNoThrow(
++        dbus_utils::UnpackErrorPrinter(), props, "VendorId", vendorId,
++        "DeviceId", deviceId, "SubsystemVendorId", subsystemVendorId,
++        "SubsystemId", subsystemId, "FunctionNumber", functionNumber,
++        "RevisionId", revisionId, "BaseClassCode", baseClassCode,
++        "SubClassCode", subClassCode, "ProgrammingInterface",
++        programmingInterface, "DeviceClass", deviceClass, "FunctionType",
++        functionType);
+ 
+-    for (int functionNum = 0; functionNum < maxPciFunctionNum; functionNum++)
++    if (!success)
+     {
+-        // Check if this function exists by
+-        // looking for a device ID
+-        std::string devIDProperty =
+-            "Function" + std::to_string(functionNum) + "DeviceId";
+-        const std::string* property = nullptr;
+-        for (const auto& propEntry : pcieDevProperties)
++        messages::internalError(resp);
++        return;
++    }
++
++    if (functionNumber != nullptr)
++    {
++        resp.jsonValue["FunctionId"] = *functionNumber;
++    }
++
++    if (vendorId != nullptr)
++    {
++        resp.jsonValue["VendorId"] = std::format("0x{:04X}", *vendorId);
++    }
++    if (deviceId != nullptr)
++    {
++        resp.jsonValue["DeviceId"] = std::format("0x{:04X}", *deviceId);
++    }
++    if (subsystemVendorId != nullptr)
++    {
++        resp.jsonValue["SubsystemVendorId"] =
++            std::format("0x{:04X}", *subsystemVendorId);
++    }
++    if (subsystemId != nullptr)
++    {
++        resp.jsonValue["SubsystemId"] = std::format("0x{:04X}", *subsystemId);
++    }
++    if (revisionId != nullptr)
++    {
++        resp.jsonValue["RevisionId"] = std::format("0x{:02X}", *revisionId);
++    }
++    if (baseClassCode != nullptr && subClassCode != nullptr &&
++        programmingInterface != nullptr)
++    {
++        resp.jsonValue["ClassCode"] =
++            std::format("0x{:02X}{:02X}{:02X}", *baseClassCode, *subClassCode,
++                        *programmingInterface);
++    }
++
++    if (deviceClass != nullptr)
++    {
++        std::optional<pcie_function::DeviceClass> redfishDeviceClass =
++            pcie_util::dbusDeviceClassToRf(*deviceClass);
++        if (!redfishDeviceClass)
++        {
++            BMCWEB_LOG_WARNING("Unknown PCIeFunction DeviceClass: {}",
++                               *deviceClass);
++        }
++        else
+         {
+-            if (propEntry.first == devIDProperty)
++            if (*redfishDeviceClass == pcie_function::DeviceClass::Invalid)
+             {
+-                property = std::get_if<std::string>(&propEntry.second);
+-                break;
++                BMCWEB_LOG_ERROR("Invalid PCIeFunction DeviceClass: {}",
++                                 *deviceClass);
++                messages::internalError(resp);
++                return;
+             }
++            resp.jsonValue["DeviceClass"] = *redfishDeviceClass;
++        }
++    }
++
++    if (functionType != nullptr)
++    {
++        std::optional<pcie_function::FunctionType> redfishFunctionType =
++            pcie_util::dbusFunctionTypeToRf(*functionType);
++        if (!redfishFunctionType)
++        {
++            BMCWEB_LOG_WARNING("Unknown PCIeFunction FunctionType: {}",
++                               *functionType);
+         }
+-        if (property == nullptr || property->empty())
++        else
+         {
+-            continue;
++            if (*redfishFunctionType == pcie_function::FunctionType::Invalid)
++            {
++                BMCWEB_LOG_ERROR("Invalid PCIeFunction FunctionType: {}",
++                                 *functionType);
++                messages::internalError(resp);
++                return;
++            }
++            resp.jsonValue["FunctionType"] = *redfishFunctionType;
+         }
++    }
++}
+ 
++inline void afterGetPCIeFunctionPathsForCollection(
++    const std::shared_ptr<bmcweb::AsyncResp>& asyncResp,
++    const std::string& pcieDeviceId, const boost::system::error_code& ec,
++    const dbus::utility::MapperGetSubTreePathsResponse& paths)
++{
++    if (ec)
++    {
++        if (ec.value() == EBADR)
++        {
++            asyncResp->res.jsonValue["Members"] = nlohmann::json::array();
++            asyncResp->res.jsonValue["Members@odata.count"] = 0;
++            return;
++        }
++        BMCWEB_LOG_ERROR("DBUS response error for PCIeFunction paths: {}", ec);
++        messages::internalError(asyncResp->res);
++        return;
++    }
++
++    nlohmann::json& pcieFunctionList = asyncResp->res.jsonValue["Members"];
++    pcieFunctionList = nlohmann::json::array();
++
++    for (const std::string& path : paths)
++    {
++        std::string filename = sdbusplus::object_path(path).filename();
++        if (filename.empty())
++        {
++            BMCWEB_LOG_WARNING("Malformed PCIeFunction path: {}", path);
++            continue;
++        }
+         nlohmann::json::object_t pcieFunction;
+         pcieFunction["@odata.id"] = boost::urls::format(
+             "/redfish/v1/Systems/{}/PCIeDevices/{}/PCIeFunctions/{}",
+-            BMCWEB_REDFISH_SYSTEM_URI_NAME, pcieDeviceId,
+-            std::to_string(functionNum));
++            BMCWEB_REDFISH_SYSTEM_URI_NAME, pcieDeviceId, filename);
+         pcieFunctionList.emplace_back(std::move(pcieFunction));
+     }
+-    res.jsonValue["Members@odata.count"] = pcieFunctionList.size();
++
++    asyncResp->res.jsonValue["Members@odata.count"] = pcieFunctionList.size();
+ }
+ 
+ inline void handlePCIeFunctionCollectionGet(
+@@ -728,7 +836,7 @@ inline void handlePCIeFunctionCollectionGet(
+         pcieDeviceId, asyncResp,
+         // ast-grep-ignore: long-lambda
+         [asyncResp, pcieDeviceId](const std::string& pcieDevicePath,
+-                                  const std::string& service) {
++                                  const std::string& /*service*/) {
+             asyncResp->res.addHeader(
+                 boost::beast::http::field::link,
+                 "</redfish/v1/JsonSchemas/PCIeFunctionCollection/PCIeFunctionCollection.json>; rel=describedby");
+@@ -740,13 +848,15 @@ inline void handlePCIeFunctionCollectionGet(
+             asyncResp->res.jsonValue["Name"] = "PCIe Function Collection";
+             asyncResp->res.jsonValue["Description"] =
+                 "Collection of PCIe Functions for PCIe Device " + pcieDeviceId;
+-            getPCIeDeviceProperties(
+-                asyncResp, pcieDevicePath, service,
+-                [asyncResp, pcieDeviceId](
+-                    const dbus::utility::DBusPropertiesMap& pcieDevProperties) {
+-                    addPCIeFunctionList(asyncResp->res, pcieDeviceId,
+-                                        pcieDevProperties);
+-                });
++
++            constexpr std::array<std::string_view, 1> pcieFunctionInterface = {
++                "xyz.openbmc_project.Inventory.Item.PCIeFunction"};
++            dbus::utility::getAssociatedSubTreePaths(
++                pcieDevicePath + "/exposing",
++                sdbusplus::object_path("/xyz/openbmc_project/inventory"), 0,
++                pcieFunctionInterface,
++                std::bind_front(afterGetPCIeFunctionPathsForCollection,
++                                asyncResp, pcieDeviceId));
+         });
+ }
+ 
+@@ -762,78 +872,9 @@ inline void requestRoutesSystemPCIeFunctionCollection(App& app)
+             std::bind_front(handlePCIeFunctionCollectionGet, std::ref(app)));
+ }
+ 
+-inline void addPCIeFunctionProperties(
+-    crow::Response& resp, uint64_t pcieFunctionId,
+-    const dbus::utility::DBusPropertiesMap& pcieDevProperties)
+-{
+-    std::string functionName = "Function" + std::to_string(pcieFunctionId);
+-    for (const auto& property : pcieDevProperties)
+-    {
+-        const std::string* strProperty =
+-            std::get_if<std::string>(&property.second);
+-        if (strProperty == nullptr)
+-        {
+-            continue;
+-        }
+-        if (property.first == functionName + "DeviceId")
+-        {
+-            resp.jsonValue["DeviceId"] = *strProperty;
+-        }
+-        if (property.first == functionName + "VendorId")
+-        {
+-            resp.jsonValue["VendorId"] = *strProperty;
+-        }
+-        // D-Bus FunctionType and DeviceClass are free-form strings; only
+-        // publish them if they match a Redfish enum value.
+-        if (property.first == functionName + "FunctionType")
+-        {
+-            pcie_function::FunctionType functionType =
+-                nlohmann::json(*strProperty).get<pcie_function::FunctionType>();
+-            if (functionType != pcie_function::FunctionType::Invalid)
+-            {
+-                resp.jsonValue["FunctionType"] = functionType;
+-            }
+-            else if (!strProperty->empty())
+-            {
+-                BMCWEB_LOG_WARNING("Unknown PCIe FunctionType {}",
+-                                   *strProperty);
+-            }
+-        }
+-        if (property.first == functionName + "DeviceClass")
+-        {
+-            pcie_function::DeviceClass deviceClass =
+-                nlohmann::json(*strProperty).get<pcie_function::DeviceClass>();
+-            if (deviceClass != pcie_function::DeviceClass::Invalid)
+-            {
+-                resp.jsonValue["DeviceClass"] = deviceClass;
+-            }
+-            else if (!strProperty->empty())
+-            {
+-                BMCWEB_LOG_WARNING("Unknown PCIe DeviceClass {}", *strProperty);
+-            }
+-        }
+-        if (property.first == functionName + "ClassCode")
+-        {
+-            resp.jsonValue["ClassCode"] = *strProperty;
+-        }
+-        if (property.first == functionName + "RevisionId")
+-        {
+-            resp.jsonValue["RevisionId"] = *strProperty;
+-        }
+-        if (property.first == functionName + "SubsystemId")
+-        {
+-            resp.jsonValue["SubsystemId"] = *strProperty;
+-        }
+-        if (property.first == functionName + "SubsystemVendorId")
+-        {
+-            resp.jsonValue["SubsystemVendorId"] = *strProperty;
+-        }
+-    }
+-}
+-
+ inline void addPCIeFunctionCommonProperties(crow::Response& resp,
+                                             const std::string& pcieDeviceId,
+-                                            uint64_t pcieFunctionId)
++                                            const std::string& pcieFunctionId)
+ {
+     resp.addHeader(
+         boost::beast::http::field::link,
+@@ -841,21 +882,127 @@ inline void addPCIeFunctionCommonProperties(crow::Response& resp,
+     resp.jsonValue["@odata.type"] = "#PCIeFunction.v1_2_3.PCIeFunction";
+     resp.jsonValue["@odata.id"] = boost::urls::format(
+         "/redfish/v1/Systems/{}/PCIeDevices/{}/PCIeFunctions/{}",
+-        BMCWEB_REDFISH_SYSTEM_URI_NAME, pcieDeviceId,
+-        std::to_string(pcieFunctionId));
++        BMCWEB_REDFISH_SYSTEM_URI_NAME, pcieDeviceId, pcieFunctionId);
+     resp.jsonValue["Name"] = "PCIe Function";
+-    resp.jsonValue["Id"] = std::to_string(pcieFunctionId);
+-    resp.jsonValue["FunctionId"] = pcieFunctionId;
++    resp.jsonValue["Id"] = pcieFunctionId;
+     resp.jsonValue["Links"]["PCIeDevice"]["@odata.id"] =
+         boost::urls::format("/redfish/v1/Systems/{}/PCIeDevices/{}",
+                             BMCWEB_REDFISH_SYSTEM_URI_NAME, pcieDeviceId);
+ }
+ 
++inline void afterGetPCIeFunctionPropsForGet(
++    const std::shared_ptr<bmcweb::AsyncResp>& asyncResp,
++    const std::string& pcieDeviceId, const std::string& pcieFunctionId,
++    const boost::system::error_code& ec,
++    const dbus::utility::DBusPropertiesMap& props)
++{
++    if (ec)
++    {
++        BMCWEB_LOG_ERROR("DBUS response error for PCIeFunction properties: {}",
++                         ec);
++        messages::internalError(asyncResp->res);
++        return;
++    }
++    addPCIeFunctionCommonProperties(asyncResp->res, pcieDeviceId,
++                                    pcieFunctionId);
++    addPCIeFunctionPropertiesFromInterface(asyncResp->res, props);
++}
++
++inline void afterGetPCIeFunctionObjectForGet(
++    const std::shared_ptr<bmcweb::AsyncResp>& asyncResp,
++    const std::string& pcieDeviceId, const std::string& pcieFunctionId,
++    const std::string& functionPath, const boost::system::error_code& ec,
++    const dbus::utility::MapperGetObject& object)
++{
++    if (ec)
++    {
++        if (ec.value() == EBADR || ec == boost::system::errc::io_error)
++        {
++            messages::resourceNotFound(asyncResp->res, "PCIeFunction",
++                                       pcieFunctionId);
++            return;
++        }
++        BMCWEB_LOG_ERROR("DBUS response error for PCIeFunction object: {}", ec);
++        messages::internalError(asyncResp->res);
++        return;
++    }
++    if (object.empty())
++    {
++        messages::resourceNotFound(asyncResp->res, "PCIeFunction",
++                                   pcieFunctionId);
++        return;
++    }
++    const std::string& service = object.begin()->first;
++    dbus::utility::getAllProperties(
++        service, functionPath,
++        "xyz.openbmc_project.Inventory.Item.PCIeFunction",
++        std::bind_front(afterGetPCIeFunctionPropsForGet, asyncResp,
++                        pcieDeviceId, pcieFunctionId));
++}
++
++inline void afterGetPCIeFunctionPathsForSearch(
++    const std::shared_ptr<bmcweb::AsyncResp>& asyncResp,
++    const std::string& pcieDeviceId, const std::string& pcieFunctionId,
++    const boost::system::error_code& ec,
++    const dbus::utility::MapperGetSubTreePathsResponse& paths)
++{
++    if (ec)
++    {
++        if (ec.value() == EBADR)
++        {
++            messages::resourceNotFound(asyncResp->res, "PCIeFunction",
++                                       pcieFunctionId);
++            return;
++        }
++        BMCWEB_LOG_ERROR("DBUS response error: {}", ec.value());
++        messages::internalError(asyncResp->res);
++        return;
++    }
++
++    if (paths.empty())
++    {
++        messages::resourceNotFound(asyncResp->res, "PCIeFunction",
++                                   pcieFunctionId);
++        return;
++    }
++
++    constexpr std::array<std::string_view, 1> pcieFunctionInterface = {
++        "xyz.openbmc_project.Inventory.Item.PCIeFunction"};
++    for (const std::string& path : paths)
++    {
++        if (sdbusplus::object_path(path).filename() == pcieFunctionId)
++        {
++            dbus::utility::getDbusObject(
++                path, pcieFunctionInterface,
++                std::bind_front(afterGetPCIeFunctionObjectForGet, asyncResp,
++                                pcieDeviceId, pcieFunctionId, path));
++            return;
++        }
++    }
++
++    messages::resourceNotFound(asyncResp->res, "PCIeFunction", pcieFunctionId);
++}
++
++inline void afterGetPCIeDevicePathForFunction(
++    const std::shared_ptr<bmcweb::AsyncResp>& asyncResp,
++    const std::string& pcieDeviceId, const std::string& pcieFunctionId,
++    const std::string& pcieDevicePath, const std::string& /*service*/)
++{
++    constexpr std::array<std::string_view, 1> pcieFunctionInterface = {
++        "xyz.openbmc_project.Inventory.Item.PCIeFunction"};
++    dbus::utility::getAssociatedSubTreePaths(
++        pcieDevicePath + "/exposing",
++        sdbusplus::object_path("/xyz/openbmc_project/inventory"), 0,
++        pcieFunctionInterface,
++        std::bind_front(afterGetPCIeFunctionPathsForSearch, asyncResp,
++                        pcieDeviceId, pcieFunctionId));
++}
++
+ inline void handlePCIeFunctionGet(
+     App& app, const crow::Request& req,
+     const std::shared_ptr<bmcweb::AsyncResp>& asyncResp,
+     const std::string& systemName, const std::string& pcieDeviceId,
+-    const std::string& pcieFunctionIdStr)
++    const std::string& pcieFunctionId)
+ {
+     if (!redfish::setUpRedfishRoute(app, req, asyncResp))
+     {
+@@ -874,33 +1021,11 @@ inline void handlePCIeFunctionGet(
+                                    systemName);
+         return;
+     }
+-    std::string_view pcieFunctionIdView = pcieFunctionIdStr;
+-
+-    uint64_t pcieFunctionId = 0;
+-    std::from_chars_result result = std::from_chars(
+-        pcieFunctionIdView.begin(), pcieFunctionIdView.end(), pcieFunctionId);
+-    if (result.ec != std::errc{} || result.ptr != pcieFunctionIdView.end())
+-    {
+-        messages::resourceNotFound(asyncResp->res, "PCIeFunction",
+-                                   pcieFunctionIdStr);
+-        return;
+-    }
+ 
+     getValidPCIeDevicePath(
+         pcieDeviceId, asyncResp,
+-        // ast-grep-ignore: long-lambda
+-        [asyncResp, pcieDeviceId, pcieFunctionId](
+-            const std::string& pcieDevicePath, const std::string& service) {
+-            getPCIeDeviceProperties(
+-                asyncResp, pcieDevicePath, service,
+-                [asyncResp, pcieDeviceId, pcieFunctionId](
+-                    const dbus::utility::DBusPropertiesMap& pcieDevProperties) {
+-                    addPCIeFunctionCommonProperties(
+-                        asyncResp->res, pcieDeviceId, pcieFunctionId);
+-                    addPCIeFunctionProperties(asyncResp->res, pcieFunctionId,
+-                                              pcieDevProperties);
+-                });
+-        });
++        std::bind_front(afterGetPCIeDevicePathForFunction, asyncResp,
++                        pcieDeviceId, pcieFunctionId));
+ }
+ 
+ inline void requestRoutesSystemPCIeFunction(App& app)
+diff --git a/test/meson.build b/test/meson.build
+index 79c5e51..44b01a3 100644
+--- a/test/meson.build
++++ b/test/meson.build
+@@ -50,6 +50,7 @@ srcfiles_unittest = files(
+     'redfish-core/include/utils/json_utils_test.cpp',
+     'redfish-core/include/utils/location_utils_test.cpp',
+     'redfish-core/include/utils/name_utils_test.cpp',
++    'redfish-core/include/utils/pcie_util_test.cpp',
+     'redfish-core/include/utils/query_param_test.cpp',
+     'redfish-core/include/utils/resource_utils_test.cpp',
+     'redfish-core/include/utils/sensor_utils_test.cpp',
+diff --git a/test/redfish-core/include/utils/pcie_util_test.cpp b/test/redfish-core/include/utils/pcie_util_test.cpp
+new file mode 100644
+index 0000000..1a33ee6
+--- /dev/null
++++ b/test/redfish-core/include/utils/pcie_util_test.cpp
+@@ -0,0 +1,163 @@
++// SPDX-License-Identifier: Apache-2.0
++// SPDX-FileCopyrightText: Copyright OpenBMC Authors
++#include "generated/enums/pcie_function.hpp"
++#include "utils/pcie_util.hpp"
++
++#include <optional>
++
++#include <gtest/gtest.h>
++
++namespace redfish::pcie_util
++{
++namespace
++{
++
++TEST(PcieUtil, DeviceClassFromDbus)
++{
++    EXPECT_EQ(
++        dbusDeviceClassToRf(
++            "xyz.openbmc_project.Inventory.Item.PCIeFunction.DeviceClasses"
++            ".Bridge"),
++        pcie_function::DeviceClass::Bridge);
++    EXPECT_EQ(
++        dbusDeviceClassToRf(
++            "xyz.openbmc_project.Inventory.Item.PCIeFunction.DeviceClasses"
++            ".CommunicationController"),
++        pcie_function::DeviceClass::CommunicationController);
++    EXPECT_EQ(
++        dbusDeviceClassToRf(
++            "xyz.openbmc_project.Inventory.Item.PCIeFunction.DeviceClasses"
++            ".Coprocessor"),
++        pcie_function::DeviceClass::Coprocessor);
++    EXPECT_EQ(
++        dbusDeviceClassToRf(
++            "xyz.openbmc_project.Inventory.Item.PCIeFunction.DeviceClasses"
++            ".DisplayController"),
++        pcie_function::DeviceClass::DisplayController);
++    EXPECT_EQ(
++        dbusDeviceClassToRf(
++            "xyz.openbmc_project.Inventory.Item.PCIeFunction.DeviceClasses"
++            ".DockingStation"),
++        pcie_function::DeviceClass::DockingStation);
++    EXPECT_EQ(
++        dbusDeviceClassToRf(
++            "xyz.openbmc_project.Inventory.Item.PCIeFunction.DeviceClasses"
++            ".EncryptionController"),
++        pcie_function::DeviceClass::EncryptionController);
++    EXPECT_EQ(
++        dbusDeviceClassToRf(
++            "xyz.openbmc_project.Inventory.Item.PCIeFunction.DeviceClasses"
++            ".GenericSystemPeripheral"),
++        pcie_function::DeviceClass::GenericSystemPeripheral);
++    EXPECT_EQ(
++        dbusDeviceClassToRf(
++            "xyz.openbmc_project.Inventory.Item.PCIeFunction.DeviceClasses"
++            ".InputDeviceController"),
++        pcie_function::DeviceClass::InputDeviceController);
++    EXPECT_EQ(
++        dbusDeviceClassToRf(
++            "xyz.openbmc_project.Inventory.Item.PCIeFunction.DeviceClasses"
++            ".IntelligentController"),
++        pcie_function::DeviceClass::IntelligentController);
++    EXPECT_EQ(
++        dbusDeviceClassToRf(
++            "xyz.openbmc_project.Inventory.Item.PCIeFunction.DeviceClasses"
++            ".MassStorageController"),
++        pcie_function::DeviceClass::MassStorageController);
++    EXPECT_EQ(
++        dbusDeviceClassToRf(
++            "xyz.openbmc_project.Inventory.Item.PCIeFunction.DeviceClasses"
++            ".MemoryController"),
++        pcie_function::DeviceClass::MemoryController);
++    EXPECT_EQ(
++        dbusDeviceClassToRf(
++            "xyz.openbmc_project.Inventory.Item.PCIeFunction.DeviceClasses"
++            ".MultimediaController"),
++        pcie_function::DeviceClass::MultimediaController);
++    EXPECT_EQ(
++        dbusDeviceClassToRf(
++            "xyz.openbmc_project.Inventory.Item.PCIeFunction.DeviceClasses"
++            ".NetworkController"),
++        pcie_function::DeviceClass::NetworkController);
++    EXPECT_EQ(
++        dbusDeviceClassToRf(
++            "xyz.openbmc_project.Inventory.Item.PCIeFunction.DeviceClasses"
++            ".NonEssentialInstrumentation"),
++        pcie_function::DeviceClass::NonEssentialInstrumentation);
++    EXPECT_EQ(
++        dbusDeviceClassToRf(
++            "xyz.openbmc_project.Inventory.Item.PCIeFunction.DeviceClasses"
++            ".Other"),
++        pcie_function::DeviceClass::Other);
++    EXPECT_EQ(
++        dbusDeviceClassToRf(
++            "xyz.openbmc_project.Inventory.Item.PCIeFunction.DeviceClasses"
++            ".ProcessingAccelerators"),
++        pcie_function::DeviceClass::ProcessingAccelerators);
++    EXPECT_EQ(
++        dbusDeviceClassToRf(
++            "xyz.openbmc_project.Inventory.Item.PCIeFunction.DeviceClasses"
++            ".Processor"),
++        pcie_function::DeviceClass::Processor);
++    EXPECT_EQ(
++        dbusDeviceClassToRf(
++            "xyz.openbmc_project.Inventory.Item.PCIeFunction.DeviceClasses"
++            ".SatelliteCommunicationsController"),
++        pcie_function::DeviceClass::SatelliteCommunicationsController);
++    EXPECT_EQ(
++        dbusDeviceClassToRf(
++            "xyz.openbmc_project.Inventory.Item.PCIeFunction.DeviceClasses"
++            ".SerialBusController"),
++        pcie_function::DeviceClass::SerialBusController);
++    EXPECT_EQ(
++        dbusDeviceClassToRf(
++            "xyz.openbmc_project.Inventory.Item.PCIeFunction.DeviceClasses"
++            ".SignalProcessingController"),
++        pcie_function::DeviceClass::SignalProcessingController);
++    EXPECT_EQ(
++        dbusDeviceClassToRf(
++            "xyz.openbmc_project.Inventory.Item.PCIeFunction.DeviceClasses"
++            ".UnassignedClass"),
++        pcie_function::DeviceClass::UnassignedClass);
++    EXPECT_EQ(
++        dbusDeviceClassToRf(
++            "xyz.openbmc_project.Inventory.Item.PCIeFunction.DeviceClasses"
++            ".UnclassifiedDevice"),
++        pcie_function::DeviceClass::UnclassifiedDevice);
++    EXPECT_EQ(
++        dbusDeviceClassToRf(
++            "xyz.openbmc_project.Inventory.Item.PCIeFunction.DeviceClasses"
++            ".WirelessController"),
++        pcie_function::DeviceClass::WirelessController);
++    EXPECT_EQ(
++        dbusDeviceClassToRf(
++            "xyz.openbmc_project.Inventory.Item.PCIeFunction.DeviceClasses"
++            ".Unknown"),
++        std::nullopt);
++    EXPECT_EQ(dbusDeviceClassToRf("garbage"),
++              pcie_function::DeviceClass::Invalid);
++}
++
++TEST(PcieUtil, FunctionTypeFromDbus)
++{
++    EXPECT_EQ(
++        dbusFunctionTypeToRf(
++            "xyz.openbmc_project.Inventory.Item.PCIeFunction.FunctionTypes"
++            ".Physical"),
++        pcie_function::FunctionType::Physical);
++    EXPECT_EQ(
++        dbusFunctionTypeToRf(
++            "xyz.openbmc_project.Inventory.Item.PCIeFunction.FunctionTypes"
++            ".Virtual"),
++        pcie_function::FunctionType::Virtual);
++    EXPECT_EQ(
++        dbusFunctionTypeToRf(
++            "xyz.openbmc_project.Inventory.Item.PCIeFunction.FunctionTypes"
++            ".Unknown"),
++        std::nullopt);
++    EXPECT_EQ(dbusFunctionTypeToRf("garbage"),
++              pcie_function::FunctionType::Invalid);
++}
++
++} // namespace
++} // namespace redfish::pcie_util
+-- 
+2.34.1
+

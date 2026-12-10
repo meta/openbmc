@@ -9,6 +9,10 @@ SRC_URI:append = " \
     file://0006-State-add-accelerator-fault-and-recovery-events.patch \
     file://0007-State-SMC-add-critical-event.patch \
     file://0008-State-add-power-supply-fault-and-recovery-events.patch \
+    file://0009-inventory-add-Item.Transceiver-interface.patch \
+    file://0010-Metric-Value-add-transceiver-optical-metrics.patch \
+    file://0011-Metric-Value-add-RDMA-TX-request-counters.patch \
+    file://0012-Metric-Value-add-NIC-TX-error-RX-discard-and-PFC-cou.patch \
 "
 
 do_write_config[depends] = ""

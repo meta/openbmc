@@ -1,0 +1,244 @@
+From 9b03ae1b276d3902416993de5c9357a7a9bd48c1 Mon Sep 17 00:00:00 2001
+From: Andy Chung <Andy.Chung@amd.com>
+Date: Fri, 2 Oct 2026 11:36:43 +0800
+Subject: [PATCH] inventory: add Item.Transceiver interface
+
+Redfish describes a pluggable transceiver as the SFP object of a Port,
+naming its form factor, the transmission medium it uses and the
+specification used to manage it through the Type, MediumType and
+ManagementInterfaceType properties [1].
+
+Add Inventory.Item.Transceiver carrying the three. Each defaults to
+Unknown because a module can be readable without reporting all three.
+The form factor names follow the SFF and MSA names.
+
+A transceiver is an inventory item of its own, contained by the
+Connector.Port it is plugged into, rather than an interface on the port:
+the module comes and goes while the cage stays, and it is the module
+that its asset and metrics describe.
+
+[1]: https://redfish.dmtf.org/schemas/v1/Port_v1.xml
+
+Upstream-Status: Submitted [https://gerrit.openbmc.org/c/openbmc/phosphor-dbus-interfaces/+/95201]
+
+Change-Id: Ia00257492e9d602dcb8ff16a50e3d4db3d04031f
+Signed-off-by: Andy Chung <Andy.Chung@amd.com>
+---
+ .../Inventory/Item/Transceiver/meson.build    |  40 +++++++
+ .../Inventory/Item/meson.build                |  25 ++++
+ .../Inventory/Item/Transceiver.interface.yaml | 113 ++++++++++++++++++
+ 3 files changed, 178 insertions(+)
+ create mode 100644 gen/xyz/openbmc_project/Inventory/Item/Transceiver/meson.build
+ create mode 100644 yaml/xyz/openbmc_project/Inventory/Item/Transceiver.interface.yaml
+
+diff --git a/gen/xyz/openbmc_project/Inventory/Item/Transceiver/meson.build b/gen/xyz/openbmc_project/Inventory/Item/Transceiver/meson.build
+new file mode 100644
+index 0000000..9dff438
+--- /dev/null
++++ b/gen/xyz/openbmc_project/Inventory/Item/Transceiver/meson.build
+@@ -0,0 +1,40 @@
++# Generated file; do not modify.
++
++sdbusplus_current_path = 'xyz/openbmc_project/Inventory/Item/Transceiver'
++
++generated_sources += custom_target(
++    'xyz/openbmc_project/Inventory/Item/Transceiver__cpp'.underscorify(),
++    input: [
++        '../../../../../../yaml/xyz/openbmc_project/Inventory/Item/Transceiver.interface.yaml',
++    ],
++    output: [
++        'common.hpp',
++        'server.hpp',
++        'server.cpp',
++        'aserver.hpp',
++        'client.hpp',
++    ],
++    depend_files: sdbusplusplus_depfiles,
++    command: [
++        sdbuspp_gen_meson_prog,
++        '--command',
++        'cpp',
++        '--output',
++        meson.current_build_dir(),
++        '--tool',
++        sdbusplusplus_prog,
++        '--directory',
++        meson.current_source_dir() / '../../../../../../yaml',
++        'xyz/openbmc_project/Inventory/Item/Transceiver',
++    ],
++    install: should_generate_cpp,
++    install_dir: [
++        get_option('includedir') / sdbusplus_current_path,
++        get_option('includedir') / sdbusplus_current_path,
++        false,
++        get_option('includedir') / sdbusplus_current_path,
++        get_option('includedir') / sdbusplus_current_path,
++    ],
++    build_by_default: should_generate_cpp,
++)
++
+diff --git a/gen/xyz/openbmc_project/Inventory/Item/meson.build b/gen/xyz/openbmc_project/Inventory/Item/meson.build
+index 8e6c9df..3ebc8af 100644
+--- a/gen/xyz/openbmc_project/Inventory/Item/meson.build
++++ b/gen/xyz/openbmc_project/Inventory/Item/meson.build
+@@ -28,6 +28,7 @@ subdir('Storage')
+ subdir('StorageController')
+ subdir('System')
+ subdir('Tpm')
++subdir('Transceiver')
+ subdir('TrustedComponent')
+ subdir('Valve')
+ subdir('Volume')
+@@ -767,6 +768,30 @@ generated_markdown += custom_target(
+     build_by_default: should_generate_markdown,
+ )
+ 
++generated_markdown += custom_target(
++    'xyz/openbmc_project/Inventory/Item/Transceiver__markdown'.underscorify(),
++    input: [
++        '../../../../../yaml/xyz/openbmc_project/Inventory/Item/Transceiver.interface.yaml',
++    ],
++    output: ['Transceiver.md'],
++    depend_files: sdbusplusplus_depfiles,
++    command: [
++        sdbuspp_gen_meson_prog,
++        '--command',
++        'markdown',
++        '--output',
++        meson.current_build_dir(),
++        '--tool',
++        sdbusplusplus_prog,
++        '--directory',
++        meson.current_source_dir() / '../../../../../yaml',
++        'xyz/openbmc_project/Inventory/Item/Transceiver',
++    ],
++    install: should_generate_markdown,
++    install_dir: [inst_markdown_dir / sdbusplus_current_path],
++    build_by_default: should_generate_markdown,
++)
++
+ generated_markdown += custom_target(
+     'xyz/openbmc_project/Inventory/Item/TrustedComponent__markdown'.underscorify(),
+     input: [
+diff --git a/yaml/xyz/openbmc_project/Inventory/Item/Transceiver.interface.yaml b/yaml/xyz/openbmc_project/Inventory/Item/Transceiver.interface.yaml
+new file mode 100644
+index 0000000..38e6ba6
+--- /dev/null
++++ b/yaml/xyz/openbmc_project/Inventory/Item/Transceiver.interface.yaml
+@@ -0,0 +1,113 @@
++description: >
++    This defines a pluggable transceiver module, such as the module inserted
++    into the cage of a network port. A transceiver is an inventory item of its
++    own and implements the 'contained_by' association to the Connector.Port it
++    is plugged into.
++
++properties:
++    - name: Type
++      type: enum[self.TransceiverType]
++      default: Unknown
++      description: >
++          The form factor of the transceiver.
++    - name: MediumType
++      type: enum[self.MediumType]
++      default: Unknown
++      description: >
++          The transmission medium the transceiver drives.
++    - name: ManagementInterfaceType
++      type: enum[self.ManagementInterfaceType]
++      default: Unknown
++      description: >
++          The specification used to manage the transceiver.
++
++enumerations:
++    - name: TransceiverType
++      description: >
++          Possible transceiver form factors.
++      values:
++          - name: Unknown
++            description: >
++                The form factor is unknown.
++          - name: SFP
++            description: >
++                Small Form Factor Pluggable.
++          - name: SFPPlus
++            description: >
++                Enhanced Small Form Factor Pluggable.
++          - name: SFP28
++            description: >
++                Small Form Factor Pluggable 28.
++          - name: SFP56
++            description: >
++                Small Form Factor Pluggable 56.
++          - name: SFP112
++            description: >
++                Small Form Factor Pluggable 112.
++          - name: SFPDD
++            description: >
++                Small Form Factor Pluggable Double Density.
++          - name: SFPDD112
++            description: >
++                Small Form Factor Pluggable Double Density 112.
++          - name: cSFP
++            description: >
++                Compact Small Form Factor Pluggable.
++          - name: QSFP
++            description: >
++                Quad Small Form Factor Pluggable.
++          - name: QSFPPlus
++            description: >
++                Enhanced Quad Small Form Factor Pluggable.
++          - name: QSFP14
++            description: >
++                Quad Small Form Factor Pluggable 14.
++          - name: QSFP28
++            description: >
++                Quad Small Form Factor Pluggable 28.
++          - name: QSFP56
++            description: >
++                Quad Small Form Factor Pluggable 56.
++          - name: QSFP112
++            description: >
++                Quad Small Form Factor Pluggable 112.
++          - name: QSFPDD
++            description: >
++                Quad Small Form Factor Pluggable Double Density.
++          - name: OSFP
++            description: >
++                Octal Small Form Factor Pluggable.
++          - name: MiniSASHD
++            description: >
++                Mini Serial Attached SCSI High Density.
++          - name: CDFP
++            description: >
++                400 Gigabit Form Factor Pluggable.
++    - name: MediumType
++      description: >
++          Possible transmission media.
++      values:
++          - name: Unknown
++            description: >
++                The medium is unknown.
++          - name: Copper
++            description: >
++                The medium is copper, either passive or active.
++          - name: FiberOptic
++            description: >
++                The medium is optical fiber.
++    - name: ManagementInterfaceType
++      description: >
++          Possible transceiver management specifications.
++      values:
++          - name: Unknown
++            description: >
++                The management specification is unknown.
++          - name: SFP
++            description: >
++                The transceiver is managed through SFF-8472, SFF-8436 or
++                SFF-8636.
++          - name: CMIS
++            description: >
++                The transceiver is managed through the Common Management
++                Interface Specification.
+-- 
+2.34.1
+

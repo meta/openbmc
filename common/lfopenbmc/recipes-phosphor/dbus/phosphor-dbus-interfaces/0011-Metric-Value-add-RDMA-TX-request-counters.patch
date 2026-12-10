@@ -1,0 +1,49 @@
+From 51f67822b38dcdcac7bebd02fdd09b3572751fd3 Mon Sep 17 00:00:00 2001
+From: Andy Chung <Andy.Chung@amd.com>
+Date: Fri, 16 Oct 2026 13:58:42 +0800
+Subject: [PATCH] Metric/Value: add RDMA TX request counters
+
+Redfish reports the RDMA read, send and write requests a network port
+has transmitted as the RDMATXReadRequests, RDMATXSendRequests and
+RDMATXWriteRequests properties in the Networking object of a
+PortMetrics resource [1].
+
+[1]: https://redfish.dmtf.org/schemas/v1/PortMetrics_v1.xml
+
+Upstream-Status: Submitted [https://gerrit.openbmc.org/c/openbmc/phosphor-dbus-interfaces/+/96150]
+
+Change-Id: Iaf976d48811bec974e64e7230f2c16924c01c0a8
+Signed-off-by: Andy Chung <Andy.Chung@amd.com>
+---
+ .../openbmc_project/Metric/Value.interface.yaml   | 15 +++++++++++++++
+ 1 file changed, 15 insertions(+)
+
+diff --git a/yaml/xyz/openbmc_project/Metric/Value.interface.yaml b/yaml/xyz/openbmc_project/Metric/Value.interface.yaml
+index 8ce4002..a829ce5 100644
+--- a/yaml/xyz/openbmc_project/Metric/Value.interface.yaml
++++ b/yaml/xyz/openbmc_project/Metric/Value.interface.yaml
+@@ -300,6 +300,21 @@ paths:
+                 The total number of transmitted frames that were discarded on a
+                 port since reset.
+             value: nic/tx_discards
++          - name: NICRDMATXReadRequests
++            description: >
++                The total number of RDMA read requests transmitted on a port
++                since reset.
++            value: nic/rdma_tx_read_requests
++          - name: NICRDMATXSendRequests
++            description: >
++                The total number of RDMA send requests transmitted on a port
++                since reset.
++            value: nic/rdma_tx_send_requests
++          - name: NICRDMATXWriteRequests
++            description: >
++                The total number of RDMA write requests transmitted on a port
++                since reset.
++            value: nic/rdma_tx_write_requests
+           - name: ValveClosedDuration
+             description: >
+                 The duration since the valve was fully closed.
+-- 
+2.34.1
+

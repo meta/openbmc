@@ -1,0 +1,107 @@
+From 3c5aad407ff5bdb0091d1b26ab9ddc81efb3c5aa Mon Sep 17 00:00:00 2001
+From: Andy Chung <Andy.Chung@amd.com>
+Date: Fri, 30 Oct 2026 13:17:33 +0800
+Subject: [PATCH] pcie: add PCIeFunction BusNumber
+
+Item.PCIeFunction carries the function's bus number, but the
+PCIeFunction resource did not report it. Report it as BusNumber,
+formatted like the other PCI identifiers.
+
+Bump PCIeFunction to v1_7_0, as BusNumber needs v1_6_0 or later.
+
+Tested:
+```
+$ curl -k -u root:<password> https://${bmc}/redfish/v1/Systems/system/PCIeDevices/OCP_NIC_3_PCIe_0/PCIeFunctions/0
+{
+  "@odata.id": "/redfish/v1/Systems/system/PCIeDevices/OCP_NIC_3_PCIe_0/PCIeFunctions/0",
+  "@odata.type": "#PCIeFunction.v1_7_0.PCIeFunction",
+  "BusNumber": "0x01",
+  "ClassCode": "0x000000",
+  "DeviceId": "0x0000",
+  "FunctionId": 0,
+  "Id": "0",
+  "Links": {
+    "PCIeDevice": {
+      "@odata.id": "/redfish/v1/Systems/system/PCIeDevices/OCP_NIC_3_PCIe_0"
+    }
+  },
+  "Name": "PCIe Function",
+  "RevisionId": "0x00",
+  "SubsystemId": "0x5304",
+  "SubsystemVendorId": "0x1DD8",
+  "VendorId": "0x0000"
+}
+```
+
+Ran Redfish Service Validator on /redfish/v1/Systems/system/PCIeDevices:
+  Summary - PASS: 146, WARN: 0, FAIL: 0, NOT TESTED: 224
+
+Upstream-Status: Submitted [https://gerrit.openbmc.org/c/openbmc/bmcweb/+/96674]
+
+Change-Id: I2bb5dca7d8763d03f19d973026d1b42844e005f3
+Signed-off-by: Andy Chung <Andy.Chung@amd.com>
+---
+ docs/Redfish.md           |  1 +
+ redfish-core/lib/pcie.hpp | 13 +++++++++----
+ 2 files changed, 10 insertions(+), 4 deletions(-)
+
+diff --git a/docs/Redfish.md b/docs/Redfish.md
+index 376188a3..c1ef2896 100644
+--- a/docs/Redfish.md
++++ b/docs/Redfish.md
+@@ -1200,6 +1200,7 @@ functions the same like the default implementation under the System resource.
+ 
+ #### PCIeFunction
+ 
++- BusNumber
+ - ClassCode
+ - DeviceClass
+ - DeviceId
+diff --git a/redfish-core/lib/pcie.hpp b/redfish-core/lib/pcie.hpp
+index b147f11f..955c6d41 100644
+--- a/redfish-core/lib/pcie.hpp
++++ b/redfish-core/lib/pcie.hpp
+@@ -667,6 +667,7 @@ inline void addPCIeFunctionPropertiesFromInterface(
+     const uint16_t* deviceId = nullptr;
+     const uint16_t* subsystemVendorId = nullptr;
+     const uint16_t* subsystemId = nullptr;
++    const uint8_t* busNumber = nullptr;
+     const uint8_t* functionNumber = nullptr;
+     const uint8_t* revisionId = nullptr;
+     const uint8_t* baseClassCode = nullptr;
+@@ -678,9 +679,9 @@ inline void addPCIeFunctionPropertiesFromInterface(
+     const bool success = sdbusplus::unpackPropertiesNoThrow(
+         dbus_utils::UnpackErrorPrinter(), props, "VendorId", vendorId,
+         "DeviceId", deviceId, "SubsystemVendorId", subsystemVendorId,
+-        "SubsystemId", subsystemId, "FunctionNumber", functionNumber,
+-        "RevisionId", revisionId, "BaseClassCode", baseClassCode,
+-        "SubClassCode", subClassCode, "ProgrammingInterface",
++        "SubsystemId", subsystemId, "BusNumber", busNumber, "FunctionNumber",
++        functionNumber, "RevisionId", revisionId, "BaseClassCode",
++        baseClassCode, "SubClassCode", subClassCode, "ProgrammingInterface",
+         programmingInterface, "DeviceClass", deviceClass, "FunctionType",
+         functionType);
+ 
+@@ -694,6 +695,10 @@ inline void addPCIeFunctionPropertiesFromInterface(
+     {
+         resp.jsonValue["FunctionId"] = *functionNumber;
+     }
++    if (busNumber != nullptr)
++    {
++        resp.jsonValue["BusNumber"] = std::format("0x{:02X}", *busNumber);
++    }
+ 
+     if (vendorId != nullptr)
+     {
+@@ -878,7 +883,7 @@ inline void addPCIeFunctionCommonProperties(crow::Response& resp,
+     resp.addHeader(
+         boost::beast::http::field::link,
+         "</redfish/v1/JsonSchemas/PCIeFunction/PCIeFunction.json>; rel=describedby");
+-    resp.jsonValue["@odata.type"] = "#PCIeFunction.v1_2_3.PCIeFunction";
++    resp.jsonValue["@odata.type"] = "#PCIeFunction.v1_7_0.PCIeFunction";
+     resp.jsonValue["@odata.id"] = boost::urls::format(
+         "/redfish/v1/Systems/{}/PCIeDevices/{}/PCIeFunctions/{}",
+         BMCWEB_REDFISH_SYSTEM_URI_NAME, pcieDeviceId, pcieFunctionId);
+-- 
+2.34.1
+

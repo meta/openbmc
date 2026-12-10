@@ -1,0 +1,167 @@
+From 9a05fb55a82b12911d5f134bd4dd8ab644f8ac85 Mon Sep 17 00:00:00 2001
+From: Andy Chung <Andy.Chung@amd.com>
+Date: Tue, 15 Sep 2026 14:23:00 +0800
+Subject: [PATCH] amd-bulk-telemetry: add bulk telemetry sensor service
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Add the skeleton of amdbulksensor, a daemon that reads OCP bulk
+telemetry data from MCTP endpoints and exposes it on D-Bus.
+
+Bulk telemetry is defined in section 3.6 "MCTP OEM VDM" of the OCP
+GPU & Accelerator Management Interfaces specification [1]. A device
+packs many telemetry samples into a single response, which makes
+polling a device with a lot of telemetry much cheaper than reading
+one value at a time.
+
+This daemon uses the binding based on OCP's IANA enterprise ID, that
+is DMTF DSP0236 message type 0x7f, rather than the PCI vendor ID
+binding that nvidia-gpu uses.
+
+[1] https://www.opencompute.org/documents/ocp-gpu-accelerator-management-interfaces-v1-pdf
+
+Tested: Built with amd-bulk-telemetry enabled and service is running.
+
+```
+systemctl status xyz.openbmc_project.amdbulksensor.service
+● xyz.openbmc_project.amdbulksensor.service - AMD Bulk Telemetry Sensor
+     Loaded: loaded (/usr/lib/systemd/system/xyz.openbmc_project.amdbulksensor.service; disabled; preset: disabled)
+     Active: active (running) since Mon 2026-09-14 23:17:00 PDT; 9s ago
+   Main PID: 32620 (amdbulksensor)
+
+busctl tree xyz.openbmc_project.AmdBulkSensor
+└─ /xyz
+  └─ /xyz/openbmc_project
+    └─ /xyz/openbmc_project/inventory
+```
+
+Upstream-Status: Submitted [https://gerrit.openbmc.org/c/openbmc/dbus-sensors/+/94550]
+
+Change-Id: Id403be6980da1838ff726203a5d6fabc24fba135
+Signed-off-by: Andy Chung <Andy.Chung@amd.com>
+---
+ meson.options                                 |  6 ++++++
+ service_files/meson.build                     |  1 +
+ .../xyz.openbmc_project.amdbulksensor.service | 15 +++++++++++++++
+ src/amd-bulk-telemetry/AmdBulkSensorMain.cpp  | 19 +++++++++++++++++++
+ src/amd-bulk-telemetry/meson.build            | 17 +++++++++++++++++
+ src/meson.build                               |  1 +
+ 6 files changed, 59 insertions(+)
+ create mode 100644 service_files/xyz.openbmc_project.amdbulksensor.service
+ create mode 100644 src/amd-bulk-telemetry/AmdBulkSensorMain.cpp
+ create mode 100644 src/amd-bulk-telemetry/meson.build
+
+diff --git a/meson.options b/meson.options
+index 8553d5e..5e8c61d 100644
+--- a/meson.options
++++ b/meson.options
+@@ -4,6 +4,12 @@ option(
+     value: 'enabled',
+     description: 'Enable ADC sensor.',
+ )
++option(
++    'amd-bulk-telemetry',
++    type: 'feature',
++    value: 'enabled',
++    description: 'Enable AMD bulk telemetry sensor.',
++)
+ option(
+     'intel-cpu',
+     type: 'feature',
+diff --git a/service_files/meson.build b/service_files/meson.build
+index 4a7c776..6199c84 100644
+--- a/service_files/meson.build
++++ b/service_files/meson.build
+@@ -6,6 +6,7 @@ systemd_system_unit_dir = systemd.get_variable(
+ 
+ unit_files = [
+     ['adc', 'xyz.openbmc_project.adcsensor.service'],
++    ['amd-bulk-telemetry', 'xyz.openbmc_project.amdbulksensor.service'],
+     ['cable-monitor', 'xyz.openbmc_project.cablemonitor.service'],
+     ['exit-air', 'xyz.openbmc_project.exitairsensor.service'],
+     ['external', 'xyz.openbmc_project.externalsensor.service'],
+diff --git a/service_files/xyz.openbmc_project.amdbulksensor.service b/service_files/xyz.openbmc_project.amdbulksensor.service
+new file mode 100644
+index 0000000..c390b12
+--- /dev/null
++++ b/service_files/xyz.openbmc_project.amdbulksensor.service
+@@ -0,0 +1,15 @@
++[Unit]
++Description=AMD Bulk Telemetry Sensor
++StopWhenUnneeded=false
++Wants=xyz.openbmc_project.ObjectMapper.service
++After=xyz.openbmc_project.ObjectMapper.service
++
++[Service]
++Type=dbus
++BusName=xyz.openbmc_project.AmdBulkSensor
++Restart=always
++RestartSec=5
++ExecStart=/usr/libexec/dbus-sensors/amdbulksensor
++
++[Install]
++WantedBy=multi-user.target
+diff --git a/src/amd-bulk-telemetry/AmdBulkSensorMain.cpp b/src/amd-bulk-telemetry/AmdBulkSensorMain.cpp
+new file mode 100644
+index 0000000..b88caff
+--- /dev/null
++++ b/src/amd-bulk-telemetry/AmdBulkSensorMain.cpp
+@@ -0,0 +1,19 @@
++/*
++ * SPDX-FileCopyrightText: Copyright OpenBMC Authors
++ * SPDX-License-Identifier: Apache-2.0
++ */
++
++#include <sdbusplus/async.hpp>
++#include <sdbusplus/server/manager.hpp>
++
++int main()
++{
++    sdbusplus::async::context ctx;
++    sdbusplus::server::manager_t inventory{ctx.get_bus(),
++                                           "/xyz/openbmc_project/inventory"};
++
++    ctx.request_name("xyz.openbmc_project.AmdBulkSensor");
++    ctx.run();
++
++    return 0;
++}
+diff --git a/src/amd-bulk-telemetry/meson.build b/src/amd-bulk-telemetry/meson.build
+new file mode 100644
+index 0000000..b5d3626
+--- /dev/null
++++ b/src/amd-bulk-telemetry/meson.build
+@@ -0,0 +1,17 @@
++amd_bulk_telemetry_sources = files('AmdBulkSensorMain.cpp')
++
++if not get_option('amd-bulk-telemetry').allowed()
++    subdir_done()
++endif
++
++amd_bulk_telemetry_include_dir = include_directories('.', is_system: true)
++
++executable(
++    'amdbulksensor',
++    amd_bulk_telemetry_sources,
++    implicit_include_directories: false,
++    include_directories: [amd_bulk_telemetry_include_dir],
++    dependencies: [utils_dep],
++    install: true,
++    install_dir: '/usr/libexec/dbus-sensors',
++)
+diff --git a/src/meson.build b/src/meson.build
+index 5c5766c..b297990 100644
+--- a/src/meson.build
++++ b/src/meson.build
+@@ -138,6 +138,7 @@ notifywatch_dep = declare_dependency(
+ src_inc = include_directories('.')
+ 
+ subdir('adc')
++subdir('amd-bulk-telemetry')
+ subdir('cable-monitor')
+ subdir('exit-air')
+ subdir('external')
+-- 
+2.34.1
+

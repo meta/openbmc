@@ -1,0 +1,745 @@
+From 438a68a6de26a1e20d538f3bf4c81ab235df1c61 Mon Sep 17 00:00:00 2001
+From: Andy Chung <Andy.Chung@amd.com>
+Date: Wed, 28 Oct 2026 15:12:09 +0800
+Subject: [PATCH] amd-bulk-telemetry: publish MAC and RDMA port counters
+
+Decode the XRMAC and RDMA stats categories and publish their counters
+as Metric.Value objects measuring the OSFP port, so they can be reported
+in the port's Redfish PortMetrics resource.
+
+Tested: on a system with AINICs, every OSFP port publishes its MAC and
+RDMA counters under /xyz/openbmc_project/metric/<port>/nic/.
+
+Upstream-Status: Submitted [https://gerrit.openbmc.org/c/openbmc/dbus-sensors/+/96483]
+
+Change-Id: I7af1f1e10e14989d052e6976aba5254fe1e66962
+Signed-off-by: Andy Chung <Andy.Chung@amd.com>
+---
+ src/amd-bulk-telemetry/AmdBulkDevice.cpp      |   8 +
+ src/amd-bulk-telemetry/RdmaStats.cpp          | 125 +++++++++++++
+ src/amd-bulk-telemetry/RdmaStats.hpp          |  25 +++
+ src/amd-bulk-telemetry/XrmacStats.cpp         | 175 ++++++++++++++++++
+ src/amd-bulk-telemetry/XrmacStats.hpp         |  25 +++
+ src/amd-bulk-telemetry/meson.build            |   2 +
+ src/tests/amd-bulk-telemetry/meson.build      |   4 +
+ .../amd-bulk-telemetry/test_RdmaStats.cpp     |  97 ++++++++++
+ .../amd-bulk-telemetry/test_XrmacStats.cpp    | 165 +++++++++++++++++
+ 9 files changed, 626 insertions(+)
+ create mode 100644 src/amd-bulk-telemetry/RdmaStats.cpp
+ create mode 100644 src/amd-bulk-telemetry/RdmaStats.hpp
+ create mode 100644 src/amd-bulk-telemetry/XrmacStats.cpp
+ create mode 100644 src/amd-bulk-telemetry/XrmacStats.hpp
+ create mode 100644 src/tests/amd-bulk-telemetry/test_RdmaStats.cpp
+ create mode 100644 src/tests/amd-bulk-telemetry/test_XrmacStats.cpp
+
+diff --git a/src/amd-bulk-telemetry/AmdBulkDevice.cpp b/src/amd-bulk-telemetry/AmdBulkDevice.cpp
+index 137d2e2..ea09619 100644
+--- a/src/amd-bulk-telemetry/AmdBulkDevice.cpp
++++ b/src/amd-bulk-telemetry/AmdBulkDevice.cpp
+@@ -9,6 +9,8 @@
+ #include "NetworkAdapter.hpp"
+ #include "OcpVdmIana.hpp"
+ #include "OsfpStats.hpp"
++#include "RdmaStats.hpp"
++#include "XrmacStats.hpp"
+ 
+ #include <MctpAsyncRequester.hpp>
+ #include <phosphor-logging/lg2.hpp>
+@@ -311,6 +313,12 @@ void AmdBulkDevice::updateData(const Category& category, size_t instance,
+         case osfp_stats::categoryUidPrefix:
+             osfp_stats::update(*adapter, instance, data);
+             break;
++        case xrmac_stats::categoryUidPrefix:
++            xrmac_stats::update(*adapter, instance, data);
++            break;
++        case rdma_stats::categoryUidPrefix:
++            rdma_stats::update(*adapter, instance, data);
++            break;
+         default:
+             break;
+     }
+diff --git a/src/amd-bulk-telemetry/RdmaStats.cpp b/src/amd-bulk-telemetry/RdmaStats.cpp
+new file mode 100644
+index 0000000..cf99032
+--- /dev/null
++++ b/src/amd-bulk-telemetry/RdmaStats.cpp
+@@ -0,0 +1,125 @@
++/*
++ * SPDX-FileCopyrightText: Copyright OpenBMC Authors
++ * SPDX-License-Identifier: Apache-2.0
++ */
++
++#include "RdmaStats.hpp"
++
++#include "NetworkAdapter.hpp"
++
++#include <phosphor-logging/lg2.hpp>
++
++#include <cstddef>
++#include <cstdint>
++#include <cstring>
++#include <span>
++#include <vector>
++
++namespace ocp::bulk::rdma_stats
++{
++
++namespace
++{
++
++using Unit = MetricInfo::Unit;
++
++// Values are little endian.
++struct RdmaData
++{
++    uint64_t txUcastBytes;
++    uint64_t txUcastPkts;
++    uint64_t txMcastBytes;
++    uint64_t txMcastPkts;
++    uint64_t rxUcastBytes;
++    uint64_t rxUcastPkts;
++    uint64_t rxMcastBytes;
++    uint64_t rxMcastPkts;
++    uint64_t txReadReqPkts;
++    uint64_t txSendPkts;
++    uint64_t txWritePkts;
++    uint64_t txCnpPkts;
++    uint64_t rxCnpPkts;
++    uint64_t rxEcnPkts;
++    uint64_t reqRxPktSeqErr;
++    uint64_t reqRxRnrRetryErr;
++    uint64_t reqRxRmtAccErr;
++    uint64_t reqRxRmtReqErr;
++    uint64_t reqRxOperErr;
++    uint64_t reqRxImplNakSeqErr;
++    uint64_t reqRxCqeErr;
++    uint64_t reqRxCqeFlush;
++    uint64_t reqRxDupResponse;
++    uint64_t reqRxInvalPkts;
++    uint64_t reqTxLocAccErr;
++    uint64_t reqTxLocOperErr;
++    uint64_t reqTxMemMgmtErr;
++    uint64_t reqTxRetryExcdErr;
++    uint64_t reqTxLocSglInvErr;
++    uint64_t respRxDupRequest;
++    uint64_t respRxOutofBuf;
++    uint64_t respRxOutofSeq;
++    uint64_t respRxCqeErr;
++    uint64_t respRxCqeFlush;
++    uint64_t respRxLocLenErr;
++    uint64_t respRxInvalRequest;
++    uint64_t respRxLocOperErr;
++    uint64_t respRxOutofAtomic;
++    uint64_t respTxPktSeqErr;
++    uint64_t respTxRmtInvalReqErr;
++    uint64_t respTxRmtAccErr;
++    uint64_t respTxRmtOperErr;
++    uint64_t respTxRnrRetryErr;
++    uint64_t respTxLocSglInvErr;
++    uint64_t txAckTimeout;
++    uint64_t qpCreate;
++    uint64_t qpCreateFail;
++    uint64_t qpDelete;
++    uint64_t qpDeleteFail;
++    uint64_t cqCreate;
++    uint64_t cqCreateFail;
++    uint64_t cqDelete;
++    uint64_t cqDeleteFail;
++    uint64_t mrCreate;
++    uint64_t mrCreateFail;
++    uint64_t mrDelete;
++    uint64_t mrDeleteFail;
++    uint64_t atsTrans;
++    uint64_t atsTransFail;
++    uint64_t atsInval;
++    uint64_t atsInvalFail;
++};
++
++} // namespace
++
++std::vector<PortCounter> decode(std::span<const uint8_t> data)
++{
++    if (data.size() != sizeof(RdmaData))
++    {
++        lg2::error("RDMA block is {SIZE} bytes, expected {EXPECTED}", "SIZE",
++                   data.size(), "EXPECTED", sizeof(RdmaData));
++        return {};
++    }
++
++    RdmaData rdma{};
++    std::memcpy(&rdma, data.data(), sizeof(rdma));
++
++    return {
++        {"rdma_tx_read_requests", Unit::Count, rdma.txReadReqPkts},
++        {"rdma_tx_send_requests", Unit::Count, rdma.txSendPkts},
++        {"rdma_tx_write_requests", Unit::Count, rdma.txWritePkts},
++    };
++}
++
++void update(NetworkAdapter& adapter, size_t instance,
++            std::span<const uint8_t> data)
++{
++    const std::vector<PortCounter> counters = decode(data);
++    if (counters.empty())
++    {
++        return;
++    }
++
++    adapter.updatePortCounters(instance, counters);
++}
++
++} // namespace ocp::bulk::rdma_stats
+diff --git a/src/amd-bulk-telemetry/RdmaStats.hpp b/src/amd-bulk-telemetry/RdmaStats.hpp
+new file mode 100644
+index 0000000..09294bd
+--- /dev/null
++++ b/src/amd-bulk-telemetry/RdmaStats.hpp
+@@ -0,0 +1,25 @@
++/*
++ * SPDX-FileCopyrightText: Copyright OpenBMC Authors
++ * SPDX-License-Identifier: Apache-2.0
++ */
++
++#pragma once
++
++#include "NetworkAdapter.hpp"
++
++#include <cstddef>
++#include <cstdint>
++#include <span>
++#include <vector>
++
++namespace ocp::bulk::rdma_stats
++{
++
++inline constexpr uint32_t categoryUidPrefix = 0x0003;
++
++std::vector<PortCounter> decode(std::span<const uint8_t> data);
++
++void update(NetworkAdapter& adapter, size_t instance,
++            std::span<const uint8_t> data);
++
++} // namespace ocp::bulk::rdma_stats
+diff --git a/src/amd-bulk-telemetry/XrmacStats.cpp b/src/amd-bulk-telemetry/XrmacStats.cpp
+new file mode 100644
+index 0000000..bd0412a
+--- /dev/null
++++ b/src/amd-bulk-telemetry/XrmacStats.cpp
+@@ -0,0 +1,175 @@
++/*
++ * SPDX-FileCopyrightText: Copyright OpenBMC Authors
++ * SPDX-License-Identifier: Apache-2.0
++ */
++
++#include "XrmacStats.hpp"
++
++#include "NetworkAdapter.hpp"
++
++#include <phosphor-logging/lg2.hpp>
++
++#include <array>
++#include <cstddef>
++#include <cstdint>
++#include <cstring>
++#include <span>
++#include <vector>
++
++namespace ocp::bulk::xrmac_stats
++{
++
++namespace
++{
++
++using Unit = MetricInfo::Unit;
++
++constexpr size_t fecLaneCount = 32;
++constexpr size_t fecErrorBinCount = 16;
++
++// Values are little endian.
++struct XrmacData
++{
++    uint64_t txPkts;
++    uint64_t txPausePkts;
++    uint64_t txGoodPkts;
++    uint64_t txControlPkts;
++    uint64_t txUnicastPkts;
++    uint64_t txMulticastPkts;
++    uint64_t txBroadcastPkts;
++    uint64_t txBytes;
++    uint64_t txBadBytes;
++    uint64_t txGoodBytes;
++    uint64_t txLt64Pkts;
++    uint64_t tx64Pkts;
++    uint64_t tx65To127Pkts;
++    uint64_t tx128To255Pkts;
++    uint64_t tx256To511Pkts;
++    uint64_t tx512To1023Pkts;
++    uint64_t tx1024To15xxPkts;
++    uint64_t tx15xxToJumboPkts;
++    uint64_t txGtJumboPkts;
++    uint64_t txBadFcsPkts;
++    uint64_t txGoodFcsPkts;
++    uint64_t rxPkts;
++    uint64_t rxPausePkts;
++    uint64_t rxGoodPkts;
++    uint64_t rxBadPkts;
++    uint64_t rxControlPkts;
++    uint64_t rxUnicastPkts;
++    uint64_t rxMulticastPkts;
++    uint64_t rxBroadcastPkts;
++    uint64_t rxBytes;
++    uint64_t rxBadBytes;
++    uint64_t rxGoodBytes;
++    uint64_t rx64Pkts;
++    uint64_t rx65To127Pkts;
++    uint64_t rx128To255Pkts;
++    uint64_t rx256To511Pkts;
++    uint64_t rx512To1023Pkts;
++    uint64_t rx1024To15xxPkts;
++    uint64_t rx15xxToJumboPkts;
++    uint64_t rxGtJumboPkts;
++    uint64_t rxUndersizePkts;
++    uint64_t rxBadFcsPkts;
++    uint64_t rxGoodFcsPkts;
++    uint64_t rxOverflowPkts;
++    uint64_t rxSymbolErrorPkts;
++    uint64_t rxAlignErrorPkts;
++    uint64_t rxLengthErrorPkts;
++    uint64_t rxInternalErrorPkts;
++    uint64_t rxJabberPkts;
++    uint64_t rxNodescDrops;
++    uint64_t rxLanes01CharErr;
++    uint64_t rxLanes23CharErr;
++    uint64_t rxLanes01DispErr;
++    uint64_t rxLanes23DispErr;
++    uint64_t rxMatchFault;
++    uint64_t rx1024To1518Pkts;
++    uint64_t rx1519To1522Pkts;
++    uint64_t rx1523To1548Pkts;
++    uint64_t rx1549To2047Pkts;
++    uint64_t rx2048To4095Pkts;
++    uint64_t rx4096To8191Pkts;
++    uint64_t rx8192To9215Pkts;
++    uint64_t rxVlanGoodPkts;
++    uint64_t rxTruncated;
++    uint64_t rxStompedFcs;
++    uint64_t tx1024To1518Pkts;
++    uint64_t tx1519To1522Pkts;
++    uint64_t tx1523To1548Pkts;
++    uint64_t tx1549To2047Pkts;
++    uint64_t tx2048To4095Pkts;
++    uint64_t tx4096To8191Pkts;
++    uint64_t tx8192To9215Pkts;
++    uint64_t txVlanPkts;
++    uint64_t fecUncorrectedErrors;
++    uint64_t fecCorrectedErrors;
++    uint64_t fecCwCounter;
++    uint64_t fecUncorrectedCwb;
++    uint64_t fecCorrectedCwb;
++    uint64_t fecCwbCounter;
++    std::array<uint64_t, fecLaneCount> fecCorrectedSymbolsPerLane;
++    std::array<uint64_t, fecErrorBinCount> fecCodewordsPerErrorCount;
++    std::array<uint64_t, fecLaneCount> fecCorrectedBitsPerLane;
++    uint64_t fecCorrectedBits;
++    uint64_t fecBits;
++};
++
++// The counters are not sampled together, so good can briefly exceed total.
++uint64_t errorsOf(uint64_t total, uint64_t good)
++{
++    return total > good ? total - good : 0;
++}
++
++} // namespace
++
++std::vector<PortCounter> decode(std::span<const uint8_t> data)
++{
++    if (data.size() != sizeof(XrmacData))
++    {
++        lg2::error("XRMAC block is {SIZE} bytes, expected {EXPECTED}", "SIZE",
++                   data.size(), "EXPECTED", sizeof(XrmacData));
++        return {};
++    }
++
++    XrmacData xrmac{};
++    std::memcpy(&xrmac, data.data(), sizeof(xrmac));
++
++    return {
++        {"tx_frames", Unit::Count, xrmac.txPkts},
++        {"tx_errors", Unit::Count, errorsOf(xrmac.txPkts, xrmac.txGoodPkts)},
++        {"tx_unicast_frames", Unit::Count, xrmac.txUnicastPkts},
++        {"tx_multicast_frames", Unit::Count, xrmac.txMulticastPkts},
++        {"tx_broadcast_frames", Unit::Count, xrmac.txBroadcastPkts},
++        {"tx_bytes", Unit::Bytes, xrmac.txBytes},
++        {"tx_pfc_frames", Unit::Count, xrmac.txControlPkts},
++        {"rx_frames", Unit::Count, xrmac.rxPkts},
++        {"rx_errors", Unit::Count, errorsOf(xrmac.rxPkts, xrmac.rxGoodPkts)},
++        {"rx_discards", Unit::Count, xrmac.rxBadPkts},
++        {"rx_unicast_frames", Unit::Count, xrmac.rxUnicastPkts},
++        {"rx_multicast_frames", Unit::Count, xrmac.rxMulticastPkts},
++        {"rx_broadcast_frames", Unit::Count, xrmac.rxBroadcastPkts},
++        {"rx_bytes", Unit::Bytes, xrmac.rxBytes},
++        {"rx_pfc_frames", Unit::Count, xrmac.rxControlPkts},
++        {"rx_undersize_frames", Unit::Count, xrmac.rxUndersizePkts},
++        {"rx_fcs_errors", Unit::Count, xrmac.rxBadFcsPkts},
++        {"rx_oversize_frames", Unit::Count, xrmac.rxOverflowPkts},
++        {"rx_frame_alignment_errors", Unit::Count, xrmac.rxAlignErrorPkts},
++        {"rx_false_carrier_errors", Unit::Count, xrmac.rxMatchFault},
++    };
++}
++
++void update(NetworkAdapter& adapter, size_t instance,
++            std::span<const uint8_t> data)
++{
++    const std::vector<PortCounter> counters = decode(data);
++    if (counters.empty())
++    {
++        return;
++    }
++
++    adapter.updatePortCounters(instance, counters);
++}
++
++} // namespace ocp::bulk::xrmac_stats
+diff --git a/src/amd-bulk-telemetry/XrmacStats.hpp b/src/amd-bulk-telemetry/XrmacStats.hpp
+new file mode 100644
+index 0000000..a9c7fa7
+--- /dev/null
++++ b/src/amd-bulk-telemetry/XrmacStats.hpp
+@@ -0,0 +1,25 @@
++/*
++ * SPDX-FileCopyrightText: Copyright OpenBMC Authors
++ * SPDX-License-Identifier: Apache-2.0
++ */
++
++#pragma once
++
++#include "NetworkAdapter.hpp"
++
++#include <cstddef>
++#include <cstdint>
++#include <span>
++#include <vector>
++
++namespace ocp::bulk::xrmac_stats
++{
++
++inline constexpr uint32_t categoryUidPrefix = 0x0006;
++
++std::vector<PortCounter> decode(std::span<const uint8_t> data);
++
++void update(NetworkAdapter& adapter, size_t instance,
++            std::span<const uint8_t> data);
++
++} // namespace ocp::bulk::xrmac_stats
+diff --git a/src/amd-bulk-telemetry/meson.build b/src/amd-bulk-telemetry/meson.build
+index 7e495fa..92cf993 100644
+--- a/src/amd-bulk-telemetry/meson.build
++++ b/src/amd-bulk-telemetry/meson.build
+@@ -6,6 +6,8 @@ amd_bulk_telemetry_sources = files(
+     'NetworkAdapter.cpp',
+     'OcpVdmIana.cpp',
+     'OsfpStats.cpp',
++    'RdmaStats.cpp',
++    'XrmacStats.cpp',
+ )
+ 
+ if not get_option('amd-bulk-telemetry').allowed()
+diff --git a/src/tests/amd-bulk-telemetry/meson.build b/src/tests/amd-bulk-telemetry/meson.build
+index bbd87f6..557fe14 100644
+--- a/src/tests/amd-bulk-telemetry/meson.build
++++ b/src/tests/amd-bulk-telemetry/meson.build
+@@ -7,12 +7,16 @@ test(
+         'test_BulkTelemetryCommands.cpp',
+         'test_BulkTelemetryMessage.cpp',
+         'test_OsfpStats.cpp',
++        'test_RdmaStats.cpp',
++        'test_XrmacStats.cpp',
+         files(
+             amd_bulk_telemetry_dir / 'BulkTelemetryCommands.cpp',
+             amd_bulk_telemetry_dir / 'BulkTelemetryMessage.cpp',
+             amd_bulk_telemetry_dir / 'NetworkAdapter.cpp',
+             amd_bulk_telemetry_dir / 'OcpVdmIana.cpp',
+             amd_bulk_telemetry_dir / 'OsfpStats.cpp',
++            amd_bulk_telemetry_dir / 'RdmaStats.cpp',
++            amd_bulk_telemetry_dir / 'XrmacStats.cpp',
+         ),
+         dependencies: [ut_deps_list, utils_dep],
+         implicit_include_directories: false,
+diff --git a/src/tests/amd-bulk-telemetry/test_RdmaStats.cpp b/src/tests/amd-bulk-telemetry/test_RdmaStats.cpp
+new file mode 100644
+index 0000000..f6d54ae
+--- /dev/null
++++ b/src/tests/amd-bulk-telemetry/test_RdmaStats.cpp
+@@ -0,0 +1,97 @@
++/*
++ * SPDX-FileCopyrightText: Copyright OpenBMC Authors
++ * SPDX-License-Identifier: Apache-2.0
++ */
++
++#include "NetworkAdapter.hpp"
++#include "RdmaStats.hpp"
++
++#include <cstddef>
++#include <cstdint>
++#include <string_view>
++#include <vector>
++
++#include <gtest/gtest.h>
++
++namespace ocp::bulk::rdma_stats
++{
++namespace
++{
++
++constexpr size_t elementCount = 61;
++constexpr size_t counterSize = 8;
++
++constexpr size_t txReadRequestsElement = 0x08;
++constexpr size_t txSendRequestsElement = 0x09;
++constexpr size_t txWriteRequestsElement = 0x0A;
++
++// Each counter's value comes from its element index, so reading the wrong
++// offset gives an obviously wrong number.
++constexpr uint64_t valueFor(size_t element)
++{
++    return 100 + element;
++}
++
++std::vector<uint8_t> makeCounterPayload()
++{
++    std::vector<uint8_t> data(elementCount * counterSize, 0);
++    for (size_t element = 0; element < elementCount; element++)
++    {
++        uint64_t value = valueFor(element);
++        for (size_t byte = 0; byte < counterSize; byte++)
++        {
++            data[(element * counterSize) + byte] =
++                static_cast<uint8_t>(value >> (byte * 8));
++        }
++    }
++    return data;
++}
++
++const PortCounter* findCounter(const std::vector<PortCounter>& counters,
++                               std::string_view name)
++{
++    for (const PortCounter& counter : counters)
++    {
++        if (counter.name == name)
++        {
++            return &counter;
++        }
++    }
++    return nullptr;
++}
++
++TEST(RdmaStats, DecodesTheCountersMetricValue)
++{
++    const std::vector<PortCounter> counters = decode(makeCounterPayload());
++
++    ASSERT_EQ(counters.size(), 3U);
++
++    const PortCounter* readRequests =
++        findCounter(counters, "rdma_tx_read_requests");
++    ASSERT_NE(readRequests, nullptr);
++    EXPECT_EQ(readRequests->value, valueFor(txReadRequestsElement));
++    EXPECT_EQ(readRequests->unit, MetricInfo::Unit::Count);
++
++    const PortCounter* sendRequests =
++        findCounter(counters, "rdma_tx_send_requests");
++    ASSERT_NE(sendRequests, nullptr);
++    EXPECT_EQ(sendRequests->value, valueFor(txSendRequestsElement));
++    EXPECT_EQ(sendRequests->unit, MetricInfo::Unit::Count);
++
++    const PortCounter* writeRequests =
++        findCounter(counters, "rdma_tx_write_requests");
++    ASSERT_NE(writeRequests, nullptr);
++    EXPECT_EQ(writeRequests->value, valueFor(txWriteRequestsElement));
++    EXPECT_EQ(writeRequests->unit, MetricInfo::Unit::Count);
++}
++
++TEST(RdmaStats, RejectsWrongSize)
++{
++    std::vector<uint8_t> data = makeCounterPayload();
++    data.pop_back();
++
++    EXPECT_TRUE(decode(data).empty());
++}
++
++} // namespace
++} // namespace ocp::bulk::rdma_stats
+diff --git a/src/tests/amd-bulk-telemetry/test_XrmacStats.cpp b/src/tests/amd-bulk-telemetry/test_XrmacStats.cpp
+new file mode 100644
+index 0000000..5d90202
+--- /dev/null
++++ b/src/tests/amd-bulk-telemetry/test_XrmacStats.cpp
+@@ -0,0 +1,165 @@
++/*
++ * SPDX-FileCopyrightText: Copyright OpenBMC Authors
++ * SPDX-License-Identifier: Apache-2.0
++ */
++
++#include "NetworkAdapter.hpp"
++#include "XrmacStats.hpp"
++
++#include <cstddef>
++#include <cstdint>
++#include <string_view>
++#include <vector>
++
++#include <gtest/gtest.h>
++
++namespace ocp::bulk::xrmac_stats
++{
++namespace
++{
++
++constexpr size_t elementCount = 161;
++constexpr size_t counterSize = 8;
++
++constexpr size_t txFramesElement = 0x00;
++constexpr size_t txGoodFramesElement = 0x02;
++constexpr size_t txControlFramesElement = 0x03;
++constexpr size_t txBytesElement = 0x07;
++constexpr size_t rxFramesElement = 0x15;
++constexpr size_t rxGoodFramesElement = 0x17;
++constexpr size_t rxBadFramesElement = 0x18;
++constexpr size_t rxControlFramesElement = 0x19;
++constexpr size_t rxBytesElement = 0x1D;
++constexpr size_t rxOverflowElement = 0x2B;
++constexpr size_t rxMatchFaultElement = 0x36;
++constexpr uint64_t txGoodFramesValue = 90;
++constexpr uint64_t rxGoodFramesValue = 95;
++
++// Each counter's value comes from its element index, so reading the wrong
++// offset gives an obviously wrong number.
++constexpr uint64_t valueFor(size_t element)
++{
++    return 100 + element;
++}
++
++std::vector<uint8_t> makeCounterPayload()
++{
++    std::vector<uint8_t> data(elementCount * counterSize, 0);
++    for (size_t element = 0; element < elementCount; element++)
++    {
++        uint64_t value = valueFor(element);
++        if (element == txGoodFramesElement)
++        {
++            value = txGoodFramesValue;
++        }
++        else if (element == rxGoodFramesElement)
++        {
++            value = rxGoodFramesValue;
++        }
++        for (size_t byte = 0; byte < counterSize; byte++)
++        {
++            data[(element * counterSize) + byte] =
++                static_cast<uint8_t>(value >> (byte * 8));
++        }
++    }
++    return data;
++}
++
++const PortCounter* findCounter(const std::vector<PortCounter>& counters,
++                               std::string_view name)
++{
++    for (const PortCounter& counter : counters)
++    {
++        if (counter.name == name)
++        {
++            return &counter;
++        }
++    }
++    return nullptr;
++}
++
++TEST(XrmacStats, DecodesTheCountersMetricValue)
++{
++    const std::vector<PortCounter> counters = decode(makeCounterPayload());
++
++    ASSERT_EQ(counters.size(), 20U);
++
++    const PortCounter* txFrames = findCounter(counters, "tx_frames");
++    ASSERT_NE(txFrames, nullptr);
++    EXPECT_EQ(txFrames->value, valueFor(txFramesElement));
++    EXPECT_EQ(txFrames->unit, MetricInfo::Unit::Count);
++
++    const PortCounter* txErrors = findCounter(counters, "tx_errors");
++    ASSERT_NE(txErrors, nullptr);
++    EXPECT_EQ(txErrors->value, valueFor(txFramesElement) - txGoodFramesValue);
++    EXPECT_EQ(txErrors->unit, MetricInfo::Unit::Count);
++
++    const PortCounter* rxFrames = findCounter(counters, "rx_frames");
++    ASSERT_NE(rxFrames, nullptr);
++    EXPECT_EQ(rxFrames->value, valueFor(rxFramesElement));
++    EXPECT_EQ(rxFrames->unit, MetricInfo::Unit::Count);
++
++    const PortCounter* rxErrors = findCounter(counters, "rx_errors");
++    ASSERT_NE(rxErrors, nullptr);
++    EXPECT_EQ(rxErrors->value, valueFor(rxFramesElement) - rxGoodFramesValue);
++    EXPECT_EQ(rxErrors->unit, MetricInfo::Unit::Count);
++
++    const PortCounter* txBytes = findCounter(counters, "tx_bytes");
++    ASSERT_NE(txBytes, nullptr);
++    EXPECT_EQ(txBytes->value, valueFor(txBytesElement));
++    EXPECT_EQ(txBytes->unit, MetricInfo::Unit::Bytes);
++
++    const PortCounter* rxBytes = findCounter(counters, "rx_bytes");
++    ASSERT_NE(rxBytes, nullptr);
++    EXPECT_EQ(rxBytes->value, valueFor(rxBytesElement));
++    EXPECT_EQ(rxBytes->unit, MetricInfo::Unit::Bytes);
++
++    const PortCounter* rxOversize = findCounter(counters, "rx_oversize_frames");
++    ASSERT_NE(rxOversize, nullptr);
++    EXPECT_EQ(rxOversize->value, valueFor(rxOverflowElement));
++    EXPECT_EQ(rxOversize->unit, MetricInfo::Unit::Count);
++
++    const PortCounter* rxDiscards = findCounter(counters, "rx_discards");
++    ASSERT_NE(rxDiscards, nullptr);
++    EXPECT_EQ(rxDiscards->value, valueFor(rxBadFramesElement));
++    EXPECT_EQ(rxDiscards->unit, MetricInfo::Unit::Count);
++
++    const PortCounter* txPfc = findCounter(counters, "tx_pfc_frames");
++    ASSERT_NE(txPfc, nullptr);
++    EXPECT_EQ(txPfc->value, valueFor(txControlFramesElement));
++    EXPECT_EQ(txPfc->unit, MetricInfo::Unit::Count);
++
++    const PortCounter* rxPfc = findCounter(counters, "rx_pfc_frames");
++    ASSERT_NE(rxPfc, nullptr);
++    EXPECT_EQ(rxPfc->value, valueFor(rxControlFramesElement));
++    EXPECT_EQ(rxPfc->unit, MetricInfo::Unit::Count);
++
++    const PortCounter* rxFalseCarrier =
++        findCounter(counters, "rx_false_carrier_errors");
++    ASSERT_NE(rxFalseCarrier, nullptr);
++    EXPECT_EQ(rxFalseCarrier->value, valueFor(rxMatchFaultElement));
++    EXPECT_EQ(rxFalseCarrier->unit, MetricInfo::Unit::Count);
++}
++
++TEST(XrmacStats, ReportsNoErrorsWhenGoodFramesExceedTotal)
++{
++    std::vector<uint8_t> data = makeCounterPayload();
++    data[txGoodFramesElement * counterSize] =
++        static_cast<uint8_t>(valueFor(txFramesElement) + 1);
++
++    const std::vector<PortCounter> counters = decode(data);
++    const PortCounter* txErrors = findCounter(counters, "tx_errors");
++    ASSERT_NE(txErrors, nullptr);
++    EXPECT_EQ(txErrors->value, 0U);
++}
++
++TEST(XrmacStats, RejectsWrongSize)
++{
++    std::vector<uint8_t> data = makeCounterPayload();
++    data.pop_back();
++
++    EXPECT_TRUE(decode(data).empty());
++}
++
++} // namespace
++} // namespace ocp::bulk::xrmac_stats
+-- 
+2.34.1
+

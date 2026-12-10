@@ -1,0 +1,88 @@
+From a9e73635d237eabb2b0ed9cbdf4ab6ab64215d5b Mon Sep 17 00:00:00 2001
+From: Andy Chung <Andy.Chung@amd.com>
+Date: Fri, 2 Oct 2026 11:36:43 +0800
+Subject: [PATCH] Metric/Value: add transceiver optical metrics
+
+Redfish carries a transceiver's per-lane optical output power, optical
+input power and laser bias current as the ByLane array of a PortMetrics
+Transceivers entry, and the module's supply voltage on the entry
+itself [1].
+
+Add a Transceiver metrics namespace, with the transceiver ID appended
+like a Port's, so each module's readings are kept apart from the
+counters of the port it is plugged into. Add the four paths; the
+per-lane ones end in the lane number, which a producer appends. Add
+volts, amperes and watts to the unit enumeration.
+
+[1]: https://redfish.dmtf.org/schemas/v1/PortMetrics_v1.xml
+
+Upstream-Status: Submitted [https://gerrit.openbmc.org/c/openbmc/phosphor-dbus-interfaces/+/95203]
+
+Change-Id: Iec0d1c8b336dcac97715a74dca3af8928a8c15c3
+Signed-off-by: Andy Chung <Andy.Chung@amd.com>
+---
+ .../Metric/Value.interface.yaml               | 34 +++++++++++++++++++
+ 1 file changed, 34 insertions(+)
+
+diff --git a/yaml/xyz/openbmc_project/Metric/Value.interface.yaml b/yaml/xyz/openbmc_project/Metric/Value.interface.yaml
+index 8146a6b..d53f9aa 100644
+--- a/yaml/xyz/openbmc_project/Metric/Value.interface.yaml
++++ b/yaml/xyz/openbmc_project/Metric/Value.interface.yaml
+@@ -51,6 +51,15 @@ enumerations:
+           - name: Seconds
+             description: >
+                 Unit to indicate duration in seconds.
++          - name: Volts
++            description: >
++                Unit to indicate electric potential in volts.
++          - name: Amperes
++            description: >
++                Unit to indicate electric current in amperes.
++          - name: Watts
++            description: >
++                Unit to indicate power in watts.
+ 
+ associations:
+     - name: measuring
+@@ -300,6 +309,25 @@ paths:
+                 The total duration of throttling caused by a thermal limit of
+                 the device since reset.
+             value: thermal_limit_throttle_duration
++          - name: TransceiverTXOutputPower
++            description: >
++                The optical output power of one lane of a transceiver. The lane
++                number is appended to the path value below.
++            value: tx_output_power_lane_
++          - name: TransceiverRXInputPower
++            description: >
++                The optical input power of one lane of a transceiver. The lane
++                number is appended to the path value below.
++            value: rx_input_power_lane_
++          - name: TransceiverTXBiasCurrent
++            description: >
++                The laser bias current of one lane of a transceiver. The lane
++                number is appended to the path value below.
++            value: tx_bias_current_lane_
++          - name: TransceiverSupplyVoltage
++            description: >
++                The supply voltage of a transceiver.
++            value: supply_voltage
+           - name: OperatingFrequency
+             description: >
+                 The operating frequency of a device. Examples are operating
+@@ -330,6 +358,12 @@ paths:
+           object is expected to implement Connector.Port. The port ID
+           (index/name/etc) is appended to the path.
+       value: /xyz/openbmc_project/metric/port_
++    - name: Transceiver
++      description: >
++          A transceiver's metrics. The inventory item associated with the
++          transceiver metrics object is expected to implement Item.Transceiver.
++          The transceiver ID (index/name/etc) is appended to the path.
++      value: /xyz/openbmc_project/metric/transceiver_
+     - name: CPU
+       description: >
+           A CPU's metrics. The inventory item associated with the CPU metrics
+-- 
+2.34.1
+

@@ -1,0 +1,976 @@
+From 69092213cee2c72523fe5eff801ab29166fa9309 Mon Sep 17 00:00:00 2001
+From: Andy Chung <Andy.Chung@amd.com>
+Date: Wed, 28 Oct 2026 12:58:56 +0800
+Subject: [PATCH] amd-bulk-telemetry: publish OSFP transceiver telemetry
+
+Decode the OSFP stats category and publish each cage on the network
+adapter as a port, and the module plugged into it as a transceiver
+contained by that port: module asset and firmware version, link status,
+cable length, supply voltage and per-lane optics, so the NIC's
+pluggable modules can be reported through Redfish. The module's
+readings go under its own transceiver metrics, apart from the port's.
+
+Tested: on a system with AINICs, every OSFP port publishes its
+transceiver, cable and firmware version on D-Bus, and the module's
+optics under /xyz/openbmc_project/metric/transceiver_<port>.
+
+Upstream-Status: Submitted [https://gerrit.openbmc.org/c/openbmc/dbus-sensors/+/96482]
+
+Change-Id: I8b723f0a0fe60b14a70ec74e7b92c97b0be3543b
+Signed-off-by: Andy Chung <Andy.Chung@amd.com>
+---
+ src/amd-bulk-telemetry/AmdBulkDevice.cpp      |  28 +-
+ src/amd-bulk-telemetry/AmdBulkDevice.hpp      |   4 +
+ src/amd-bulk-telemetry/NetworkAdapter.cpp     | 141 ++++++---
+ src/amd-bulk-telemetry/NetworkAdapter.hpp     |  24 +-
+ src/amd-bulk-telemetry/OsfpStats.cpp          | 269 ++++++++++++++++++
+ src/amd-bulk-telemetry/OsfpStats.hpp          |  25 ++
+ src/amd-bulk-telemetry/meson.build            |   1 +
+ src/tests/amd-bulk-telemetry/meson.build      |   3 +
+ .../amd-bulk-telemetry/test_OsfpStats.cpp     | 236 +++++++++++++++
+ 9 files changed, 680 insertions(+), 51 deletions(-)
+ create mode 100644 src/amd-bulk-telemetry/OsfpStats.cpp
+ create mode 100644 src/amd-bulk-telemetry/OsfpStats.hpp
+ create mode 100644 src/tests/amd-bulk-telemetry/test_OsfpStats.cpp
+
+diff --git a/src/amd-bulk-telemetry/AmdBulkDevice.cpp b/src/amd-bulk-telemetry/AmdBulkDevice.cpp
+index 5abeb18..137d2e2 100644
+--- a/src/amd-bulk-telemetry/AmdBulkDevice.cpp
++++ b/src/amd-bulk-telemetry/AmdBulkDevice.cpp
+@@ -8,6 +8,7 @@
+ #include "BulkTelemetryCommands.hpp"
+ #include "NetworkAdapter.hpp"
+ #include "OcpVdmIana.hpp"
++#include "OsfpStats.hpp"
+ 
+ #include <MctpAsyncRequester.hpp>
+ #include <phosphor-logging/lg2.hpp>
+@@ -21,6 +22,7 @@
+ #include <format>
+ #include <memory>
+ #include <optional>
++#include <span>
+ #include <string_view>
+ #include <system_error>
+ #include <utility>
+@@ -284,12 +286,34 @@ auto AmdBulkDevice::readCategory(size_t index) -> sdbusplus::async::task<bool>
+             co_return false;
+         }
+ 
++        const Category& category = categories[index];
+         lg2::debug("EID {EID}: '{NAME}' instance {INST} -> {BYTES} bytes",
+-                   "EID", eid, "NAME", categories[index].description.name,
+-                   "INST", instance, "BYTES", data.size());
++                   "EID", eid, "NAME", category.description.name, "INST",
++                   instance, "BYTES", data.size());
++
++        updateData(category, instance, data);
+     }
+ 
+     co_return true;
+ }
+ 
++// Every tag in a category shares a UID prefix that identifies the source.
++void AmdBulkDevice::updateData(const Category& category, size_t instance,
++                               std::span<const uint8_t> data)
++{
++    if (!adapter || category.uniqueIds.empty())
++    {
++        return;
++    }
++
++    switch (category.uniqueIds.front() >> 16U)
++    {
++        case osfp_stats::categoryUidPrefix:
++            osfp_stats::update(*adapter, instance, data);
++            break;
++        default:
++            break;
++    }
++}
++
+ } // namespace ocp::bulk
+diff --git a/src/amd-bulk-telemetry/AmdBulkDevice.hpp b/src/amd-bulk-telemetry/AmdBulkDevice.hpp
+index d54f784..e755374 100644
+--- a/src/amd-bulk-telemetry/AmdBulkDevice.hpp
++++ b/src/amd-bulk-telemetry/AmdBulkDevice.hpp
+@@ -17,6 +17,7 @@
+ #include <cstdint>
+ #include <memory>
+ #include <optional>
++#include <span>
+ #include <string_view>
+ #include <vector>
+ 
+@@ -59,6 +60,9 @@ class AmdBulkDevice : public std::enable_shared_from_this<AmdBulkDevice>
+     auto pollOnce() -> sdbusplus::async::task<bool>;
+     auto readCategory(size_t index) -> sdbusplus::async::task<bool>;
+ 
++    void updateData(const Category& category, size_t instance,
++                    std::span<const uint8_t> data);
++
+     sdbusplus::async::context& ctx;
+     mctp::AsyncRequester& requester;
+     uint8_t eid;
+diff --git a/src/amd-bulk-telemetry/NetworkAdapter.cpp b/src/amd-bulk-telemetry/NetworkAdapter.cpp
+index b988c59..ebd8440 100644
+--- a/src/amd-bulk-telemetry/NetworkAdapter.cpp
++++ b/src/amd-bulk-telemetry/NetworkAdapter.cpp
+@@ -23,6 +23,7 @@
+ 
+ #include <cstddef>
+ #include <format>
++#include <limits>
+ #include <map>
+ #include <memory>
+ #include <optional>
+@@ -43,7 +44,7 @@ constexpr auto adapterId = "NIC";
+ constexpr auto cablePathPrefix = "/xyz/openbmc_project/inventory/system/cable/";
+ constexpr auto softwarePathPrefix = "/xyz/openbmc_project/software/";
+ constexpr auto metricPathPrefix = "/xyz/openbmc_project/metric/";
+-constexpr auto transceiverGroup = "transceiver";
++constexpr auto transceiverId = "Transceiver";
+ constexpr auto counterGroup = "nic";
+ constexpr auto pcieGroup = "pcie";
+ 
+@@ -95,19 +96,29 @@ AdapterObject::AdapterObject(sdbusplus::async::context& ctx,
+ PortObject::PortObject(sdbusplus::async::context& ctx,
+                        const sdbusplus::object_path& path,
+                        const std::string& adapterPath) :
+-    PortServer(
+-        ctx, path,
+-        PortServer::Port::properties_t{
+-            .port_type = PortInfo::PortType::Bidirectional,
+-            .width = osfpLaneCount,
+-            .link_status = PortInfo::LinkStatus::Unknown},
+-        PortServer::Item::properties_t{.present = false},
+-        PortServer::Asset::properties_t{},
+-        PortServer::OperationalStatus::properties_t{.functional = true},
+-        PortServer::Transceiver::properties_t{},
+-        PortServer::Definitions::properties_t{
++    PortServer(ctx, path,
++               PortServer::Port::properties_t{
++                   .port_type = PortInfo::PortType::Bidirectional,
++                   .width = osfpLaneCount,
++                   .link_status = PortInfo::LinkStatus::Unknown},
++               PortServer::Item::properties_t{.present = true},
++               PortServer::OperationalStatus::properties_t{.functional = true},
++               PortServer::Definitions::properties_t{
++                   .associations = Associations{{"connected_to", "connecting",
++                                                 adapterPath}}},
++               signal_action::emit_object_added)
++{}
++
++TransceiverObject::TransceiverObject(sdbusplus::async::context& ctx,
++                                     const sdbusplus::object_path& path,
++                                     const std::string& portPath) :
++    TransceiverServer(
++        ctx, path, TransceiverServer::Item::properties_t{.present = false},
++        TransceiverServer::Asset::properties_t{},
++        TransceiverServer::Transceiver::properties_t{},
++        TransceiverServer::Definitions::properties_t{
+             .associations =
+-                Associations{{"connected_to", "connecting", adapterPath}}},
++                Associations{{"contained_by", "containing", portPath}}},
+         signal_action::emit_object_added)
+ {}
+ 
+@@ -206,8 +217,11 @@ NetworkAdapter::Port& NetworkAdapter::portFor(size_t instance)
+     auto [entry, inserted] = ports.try_emplace(instance);
+     if (inserted)
+     {
+-        entry->second.connector = std::make_unique<PortObject>(
+-            ctx, adapterPath / portId(instance), adapterPath.str);
++        const sdbusplus::object_path portPath = adapterPath / portId(instance);
++        entry->second.connector =
++            std::make_unique<PortObject>(ctx, portPath, adapterPath.str);
++        entry->second.transceiver = std::make_unique<TransceiverObject>(
++            ctx, portPath / transceiverId, portPath.str);
+     }
+ 
+     return entry->second;
+@@ -312,6 +326,32 @@ void NetworkAdapter::updatePortMetric(
+                             (adapterPath / portId(instance)).str, unit, value));
+ }
+ 
++void NetworkAdapter::updateTransceiverMetric(
++    Port& port, size_t instance, std::string_view name, MetricInfo::Unit unit,
++    double value)
++{
++    std::string key{name};
++
++    auto entry = port.transceiverMetrics.find(key);
++    if (entry != port.transceiverMetrics.end())
++    {
++        entry->second->value(value);
++        return;
++    }
++
++    const sdbusplus::object_path metricPath =
++        sdbusplus::object_path(
++            metricPathPrefix +
++            std::format("transceiver_{}", portName(boardName, instance))) /
++        key;
++
++    port.transceiverMetrics.emplace(
++        std::move(key),
++        std::make_unique<MetricObject>(
++            ctx, metricPath,
++            (adapterPath / portId(instance) / transceiverId).str, unit, value));
++}
++
+ void NetworkAdapter::updatePcieMetric(PcieDevice& device, size_t instance,
+                                       std::string_view name,
+                                       MetricInfo::Unit unit, double value)
+@@ -338,49 +378,57 @@ void NetworkAdapter::updatePcieMetric(PcieDevice& device, size_t instance,
+                                        unit, value));
+ }
+ 
+-void NetworkAdapter::clearPortMetrics(Port& port, std::string_view group)
+-{
+-    const std::string prefix = std::format("{}/", group);
+-    std::erase_if(port.metrics, [&prefix](const auto& metric) {
+-        return metric.first.starts_with(prefix);
+-    });
+-}
+-
+-// Drop an empty port's metrics instead of leaving the departed module's last
++// Drop an empty port's optics instead of leaving the departed module's last
+ // readings frozen there. The MAC counters belong to the port and stay.
+ void NetworkAdapter::updateOptics(Port& port, size_t instance,
+                                   const Transceiver& transceiver)
+ {
+     if (!transceiver.present)
+     {
+-        clearPortMetrics(port, transceiverGroup);
++        port.transceiverMetrics.clear();
+         return;
+     }
+ 
++    constexpr std::string_view supplyVoltage = "supply_voltage";
++    for (auto& [name, metric] : port.transceiverMetrics)
++    {
++        if (name == supplyVoltage)
++        {
++            if (!transceiver.supplyVoltageVolts)
++            {
++                metric->value(std::numeric_limits<double>::quiet_NaN());
++            }
++            continue;
++        }
++
++        if (!transceiver.lanes)
++        {
++            metric->value(std::numeric_limits<double>::quiet_NaN());
++        }
++    }
++
+     if (transceiver.lanes)
+     {
+         for (size_t lane = 0; lane < transceiver.lanes->size(); lane++)
+         {
+             const LaneOptics& optics = (*transceiver.lanes)[lane];
+-            updatePortMetric(port, instance, transceiverGroup,
+-                             std::format("tx_output_power_lane_{}", lane),
+-                             MetricInfo::Unit::Watts,
+-                             optics.txOutputPowerWatts);
+-            updatePortMetric(port, instance, transceiverGroup,
+-                             std::format("rx_input_power_lane_{}", lane),
+-                             MetricInfo::Unit::Watts, optics.rxInputPowerWatts);
+-            updatePortMetric(port, instance, transceiverGroup,
+-                             std::format("tx_bias_current_lane_{}", lane),
+-                             MetricInfo::Unit::Amperes,
+-                             optics.txBiasCurrentAmps);
++            updateTransceiverMetric(
++                port, instance, std::format("tx_output_power_lane_{}", lane),
++                MetricInfo::Unit::Watts, optics.txOutputPowerWatts);
++            updateTransceiverMetric(
++                port, instance, std::format("rx_input_power_lane_{}", lane),
++                MetricInfo::Unit::Watts, optics.rxInputPowerWatts);
++            updateTransceiverMetric(
++                port, instance, std::format("tx_bias_current_lane_{}", lane),
++                MetricInfo::Unit::Amperes, optics.txBiasCurrentAmps);
+         }
+     }
+ 
+     if (transceiver.supplyVoltageVolts)
+     {
+-        updatePortMetric(port, instance, transceiverGroup, "supply_voltage",
+-                         MetricInfo::Unit::Volts,
+-                         *transceiver.supplyVoltageVolts);
++        updateTransceiverMetric(port, instance, supplyVoltage,
++                                MetricInfo::Unit::Volts,
++                                *transceiver.supplyVoltageVolts);
+     }
+ }
+ 
+@@ -429,16 +477,17 @@ void NetworkAdapter::updateTransceiver(size_t instance,
+ {
+     Port& port = portFor(instance);
+     PortObject& connector = *port.connector;
++    TransceiverObject& module = *port.transceiver;
+ 
+-    connector.present(transceiver.present);
+     connector.functional(transceiver.functional);
+     connector.link_status(transceiver.linkStatus);
+-    connector.manufacturer(transceiver.manufacturer);
+-    connector.part_number(transceiver.partNumber);
+-    connector.serial_number(transceiver.serialNumber);
+-    connector.type(transceiver.type);
+-    connector.medium_type(transceiver.mediumType);
+-    connector.management_interface_type(transceiver.managementInterfaceType);
++    module.present(transceiver.present);
++    module.manufacturer(transceiver.manufacturer);
++    module.part_number(transceiver.partNumber);
++    module.serial_number(transceiver.serialNumber);
++    module.type(transceiver.type);
++    module.medium_type(transceiver.mediumType);
++    module.management_interface_type(transceiver.managementInterfaceType);
+ 
+     updateFirmwareVersion(port, instance, transceiver.firmwareVersion);
+     updateCable(port, instance, transceiver);
+diff --git a/src/amd-bulk-telemetry/NetworkAdapter.hpp b/src/amd-bulk-telemetry/NetworkAdapter.hpp
+index 7c1a1c8..4658bba 100644
+--- a/src/amd-bulk-telemetry/NetworkAdapter.hpp
++++ b/src/amd-bulk-telemetry/NetworkAdapter.hpp
+@@ -114,10 +114,8 @@ using PortServer = sdbusplus::async::server_t<
+     PortObject,
+     sdbusplus::aserver::xyz::openbmc_project::inventory::connector::Port,
+     sdbusplus::aserver::xyz::openbmc_project::inventory::Item,
+-    sdbusplus::aserver::xyz::openbmc_project::inventory::decorator::Asset,
+     sdbusplus::aserver::xyz::openbmc_project::state::decorator::
+         OperationalStatus,
+-    sdbusplus::aserver::xyz::openbmc_project::inventory::item::Transceiver,
+     sdbusplus::aserver::xyz::openbmc_project::association::Definitions>;
+ 
+ class PortObject : public PortServer
+@@ -128,6 +126,22 @@ class PortObject : public PortServer
+                const std::string& adapterPath);
+ };
+ 
++class TransceiverObject;
++using TransceiverServer = sdbusplus::async::server_t<
++    TransceiverObject,
++    sdbusplus::aserver::xyz::openbmc_project::inventory::Item,
++    sdbusplus::aserver::xyz::openbmc_project::inventory::decorator::Asset,
++    sdbusplus::aserver::xyz::openbmc_project::inventory::item::Transceiver,
++    sdbusplus::aserver::xyz::openbmc_project::association::Definitions>;
++
++class TransceiverObject : public TransceiverServer
++{
++  public:
++    TransceiverObject(sdbusplus::async::context& ctx,
++                      const sdbusplus::object_path& path,
++                      const std::string& portPath);
++};
++
+ class MetricObject;
+ using MetricServer = sdbusplus::async::server_t<
+     MetricObject, sdbusplus::aserver::xyz::openbmc_project::metric::Value,
+@@ -236,9 +250,11 @@ class NetworkAdapter
+     struct Port
+     {
+         std::unique_ptr<PortObject> connector;
++        std::unique_ptr<TransceiverObject> transceiver;
+         std::unique_ptr<VersionObject> software;
+         std::unique_ptr<CableObject> cable;
+         std::map<std::string, std::unique_ptr<MetricObject>> metrics;
++        std::map<std::string, std::unique_ptr<MetricObject>> transceiverMetrics;
+     };
+ 
+     struct PcieDevice
+@@ -258,10 +274,12 @@ class NetworkAdapter
+     void updatePortMetric(Port& port, size_t instance, std::string_view group,
+                           std::string_view name, MetricInfo::Unit unit,
+                           double value);
++    void updateTransceiverMetric(Port& port, size_t instance,
++                                 std::string_view name, MetricInfo::Unit unit,
++                                 double value);
+     void updatePcieMetric(PcieDevice& device, size_t instance,
+                           std::string_view name, MetricInfo::Unit unit,
+                           double value);
+-    static void clearPortMetrics(Port& port, std::string_view group);
+     void updateOptics(Port& port, size_t instance,
+                       const Transceiver& transceiver);
+ 
+diff --git a/src/amd-bulk-telemetry/OsfpStats.cpp b/src/amd-bulk-telemetry/OsfpStats.cpp
+new file mode 100644
+index 0000000..77c94da
+--- /dev/null
++++ b/src/amd-bulk-telemetry/OsfpStats.cpp
+@@ -0,0 +1,269 @@
++/*
++ * SPDX-FileCopyrightText: Copyright OpenBMC Authors
++ * SPDX-License-Identifier: Apache-2.0
++ */
++
++#include "OsfpStats.hpp"
++
++#include "NetworkAdapter.hpp"
++
++#include <phosphor-logging/lg2.hpp>
++
++#include <algorithm>
++#include <array>
++#include <cstddef>
++#include <cstdint>
++#include <cstring>
++#include <format>
++#include <optional>
++#include <span>
++#include <string>
++
++namespace ocp::bulk::osfp_stats
++{
++
++namespace
++{
++
++constexpr size_t stringFieldLength = 16;
++
++// Values are little endian.
++struct OsfpData
++{
++    uint32_t sff8024Code;
++    uint32_t cableLength;
++    uint16_t fwActiveBuild;
++    uint16_t fwInactiveBuild;
++    int16_t temp;
++    int16_t tempWarnHi;
++    int16_t tempWarnLo;
++    int16_t tempAlarmHi;
++    int16_t tempAlarmLo;
++    std::array<uint16_t, 64> vdmPrefec;
++    std::array<uint16_t, 8> txPower;
++    std::array<uint16_t, 8> rxPower;
++    std::array<uint16_t, 8> txBias;
++    std::array<uint16_t, 4> txPowerThresh;
++    std::array<uint16_t, 4> txBiasThresh;
++    std::array<uint16_t, 4> rxPowerThresh;
++    uint16_t vcc;
++    std::array<int16_t, 3> auxMon;
++    int16_t customMon;
++    std::array<uint16_t, 4> vccThresh;
++    std::array<int16_t, 12> auxThresh;
++    std::array<uint16_t, 64> vdmExt;
++    uint16_t vdmExtSupportedMask;
++    std::array<uint16_t, 80> vdmFerc;
++    uint16_t vdmFercSupportedMask;
++    std::array<char, stringFieldLength> vendor;
++    std::array<char, stringFieldLength> partNum;
++    std::array<char, stringFieldLength> serialNum;
++    uint8_t present;
++    uint8_t ready;
++    uint8_t transType;
++    uint8_t media;
++    uint8_t mediaSubtype;
++    uint8_t fwActiveValid;
++    uint8_t fwActiveMajor;
++    uint8_t fwActiveMinor;
++    uint8_t fwInactiveValid;
++    uint8_t fwInactiveMajor;
++    uint8_t fwInactiveMinor;
++    uint8_t tempValid;
++    uint8_t tempThreshValid;
++    uint8_t flagDisconnected;
++    uint8_t flagNotReady;
++    uint8_t flagBad;
++    uint8_t flagUnsupported;
++    uint8_t flagCommsFault;
++    uint8_t flagPowerFault;
++    uint8_t flagThermalFault;
++    uint8_t losMask;
++    uint8_t vdmPrefecSupportedMask;
++    uint8_t modState;
++    uint8_t faultCause;
++    uint8_t flagsModule;
++    uint8_t flagsTempVcc;
++    uint8_t flagsAux12;
++    uint8_t flagsAux3Custom;
++    uint8_t powerClass;
++    uint8_t maxPower;
++    std::array<uint8_t, 8> dpState;
++    std::array<uint8_t, 4> txPowerFlags;
++    std::array<uint8_t, 4> txBiasFlags;
++    std::array<uint8_t, 4> rxPowerFlags;
++    uint8_t txFaultMask;
++    uint8_t txLolMask;
++    uint8_t rxLolMask;
++    uint8_t txEqFaultMask;
++    uint8_t rxLosMask;
++    uint8_t stateValid;
++    uint8_t dpStateValid;
++    uint8_t laneMonValid;
++    uint8_t laneThreshValid;
++    uint8_t supplyValid;
++    uint8_t supplyThreshValid;
++    uint8_t vdmExtValidAny;
++    uint8_t vdmFercValidAny;
++    uint8_t vdmFrozen;
++    std::array<uint8_t, 64> vdmPrefecValid;
++    std::array<uint8_t, 64> vdmExtValid;
++    std::array<uint8_t, 80> vdmFercValid;
++};
++
++// Fields are space padded and have no terminator when full, so one ends at
++// the first byte that is not printable ASCII.
++std::string readStringField(const std::array<char, stringFieldLength>& field)
++{
++    const auto* const end = std::ranges::find_if_not(field, [](char byte) {
++        return byte >= 0x20 && byte < 0x7F;
++    });
++
++    std::string value(field.begin(), end);
++    value.erase(value.find_last_not_of(' ') + 1);
++    return value;
++}
++
++std::string readFirmwareVersion(const OsfpData& osfp)
++{
++    if (osfp.fwActiveValid == 0)
++    {
++        return {};
++    }
++
++    return std::format("{}.{}.{}", osfp.fwActiveMajor, osfp.fwActiveMinor,
++                       osfp.fwActiveBuild);
++}
++
++using Type = TransceiverInfo::TransceiverType;
++using Mgmt = TransceiverInfo::ManagementInterfaceType;
++using Medium = TransceiverInfo::MediumType;
++
++struct TransceiverTypeInfo
++{
++    Type type;
++    Mgmt managementInterfaceType;
++};
++
++constexpr std::array<TransceiverTypeInfo, 17> transceiverTypes{{
++    {Type::Unknown, Mgmt::Unknown},
++    {Type::Unknown, Mgmt::Unknown},
++    {Type::Unknown, Mgmt::Unknown},
++    {Type::SFP, Mgmt::SFP},
++    {Type::SFPPlus, Mgmt::SFP},
++    {Type::SFP28, Mgmt::SFP},
++    {Type::SFP56, Mgmt::SFP},
++    {Type::SFP112, Mgmt::CMIS},
++    {Type::SFPDD, Mgmt::CMIS},
++    {Type::SFPDD112, Mgmt::CMIS},
++    {Type::QSFP, Mgmt::SFP},
++    {Type::QSFPPlus, Mgmt::SFP},
++    {Type::QSFP28, Mgmt::SFP},
++    {Type::QSFP56, Mgmt::SFP},
++    {Type::QSFP112, Mgmt::CMIS},
++    {Type::QSFPDD, Mgmt::CMIS},
++    {Type::OSFP, Mgmt::CMIS},
++}};
++
++// The firmware media codes, indexed by value.
++constexpr std::array<Medium, 4> mediumTypes{
++    Medium::Unknown, Medium::Copper, Medium::FiberOptic, Medium::Unknown};
++
++// Lane monitor scaling
++constexpr double powerWattsPerCount = 1e-7;
++constexpr double biasAmperesPerCount = 2e-6;
++constexpr double supplyVoltsPerCount = 1e-4;
++
++// The firmware reports module readiness, not MAC link state, so a present and
++// ready module counts as a link.
++PortInfo::LinkStatus readLinkStatus(const OsfpData& osfp)
++{
++    if (osfp.stateValid == 0)
++    {
++        return PortInfo::LinkStatus::Unknown;
++    }
++
++    return osfp.ready != 0 ? PortInfo::LinkStatus::LinkUp
++                           : PortInfo::LinkStatus::Starting;
++}
++
++std::optional<std::array<LaneOptics, osfpLaneCount>> readLanes(
++    const OsfpData& osfp)
++{
++    if (osfp.laneMonValid == 0)
++    {
++        return std::nullopt;
++    }
++
++    std::array<LaneOptics, osfpLaneCount> lanes{};
++    for (size_t lane = 0; lane < lanes.size(); lane++)
++    {
++        lanes[lane] = {
++            .txOutputPowerWatts = osfp.txPower[lane] * powerWattsPerCount,
++            .rxInputPowerWatts = osfp.rxPower[lane] * powerWattsPerCount,
++            .txBiasCurrentAmps = osfp.txBias[lane] * biasAmperesPerCount,
++        };
++    }
++    return lanes;
++}
++
++} // namespace
++
++std::optional<Transceiver> decode(std::span<const uint8_t> data)
++{
++    if (data.size() != sizeof(OsfpData))
++    {
++        lg2::error("OSFP struct is {SIZE} bytes, expected {EXPECTED}", "SIZE",
++                   data.size(), "EXPECTED", sizeof(OsfpData));
++        return std::nullopt;
++    }
++
++    OsfpData osfp{};
++    std::memcpy(&osfp, data.data(), sizeof(osfp));
++
++    if (osfp.present == 0 || osfp.flagDisconnected != 0)
++    {
++        Transceiver absent;
++        absent.linkStatus = PortInfo::LinkStatus::NoLink;
++        return absent;
++    }
++
++    return Transceiver{
++        .present = true,
++        .functional = osfp.stateValid == 0 || osfp.ready != 0,
++        .manufacturer = readStringField(osfp.vendor),
++        .partNumber = readStringField(osfp.partNum),
++        .serialNumber = readStringField(osfp.serialNum),
++        .firmwareVersion = readFirmwareVersion(osfp),
++        .type = osfp.transType < transceiverTypes.size()
++                    ? transceiverTypes[osfp.transType].type
++                    : Type::Unknown,
++        .mediumType = osfp.media < mediumTypes.size() ? mediumTypes[osfp.media]
++                                                      : Medium::Unknown,
++        .managementInterfaceType =
++            osfp.transType < transceiverTypes.size()
++                ? transceiverTypes[osfp.transType].managementInterfaceType
++                : Mgmt::Unknown,
++        .linkStatus = readLinkStatus(osfp),
++        .cableLengthMeters = osfp.cableLength,
++        .lanes = readLanes(osfp),
++        .supplyVoltageVolts =
++            osfp.supplyValid != 0
++                ? std::optional<double>(osfp.vcc * supplyVoltsPerCount)
++                : std::nullopt,
++    };
++}
++
++void update(NetworkAdapter& adapter, size_t instance,
++            std::span<const uint8_t> data)
++{
++    const std::optional<Transceiver> transceiver = decode(data);
++    if (!transceiver)
++    {
++        return;
++    }
++
++    adapter.updateTransceiver(instance, *transceiver);
++}
++
++} // namespace ocp::bulk::osfp_stats
+diff --git a/src/amd-bulk-telemetry/OsfpStats.hpp b/src/amd-bulk-telemetry/OsfpStats.hpp
+new file mode 100644
+index 0000000..249fd58
+--- /dev/null
++++ b/src/amd-bulk-telemetry/OsfpStats.hpp
+@@ -0,0 +1,25 @@
++/*
++ * SPDX-FileCopyrightText: Copyright OpenBMC Authors
++ * SPDX-License-Identifier: Apache-2.0
++ */
++
++#pragma once
++
++#include "NetworkAdapter.hpp"
++
++#include <cstddef>
++#include <cstdint>
++#include <optional>
++#include <span>
++
++namespace ocp::bulk::osfp_stats
++{
++
++inline constexpr uint32_t categoryUidPrefix = 0x0001;
++
++std::optional<Transceiver> decode(std::span<const uint8_t> data);
++
++void update(NetworkAdapter& adapter, size_t instance,
++            std::span<const uint8_t> data);
++
++} // namespace ocp::bulk::osfp_stats
+diff --git a/src/amd-bulk-telemetry/meson.build b/src/amd-bulk-telemetry/meson.build
+index 7b1c90d..7e495fa 100644
+--- a/src/amd-bulk-telemetry/meson.build
++++ b/src/amd-bulk-telemetry/meson.build
+@@ -5,6 +5,7 @@ amd_bulk_telemetry_sources = files(
+     'MctpDiscovery.cpp',
+     'NetworkAdapter.cpp',
+     'OcpVdmIana.cpp',
++    'OsfpStats.cpp',
+ )
+ 
+ if not get_option('amd-bulk-telemetry').allowed()
+diff --git a/src/tests/amd-bulk-telemetry/meson.build b/src/tests/amd-bulk-telemetry/meson.build
+index 14f5c07..bbd87f6 100644
+--- a/src/tests/amd-bulk-telemetry/meson.build
++++ b/src/tests/amd-bulk-telemetry/meson.build
+@@ -6,10 +6,13 @@ test(
+         'test_AmdBulkTelemetry',
+         'test_BulkTelemetryCommands.cpp',
+         'test_BulkTelemetryMessage.cpp',
++        'test_OsfpStats.cpp',
+         files(
+             amd_bulk_telemetry_dir / 'BulkTelemetryCommands.cpp',
+             amd_bulk_telemetry_dir / 'BulkTelemetryMessage.cpp',
++            amd_bulk_telemetry_dir / 'NetworkAdapter.cpp',
+             amd_bulk_telemetry_dir / 'OcpVdmIana.cpp',
++            amd_bulk_telemetry_dir / 'OsfpStats.cpp',
+         ),
+         dependencies: [ut_deps_list, utils_dep],
+         implicit_include_directories: false,
+diff --git a/src/tests/amd-bulk-telemetry/test_OsfpStats.cpp b/src/tests/amd-bulk-telemetry/test_OsfpStats.cpp
+new file mode 100644
+index 0000000..6c4d6f9
+--- /dev/null
++++ b/src/tests/amd-bulk-telemetry/test_OsfpStats.cpp
+@@ -0,0 +1,236 @@
++/*
++ * SPDX-FileCopyrightText: Copyright OpenBMC Authors
++ * SPDX-License-Identifier: Apache-2.0
++ */
++
++#include "NetworkAdapter.hpp"
++#include "OsfpStats.hpp"
++
++#include <algorithm>
++#include <array>
++#include <cstddef>
++#include <cstdint>
++#include <optional>
++#include <span>
++#include <string_view>
++#include <vector>
++
++#include <gtest/gtest.h>
++
++namespace ocp::bulk::osfp_stats
++{
++namespace
++{
++constexpr size_t structSize = 876;
++constexpr size_t stringFieldLength = 16;
++constexpr size_t cableLengthOffset = 4;
++constexpr size_t fwActiveBuildOffset = 8;
++constexpr size_t txPowerOffset = 150;
++constexpr size_t rxPowerOffset = 166;
++constexpr size_t txBiasOffset = 182;
++constexpr size_t vccOffset = 222;
++constexpr size_t vendorOffset = 556;
++constexpr size_t partNumOffset = 572;
++constexpr size_t serialNumOffset = 588;
++constexpr size_t presentOffset = 604;
++constexpr size_t readyOffset = 605;
++constexpr size_t fwActiveValidOffset = 609;
++constexpr size_t fwActiveMajorOffset = 610;
++constexpr size_t fwActiveMinorOffset = 611;
++constexpr size_t flagDisconnectedOffset = 617;
++constexpr size_t transTypeOffset = 606;
++constexpr size_t mediaOffset = 607;
++constexpr size_t stateValidOffset = 659;
++constexpr size_t laneMonValidOffset = 661;
++constexpr size_t supplyValidOffset = 663;
++
++void writeWord(std::vector<uint8_t>& data, size_t offset, uint16_t value)
++{
++    data[offset] = static_cast<uint8_t>(value);
++    data[offset + 1] = static_cast<uint8_t>(value >> 8);
++}
++
++void writeString(std::vector<uint8_t>& data, size_t offset,
++                 std::string_view text)
++{
++    const auto field = data.begin() + static_cast<ptrdiff_t>(offset);
++    std::fill_n(field, stringFieldLength, ' ');
++    std::ranges::copy(text, field);
++}
++
++std::vector<uint8_t> makeOsfpPayload()
++{
++    std::vector<uint8_t> data(structSize, 0);
++    data[cableLengthOffset] = 3;
++    data[presentOffset] = 1;
++    data[readyOffset] = 1;
++    data[stateValidOffset] = 1;
++    data[fwActiveValidOffset] = 1;
++    data[fwActiveMajorOffset] = 1;
++    data[fwActiveMinorOffset] = 2;
++    data[fwActiveBuildOffset] = 0x39;
++    data[fwActiveBuildOffset + 1] = 0x03;
++    data[transTypeOffset] = 16;
++    data[mediaOffset] = 2;
++    data[laneMonValidOffset] = 1;
++    data[supplyValidOffset] = 1;
++    writeWord(data, txPowerOffset, 10000);
++    writeWord(data, rxPowerOffset, 8000);
++    writeWord(data, txBiasOffset, 3500);
++    writeWord(data, txPowerOffset + 14, 20000);
++    writeWord(data, vccOffset, 33000);
++    writeString(data, vendorOffset, "Molex");
++    writeString(data, partNumOffset, "2253611258");
++    writeString(data, serialNumOffset, "MX261935TR3.2SOH");
++    return data;
++}
++
++std::vector<uint8_t> moduleWith(size_t offset, uint8_t value)
++{
++    std::vector<uint8_t> data = makeOsfpPayload();
++    data[offset] = value;
++    return data;
++}
++
++// EXPECT_TRUE is nonfatal, so return a default value if the optional is empty.
++template <typename T>
++T valueOf(const std::optional<T>& value)
++{
++    EXPECT_TRUE(value.has_value());
++    return value.value_or(T{});
++}
++
++Transceiver decoded(std::span<const uint8_t> data)
++{
++    return valueOf(decode(data));
++}
++
++TEST(OsfpStats, RejectsWrongSize)
++{
++    EXPECT_FALSE(decode(std::vector<uint8_t>(structSize - 1, 0)).has_value());
++    EXPECT_FALSE(decode(std::vector<uint8_t>(structSize + 1, 0)).has_value());
++    EXPECT_FALSE(decode({}).has_value());
++}
++
++TEST(OsfpStats, DecodesValidPayload)
++{
++    const Transceiver transceiver = decoded(makeOsfpPayload());
++
++    EXPECT_TRUE(transceiver.present);
++    EXPECT_TRUE(transceiver.functional);
++    EXPECT_EQ(transceiver.manufacturer, "Molex");
++    EXPECT_EQ(transceiver.partNumber, "2253611258");
++    EXPECT_EQ(transceiver.serialNumber, "MX261935TR3.2SOH");
++    EXPECT_EQ(transceiver.firmwareVersion, "1.2.825");
++    EXPECT_EQ(transceiver.linkStatus, PortInfo::LinkStatus::LinkUp);
++    EXPECT_EQ(transceiver.cableLengthMeters, 3U);
++    EXPECT_NEAR(valueOf(transceiver.supplyVoltageVolts), 3.3, 1e-12);
++
++    const auto lanes = valueOf(transceiver.lanes);
++    EXPECT_NEAR(lanes[0].txOutputPowerWatts, 1e-3, 1e-12);
++    EXPECT_NEAR(lanes[0].rxInputPowerWatts, 8e-4, 1e-12);
++    EXPECT_NEAR(lanes[0].txBiasCurrentAmps, 7e-3, 1e-12);
++    EXPECT_NEAR(lanes[7].txOutputPowerWatts, 2e-3, 1e-12);
++}
++
++TEST(OsfpStats, DecodesTransceiverDescription)
++{
++    using Type = TransceiverInfo::TransceiverType;
++    using Medium = TransceiverInfo::MediumType;
++    using Interface = TransceiverInfo::ManagementInterfaceType;
++
++    struct Case
++    {
++        uint8_t transType;
++        uint8_t media;
++        Type type;
++        Medium medium;
++        Interface interface;
++    };
++    constexpr std::array<Case, 4> cases{{
++        {16, 2, Type::OSFP, Medium::FiberOptic, Interface::CMIS},
++        {12, 2, Type::QSFP28, Medium::FiberOptic, Interface::SFP},
++        {5, 1, Type::SFP28, Medium::Copper, Interface::SFP},
++        {200, 200, Type::Unknown, Medium::Unknown, Interface::Unknown},
++    }};
++
++    for (const Case& c : cases)
++    {
++        std::vector<uint8_t> data = makeOsfpPayload();
++        data[transTypeOffset] = c.transType;
++        data[mediaOffset] = c.media;
++
++        const Transceiver transceiver = decoded(data);
++
++        EXPECT_EQ(transceiver.type, c.type) << "type " << int{c.transType};
++        EXPECT_EQ(transceiver.mediumType, c.medium) << "media " << int{c.media};
++        EXPECT_EQ(transceiver.managementInterfaceType, c.interface)
++            << "type " << int{c.transType};
++    }
++}
++
++TEST(OsfpStats, LeavesFieldsEmptyWhenNotValid)
++{
++    EXPECT_FALSE(decoded(moduleWith(laneMonValidOffset, 0)).lanes.has_value());
++    EXPECT_FALSE(decoded(moduleWith(supplyValidOffset, 0))
++                     .supplyVoltageVolts.has_value());
++    EXPECT_TRUE(
++        decoded(moduleWith(fwActiveValidOffset, 0)).firmwareVersion.empty());
++}
++
++TEST(OsfpStats, DecodesLinkStatusAndHealth)
++{
++    std::vector<uint8_t> data = moduleWith(readyOffset, 0);
++    const Transceiver notReady = decoded(data);
++    EXPECT_EQ(notReady.linkStatus, PortInfo::LinkStatus::Starting);
++    EXPECT_FALSE(notReady.functional);
++
++    data[stateValidOffset] = 0;
++    const Transceiver invalidState = decoded(data);
++    EXPECT_EQ(invalidState.linkStatus, PortInfo::LinkStatus::Unknown);
++    EXPECT_TRUE(invalidState.functional);
++
++    EXPECT_EQ(decoded(moduleWith(stateValidOffset, 0)).linkStatus,
++              PortInfo::LinkStatus::Unknown);
++    EXPECT_EQ(decoded(moduleWith(presentOffset, 0)).linkStatus,
++              PortInfo::LinkStatus::NoLink);
++    EXPECT_EQ(decoded(moduleWith(flagDisconnectedOffset, 1)).linkStatus,
++              PortInfo::LinkStatus::NoLink);
++}
++
++// An empty cage can still report itself present, so the disconnected flag
++// decides as well.
++TEST(OsfpStats, ReportsAnEmptyCageAsAbsent)
++{
++    const Transceiver absent = decoded(moduleWith(presentOffset, 0));
++    EXPECT_FALSE(absent.present);
++    EXPECT_EQ(absent.cableLengthMeters, 0U);
++
++    const Transceiver transceiver =
++        decoded(moduleWith(flagDisconnectedOffset, 1));
++
++    EXPECT_FALSE(transceiver.present);
++    EXPECT_EQ(transceiver.cableLengthMeters, 0U);
++    EXPECT_TRUE(transceiver.functional);
++    EXPECT_TRUE(transceiver.manufacturer.empty());
++    EXPECT_TRUE(transceiver.partNumber.empty());
++    EXPECT_TRUE(transceiver.serialNumber.empty());
++    EXPECT_TRUE(transceiver.firmwareVersion.empty());
++}
++
++TEST(OsfpStats, TrimsStringFields)
++{
++    std::vector<uint8_t> data = makeOsfpPayload();
++
++    writeString(data, vendorOffset, "Molex   ");
++    EXPECT_EQ(decoded(data).manufacturer, "Molex");
++
++    data[vendorOffset + 3] = '\0';
++    EXPECT_EQ(decoded(data).manufacturer, "Mol");
++
++    writeString(data, vendorOffset, "");
++    EXPECT_TRUE(decoded(data).manufacturer.empty());
++}
++
++} // namespace
++} // namespace ocp::bulk::osfp_stats
+-- 
+2.34.1
+

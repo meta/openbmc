@@ -1,0 +1,997 @@
+From 21d75d063ab179253bb9692311aa953565a84eb4 Mon Sep 17 00:00:00 2001
+From: Andy Chung <Andy.Chung@amd.com>
+Date: Wed, 23 Sep 2026 15:22:02 +0800
+Subject: [PATCH] amd-bulk-telemetry: add bulk telemetry command encoding and
+ decoding
+
+Add the seven commands the daemon issues. The OCP specification defines
+the bulk telemetry record format but leaves the command set to the
+implementer, so these codes are specific to this device family.
+
+Discovery reads the category metadata, and polling opens, reads and
+closes the telemetry data.
+
+Tested: Unit tests pass.
+
+```
+Running main() from /googletest-1.16.0/googletest/src/gtest_main.cc
+Note: Google Test filter = BulkTelemetryCommands.*
+[==========] Running 20 tests from 1 test suite.
+[----------] Global test environment set-up.
+[----------] 20 tests from BulkTelemetryCommands
+[ RUN      ] BulkTelemetryCommands.EncodesVersionRequest
+[       OK ] BulkTelemetryCommands.EncodesVersionRequest (0 ms)
+[ RUN      ] BulkTelemetryCommands.DecodesVersionResponse
+[       OK ] BulkTelemetryCommands.DecodesVersionResponse (0 ms)
+[ RUN      ] BulkTelemetryCommands.RejectsVersionResponseWithWrongLength
+[       OK ] BulkTelemetryCommands.RejectsVersionResponseWithWrongLength (0 ms)
+[ RUN      ] BulkTelemetryCommands.ReportsUnsuccessfulCompletionCode
+[       OK ] BulkTelemetryCommands.ReportsUnsuccessfulCompletionCode (0 ms)
+[ RUN      ] BulkTelemetryCommands.DecodesCategoryInformation
+[       OK ] BulkTelemetryCommands.DecodesCategoryInformation (0 ms)
+[ RUN      ] BulkTelemetryCommands.DecodesCategoryInformationWithoutDynamicTags
+[       OK ] BulkTelemetryCommands.DecodesCategoryInformationWithoutDynamicTags (0 ms)
+[ RUN      ] BulkTelemetryCommands.RejectsCategoryInformationWithMissingRecords
+[       OK ] BulkTelemetryCommands.RejectsCategoryInformationWithMissingRecords (0 ms)
+[ RUN      ] BulkTelemetryCommands.RejectsCategoryInformationWithUnexpectedTag
+[       OK ] BulkTelemetryCommands.RejectsCategoryInformationWithUnexpectedTag (0 ms)
+[ RUN      ] BulkTelemetryCommands.EncodesCategoryDescriptionRequest
+[       OK ] BulkTelemetryCommands.EncodesCategoryDescriptionRequest (0 ms)
+[ RUN      ] BulkTelemetryCommands.DecodesCategoryDescriptions
+[       OK ] BulkTelemetryCommands.DecodesCategoryDescriptions (0 ms)
+[ RUN      ] BulkTelemetryCommands.DecodesCategoryDescriptionWithoutDynamicTags
+[       OK ] BulkTelemetryCommands.DecodesCategoryDescriptionWithoutDynamicTags (0 ms)
+[ RUN      ] BulkTelemetryCommands.IgnoresUnknownCategoryDescriptionItems
+[       OK ] BulkTelemetryCommands.IgnoresUnknownCategoryDescriptionItems (0 ms)
+[ RUN      ] BulkTelemetryCommands.DecodesSingleByteCategoryId
+[       OK ] BulkTelemetryCommands.DecodesSingleByteCategoryId (0 ms)
+[ RUN      ] BulkTelemetryCommands.RejectsPartialCategoryDescription
+[       OK ] BulkTelemetryCommands.RejectsPartialCategoryDescription (0 ms)
+[ RUN      ] BulkTelemetryCommands.DecodesCategoryTags
+[       OK ] BulkTelemetryCommands.DecodesCategoryTags (0 ms)
+[ RUN      ] BulkTelemetryCommands.RejectsCategoryTagsWithPartialUniqueId
+[       OK ] BulkTelemetryCommands.RejectsCategoryTagsWithPartialUniqueId (0 ms)
+[ RUN      ] BulkTelemetryCommands.EncodesTelemetryDataRequest
+[       OK ] BulkTelemetryCommands.EncodesTelemetryDataRequest (0 ms)
+[ RUN      ] BulkTelemetryCommands.DecodesTelemetryData
+[       OK ] BulkTelemetryCommands.DecodesTelemetryData (0 ms)
+[ RUN      ] BulkTelemetryCommands.DecodesOpenAndCloseResponses
+[       OK ] BulkTelemetryCommands.DecodesOpenAndCloseResponses (0 ms)
+[ RUN      ] BulkTelemetryCommands.RejectsMismatchedCommandCode
+[       OK ] BulkTelemetryCommands.RejectsMismatchedCommandCode (0 ms)
+[----------] 20 tests from BulkTelemetryCommands (0 ms total)
+
+[----------] Global test environment tear-down
+[==========] 20 tests from 1 test suite ran. (0 ms total)
+[  PASSED  ] 20 tests.
+```
+
+Upstream-Status: Submitted [https://gerrit.openbmc.org/c/openbmc/dbus-sensors/+/95108]
+
+Change-Id: I0098d3683e5974b2c4311b14cc5e989fcb86c5db
+Signed-off-by: Andy Chung <Andy.Chung@amd.com>
+---
+ .../BulkTelemetryCommands.cpp                 | 402 ++++++++++++++++++
+ .../BulkTelemetryCommands.hpp                 |  87 ++++
+ src/amd-bulk-telemetry/meson.build            |   1 +
+ src/tests/amd-bulk-telemetry/meson.build      |   2 +
+ .../test_BulkTelemetryCommands.cpp            | 379 +++++++++++++++++
+ 5 files changed, 871 insertions(+)
+ create mode 100644 src/amd-bulk-telemetry/BulkTelemetryCommands.cpp
+ create mode 100644 src/amd-bulk-telemetry/BulkTelemetryCommands.hpp
+ create mode 100644 src/tests/amd-bulk-telemetry/test_BulkTelemetryCommands.cpp
+
+diff --git a/src/amd-bulk-telemetry/BulkTelemetryCommands.cpp b/src/amd-bulk-telemetry/BulkTelemetryCommands.cpp
+new file mode 100644
+index 0000000..2e67f28
+--- /dev/null
++++ b/src/amd-bulk-telemetry/BulkTelemetryCommands.cpp
+@@ -0,0 +1,402 @@
++/*
++ * SPDX-FileCopyrightText: Copyright OpenBMC Authors
++ * SPDX-License-Identifier: Apache-2.0
++ */
++
++#include "BulkTelemetryCommands.hpp"
++
++#include "BulkTelemetryMessage.hpp"
++#include "OcpVdmIana.hpp"
++
++#include <algorithm>
++#include <array>
++#include <cstddef>
++#include <cstdint>
++#include <optional>
++#include <span>
++#include <string>
++#include <vector>
++
++namespace ocp::bulk
++{
++
++namespace
++{
++
++enum InformationItem
++{
++    categoryCountItem = 0,
++    categoryDetailCountItem,
++    maxTransferLengthItem,
++    hasDynamicTagsItem,
++    informationItemCount,
++};
++
++constexpr std::array<size_t, informationItemCount> informationItemSizes{
++    1, // categoryCountItem
++    1, // categoryDetailCountItem
++    2, // maxTransferLengthItem
++    1, // hasDynamicTagsItem
++};
++constexpr size_t minInformationItems = hasDynamicTagsItem;
++
++enum DescriptionItem
++{
++    categoryIdItem = 0,
++    elementCountItem,
++    instanceCountItem,
++    nameItem,
++    categoryLengthItem,
++    versionItem,
++    dynamicTagsItem,
++    descriptionItemCount,
++};
++
++constexpr std::array<size_t, descriptionItemCount> descriptionItemSizes{
++    0,  // categoryIdItem is checked separately
++    1,  // elementCountItem
++    1,  // instanceCountItem
++    64, // nameItem
++    2,  // categoryLengthItem
++    4,  // versionItem
++    1,  // dynamicTagsItem
++};
++constexpr size_t minDescriptionItems = dynamicTagsItem;
++
++// Item IDs keep counting up across categories, so only sizes can be checked.
++bool isValidDescription(std::span<const Record> records, size_t offset,
++                        size_t detailCount)
++{
++    const Record& categoryIdRecord = records[offset + categoryIdItem];
++    if (!categoryIdRecord.valid || (categoryIdRecord.data.size() != 1 &&
++                                    categoryIdRecord.data.size() != 2))
++    {
++        return false;
++    }
++
++    for (size_t i = categoryIdItem + 1;
++         i < std::min<size_t>(detailCount, descriptionItemCount); ++i)
++    {
++        const Record& record = records[offset + i];
++        if (!record.valid || record.data.size() != descriptionItemSizes[i])
++        {
++            return false;
++        }
++    }
++    return true;
++}
++
++// A parameter is a record tagged by its position, just like a response item.
++struct Parameter
++{
++    uint8_t byteCount;
++    uint16_t value;
++};
++
++std::optional<std::vector<uint8_t>> encodeParameters(
++    std::span<const Parameter> parameters)
++{
++    std::vector<uint8_t> payload;
++    for (size_t i = 0; i < parameters.size(); ++i)
++    {
++        const std::array<uint8_t, sizeof(uint16_t)> data{
++            static_cast<uint8_t>(parameters[i].value),
++            static_cast<uint8_t>(parameters[i].value >> 8)};
++        if (!encodeRecord(static_cast<uint8_t>(i),
++                          std::span(data).first(parameters[i].byteCount),
++                          payload))
++        {
++            return std::nullopt;
++        }
++    }
++    return payload;
++}
++
++} // namespace
++
++std::optional<std::vector<uint8_t>> encodeGetVersionRequest()
++{
++    return encodeRequestMessage(
++        static_cast<uint8_t>(Command::getVendorMessageTypeVersion), {});
++}
++
++bool decodeGetVersionResponse(std::span<const uint8_t> buf,
++                              CompletionCode& completionCode, uint32_t& version)
++{
++    std::vector<Record> records;
++    if (!decodeResponseMessage(
++            buf, static_cast<uint8_t>(Command::getVendorMessageTypeVersion),
++            completionCode, records))
++    {
++        return false;
++    }
++
++    if (completionCode != CompletionCode::success)
++    {
++        return true;
++    }
++
++    if (records.size() != 1 || !isValidRecord(records[0], 0) ||
++        records[0].data.size() != sizeof(uint32_t))
++    {
++        return false;
++    }
++
++    version = readLe<uint32_t>(records[0].data.first<sizeof(uint32_t)>());
++    return true;
++}
++
++std::optional<std::vector<uint8_t>> encodeCategoryInformationRequest()
++{
++    return encodeRequestMessage(
++        static_cast<uint8_t>(Command::retrieveCategoryInformation), {});
++}
++
++bool decodeCategoryInformationResponse(std::span<const uint8_t> buf,
++                                       CompletionCode& completionCode,
++                                       CategoryInformation& info)
++{
++    std::vector<Record> records;
++    if (!decodeResponseMessage(
++            buf, static_cast<uint8_t>(Command::retrieveCategoryInformation),
++            completionCode, records))
++    {
++        return false;
++    }
++
++    if (completionCode != CompletionCode::success)
++    {
++        return true;
++    }
++
++    // HAS_DYNAMIC_TAGS is an optional extension, so a three-record response
++    // is still well formed.
++    if (records.size() < minInformationItems ||
++        records.size() > informationItemCount)
++    {
++        return false;
++    }
++
++    for (size_t i = 0; i < records.size(); ++i)
++    {
++        if (!isValidRecord(records[i], static_cast<uint8_t>(i)) ||
++            records[i].data.size() != informationItemSizes[i])
++        {
++            return false;
++        }
++    }
++
++    info.categoryCount = records[categoryCountItem].data[0];
++    info.categoryDetailCount = records[categoryDetailCountItem].data[0];
++    info.maxTransferLength = readLe<uint16_t>(
++        records[maxTransferLengthItem].data.first<sizeof(uint16_t)>());
++    info.hasDynamicTags = records.size() > hasDynamicTagsItem &&
++                          records[hasDynamicTagsItem].data[0] != 0;
++    return true;
++}
++
++std::optional<std::vector<uint8_t>> encodeCategoryDescriptionRequest(
++    uint8_t categoryIndex)
++{
++    const std::array<Parameter, 1> parameters{{{1, categoryIndex}}};
++    const std::optional<std::vector<uint8_t>> payload =
++        encodeParameters(parameters);
++    if (!payload)
++    {
++        return std::nullopt;
++    }
++    return encodeRequestMessage(
++        static_cast<uint8_t>(Command::retrieveCategoryDescription), *payload);
++}
++
++bool decodeCategoryDescriptionResponse(
++    std::span<const uint8_t> buf, uint8_t detailCount,
++    CompletionCode& completionCode,
++    std::vector<CategoryDescription>& descriptions)
++{
++    std::vector<Record> records;
++    if (!decodeResponseMessage(
++            buf, static_cast<uint8_t>(Command::retrieveCategoryDescription),
++            completionCode, records))
++    {
++        return false;
++    }
++
++    if (completionCode != CompletionCode::success)
++    {
++        return true;
++    }
++
++    if (detailCount < minDescriptionItems || records.empty() ||
++        records.size() % detailCount != 0)
++    {
++        return false;
++    }
++
++    descriptions.clear();
++    for (size_t offset = 0; offset < records.size(); offset += detailCount)
++    {
++        if (!isValidDescription(records, offset, detailCount))
++        {
++            return false;
++        }
++
++        const std::span<const uint8_t> nameData =
++            records[offset + nameItem].data;
++        const auto nameEnd =
++            std::find(nameData.begin(), nameData.end(), uint8_t{0});
++
++        const uint16_t categoryLength = readLe<uint16_t>(
++            records[offset + categoryLengthItem]
++                .data.first<sizeof(uint16_t)>());
++        const uint32_t version = readLe<uint32_t>(
++            records[offset + versionItem].data.first<sizeof(uint32_t)>());
++
++        const std::span<const uint8_t> categoryIdData =
++            records[offset + categoryIdItem].data;
++        const auto categoryId = static_cast<uint16_t>(
++            categoryIdData.size() == 1
++                ? categoryIdData[0]
++                : readLe<uint16_t>(categoryIdData.first<sizeof(uint16_t)>()));
++
++        descriptions.push_back(CategoryDescription{
++            .categoryId = categoryId,
++            .elementCount = records[offset + elementCountItem].data[0],
++            .instanceCount = records[offset + instanceCountItem].data[0],
++            .name = std::string(nameData.begin(), nameEnd),
++            .categoryLength = categoryLength,
++            .version = version,
++            .dynamicTags = detailCount > dynamicTagsItem &&
++                           records[offset + dynamicTagsItem].data[0] != 0,
++        });
++    }
++
++    return true;
++}
++
++std::optional<std::vector<uint8_t>> encodeCategoryTagsRequest(
++    uint8_t categoryIndex)
++{
++    const std::array<Parameter, 1> parameters{{{1, categoryIndex}}};
++    const std::optional<std::vector<uint8_t>> payload =
++        encodeParameters(parameters);
++    if (!payload)
++    {
++        return std::nullopt;
++    }
++    return encodeRequestMessage(
++        static_cast<uint8_t>(Command::retrieveCategoryTags), *payload);
++}
++
++bool decodeCategoryTagsResponse(std::span<const uint8_t> buf,
++                                CompletionCode& completionCode,
++                                std::vector<uint32_t>& uniqueIds)
++{
++    std::vector<Record> records;
++    if (!decodeResponseMessage(
++            buf, static_cast<uint8_t>(Command::retrieveCategoryTags),
++            completionCode, records))
++    {
++        return false;
++    }
++
++    if (completionCode != CompletionCode::success)
++    {
++        return true;
++    }
++
++    if (records.size() != 1 || !isValidRecord(records[0], 0) ||
++        records[0].data.size() % sizeof(uint32_t) != 0)
++    {
++        return false;
++    }
++
++    uniqueIds.clear();
++    uniqueIds.resize(records[0].data.size() / sizeof(uint32_t));
++
++    std::span<const uint8_t> data = records[0].data;
++    for (uint32_t& uniqueId : uniqueIds)
++    {
++        uniqueId = readLe<uint32_t>(data.first<sizeof(uint32_t)>());
++        data = data.subspan(sizeof(uint32_t));
++    }
++
++    return true;
++}
++
++std::optional<std::vector<uint8_t>> encodeOpenTelemetryDataRequest()
++{
++    // CATEGORY_MASK is optional and omitting it locks every category.
++    return encodeRequestMessage(
++        static_cast<uint8_t>(Command::openTelemetryData), {});
++}
++
++bool decodeOpenTelemetryDataResponse(std::span<const uint8_t> buf,
++                                     CompletionCode& completionCode)
++{
++    return decodeEmptyResponse(
++        buf, static_cast<uint8_t>(Command::openTelemetryData), completionCode);
++}
++
++std::optional<std::vector<uint8_t>> encodeCloseTelemetryDataRequest()
++{
++    return encodeRequestMessage(
++        static_cast<uint8_t>(Command::closeTelemetryData), {});
++}
++
++bool decodeCloseTelemetryDataResponse(std::span<const uint8_t> buf,
++                                      CompletionCode& completionCode)
++{
++    return decodeEmptyResponse(
++        buf, static_cast<uint8_t>(Command::closeTelemetryData), completionCode);
++}
++
++std::optional<std::vector<uint8_t>> encodeTelemetryDataRequest(
++    uint8_t categoryIndex, bool byElement, uint8_t instanceIndex,
++    uint8_t elementIndex, uint16_t count)
++{
++    const std::array<Parameter, 5> parameters{{
++        {1, categoryIndex},
++        {1, static_cast<uint16_t>(byElement ? 1 : 0)},
++        {1, instanceIndex},
++        {1, elementIndex},
++        {2, count},
++    }};
++
++    const std::optional<std::vector<uint8_t>> payload =
++        encodeParameters(parameters);
++    if (!payload)
++    {
++        return std::nullopt;
++    }
++    return encodeRequestMessage(
++        static_cast<uint8_t>(Command::retrieveTelemetryData), *payload);
++}
++
++bool decodeTelemetryDataResponse(std::span<const uint8_t> buf,
++                                 CompletionCode& completionCode,
++                                 std::vector<uint8_t>& telemetryData)
++{
++    std::vector<Record> records;
++    if (!decodeResponseMessage(
++            buf, static_cast<uint8_t>(Command::retrieveTelemetryData),
++            completionCode, records))
++    {
++        return false;
++    }
++
++    if (completionCode != CompletionCode::success)
++    {
++        return true;
++    }
++
++    if (records.size() != 1 || !isValidRecord(records[0], 0))
++    {
++        return false;
++    }
++
++    telemetryData.assign(records[0].data.begin(), records[0].data.end());
++    return true;
++}
++
++} // namespace ocp::bulk
+diff --git a/src/amd-bulk-telemetry/BulkTelemetryCommands.hpp b/src/amd-bulk-telemetry/BulkTelemetryCommands.hpp
+new file mode 100644
+index 0000000..fca87a4
+--- /dev/null
++++ b/src/amd-bulk-telemetry/BulkTelemetryCommands.hpp
+@@ -0,0 +1,87 @@
++/*
++ * SPDX-FileCopyrightText: Copyright OpenBMC Authors
++ * SPDX-License-Identifier: Apache-2.0
++ */
++
++#pragma once
++
++#include "OcpVdmIana.hpp"
++
++#include <cstdint>
++#include <optional>
++#include <span>
++#include <string>
++#include <vector>
++
++namespace ocp::bulk
++{
++
++enum class Command : uint8_t
++{
++    getVendorMessageTypeVersion = 0x01,
++    retrieveCategoryInformation = 0x10,
++    retrieveCategoryDescription = 0x11,
++    retrieveCategoryTags = 0x12,
++    openTelemetryData = 0x13,
++    closeTelemetryData = 0x14,
++    retrieveTelemetryData = 0x20,
++};
++
++struct CategoryInformation
++{
++    uint8_t categoryCount;
++    uint8_t categoryDetailCount;
++    uint16_t maxTransferLength;
++    bool hasDynamicTags;
++};
++
++struct CategoryDescription
++{
++    uint16_t categoryId;
++    uint8_t elementCount;
++    uint8_t instanceCount;
++    std::string name;
++    uint16_t categoryLength;
++    uint32_t version;
++    bool dynamicTags;
++};
++
++std::optional<std::vector<uint8_t>> encodeGetVersionRequest();
++bool decodeGetVersionResponse(std::span<const uint8_t> buf,
++                              CompletionCode& completionCode,
++                              uint32_t& version);
++
++std::optional<std::vector<uint8_t>> encodeCategoryInformationRequest();
++bool decodeCategoryInformationResponse(std::span<const uint8_t> buf,
++                                       CompletionCode& completionCode,
++                                       CategoryInformation& info);
++
++std::optional<std::vector<uint8_t>> encodeCategoryDescriptionRequest(
++    uint8_t categoryIndex);
++bool decodeCategoryDescriptionResponse(
++    std::span<const uint8_t> buf, uint8_t detailCount,
++    CompletionCode& completionCode,
++    std::vector<CategoryDescription>& descriptions);
++
++std::optional<std::vector<uint8_t>> encodeCategoryTagsRequest(
++    uint8_t categoryIndex);
++bool decodeCategoryTagsResponse(std::span<const uint8_t> buf,
++                                CompletionCode& completionCode,
++                                std::vector<uint32_t>& uniqueIds);
++
++std::optional<std::vector<uint8_t>> encodeOpenTelemetryDataRequest();
++bool decodeOpenTelemetryDataResponse(std::span<const uint8_t> buf,
++                                     CompletionCode& completionCode);
++
++std::optional<std::vector<uint8_t>> encodeCloseTelemetryDataRequest();
++bool decodeCloseTelemetryDataResponse(std::span<const uint8_t> buf,
++                                      CompletionCode& completionCode);
++
++std::optional<std::vector<uint8_t>> encodeTelemetryDataRequest(
++    uint8_t categoryIndex, bool byElement, uint8_t instanceIndex,
++    uint8_t elementIndex, uint16_t count);
++bool decodeTelemetryDataResponse(std::span<const uint8_t> buf,
++                                 CompletionCode& completionCode,
++                                 std::vector<uint8_t>& telemetryData);
++
++} // namespace ocp::bulk
+diff --git a/src/amd-bulk-telemetry/meson.build b/src/amd-bulk-telemetry/meson.build
+index dfa5dd8..c29a8cc 100644
+--- a/src/amd-bulk-telemetry/meson.build
++++ b/src/amd-bulk-telemetry/meson.build
+@@ -1,4 +1,5 @@
+ amd_bulk_telemetry_sources = files(
++    'BulkTelemetryCommands.cpp',
+     'BulkTelemetryMessage.cpp',
+     'OcpVdmIana.cpp',
+ )
+diff --git a/src/tests/amd-bulk-telemetry/meson.build b/src/tests/amd-bulk-telemetry/meson.build
+index 78711cb..14f5c07 100644
+--- a/src/tests/amd-bulk-telemetry/meson.build
++++ b/src/tests/amd-bulk-telemetry/meson.build
+@@ -4,8 +4,10 @@ test(
+     'AmdBulkTelemetry',
+     executable(
+         'test_AmdBulkTelemetry',
++        'test_BulkTelemetryCommands.cpp',
+         'test_BulkTelemetryMessage.cpp',
+         files(
++            amd_bulk_telemetry_dir / 'BulkTelemetryCommands.cpp',
+             amd_bulk_telemetry_dir / 'BulkTelemetryMessage.cpp',
+             amd_bulk_telemetry_dir / 'OcpVdmIana.cpp',
+         ),
+diff --git a/src/tests/amd-bulk-telemetry/test_BulkTelemetryCommands.cpp b/src/tests/amd-bulk-telemetry/test_BulkTelemetryCommands.cpp
+new file mode 100644
+index 0000000..72eaef7
+--- /dev/null
++++ b/src/tests/amd-bulk-telemetry/test_BulkTelemetryCommands.cpp
+@@ -0,0 +1,379 @@
++/*
++ * SPDX-FileCopyrightText: Copyright OpenBMC Authors
++ * SPDX-License-Identifier: Apache-2.0
++ */
++
++#include "BulkTelemetryCommands.hpp"
++#include "OcpVdmIana.hpp"
++
++#include <algorithm>
++#include <array>
++#include <bit>
++#include <cstdint>
++#include <optional>
++#include <span>
++#include <string_view>
++#include <vector>
++
++#include <gtest/gtest.h>
++
++namespace ocp::bulk
++{
++namespace
++{
++
++constexpr std::array<uint8_t, messageHeaderSize> responseHeaderBytes{
++    0x00, 0x00, 0xA6, 0x7F, 0x03, 0x89, 0x01};
++
++void append(std::vector<uint8_t>& buf, std::span<const uint8_t> bytes)
++{
++    buf.insert(buf.end(), bytes.begin(), bytes.end());
++}
++
++// Compact record: the data size is a power of two encoded in the flags.
++std::vector<uint8_t> compactRecord(uint8_t tag, std::span<const uint8_t> data)
++{
++    std::vector<uint8_t> record{
++        tag, static_cast<uint8_t>((std::countr_zero(data.size()) << 1) | 1)};
++    append(record, data);
++    return record;
++}
++
++// ByteLength record: the data size follows the flags explicitly.
++std::vector<uint8_t> byteLengthRecord(uint8_t tag,
++                                      std::span<const uint8_t> data)
++{
++    std::vector<uint8_t> record{tag, 0x81, static_cast<uint8_t>(data.size()),
++                                static_cast<uint8_t>(data.size() >> 8)};
++    append(record, data);
++    return record;
++}
++
++std::vector<uint8_t> makeResponse(Command command, CompletionCode code,
++                                  uint16_t recordCount,
++                                  std::span<const uint8_t> records)
++{
++    std::vector<uint8_t> buf(responseHeaderBytes.begin(),
++                             responseHeaderBytes.end());
++    buf.push_back(static_cast<uint8_t>(command));
++    buf.push_back(static_cast<uint8_t>(code));
++    buf.push_back(static_cast<uint8_t>(recordCount));
++    buf.push_back(static_cast<uint8_t>(recordCount >> 8));
++    append(buf, records);
++    return buf;
++}
++
++std::vector<uint8_t> informationRecords(bool withDynamicTags)
++{
++    constexpr std::array<uint8_t, 1> categoryCount{2};
++    constexpr std::array<uint8_t, 1> detailCount{7};
++    constexpr std::array<uint8_t, 2> maxTransferLength{0x00, 0x10};
++    constexpr std::array<uint8_t, 1> dynamicTags{1};
++
++    std::vector<uint8_t> records;
++    append(records, compactRecord(0, categoryCount));
++    append(records, compactRecord(1, detailCount));
++    append(records, compactRecord(2, maxTransferLength));
++    if (withDynamicTags)
++    {
++        append(records, compactRecord(3, dynamicTags));
++    }
++    return records;
++}
++
++// Tags keep counting up across categories, so the first tag is a parameter.
++std::vector<uint8_t> descriptionRecords(
++    uint8_t firstTag, uint16_t categoryId, std::string_view name,
++    uint8_t categoryLength, bool withDynamicTags)
++{
++    std::array<uint8_t, 64> nameBytes{};
++    std::ranges::copy(name, nameBytes.begin());
++
++    const std::array<uint8_t, 2> id{static_cast<uint8_t>(categoryId),
++                                    static_cast<uint8_t>(categoryId >> 8)};
++    const std::array<uint8_t, 1> elementCount{4};
++    const std::array<uint8_t, 1> instanceCount{1};
++    const std::array<uint8_t, 2> length{categoryLength, 0x00};
++    constexpr std::array<uint8_t, 4> version{0x00, 0x00, 0x00, 0x01};
++    constexpr std::array<uint8_t, 1> dynamicTags{1};
++
++    std::vector<uint8_t> records;
++    append(records, compactRecord(firstTag, id));
++    append(records, compactRecord(firstTag + 1, elementCount));
++    append(records, compactRecord(firstTag + 2, instanceCount));
++    append(records, compactRecord(firstTag + 3, nameBytes));
++    append(records, compactRecord(firstTag + 4, length));
++    append(records, compactRecord(firstTag + 5, version));
++    if (withDynamicTags)
++    {
++        append(records, compactRecord(firstTag + 6, dynamicTags));
++    }
++    return records;
++}
++
++TEST(BulkTelemetryCommands, EncodesVersionRequest)
++{
++    const auto request = encodeGetVersionRequest();
++    EXPECT_EQ(request, std::optional(std::vector<uint8_t>{
++                           0x00, 0x00, 0xA6, 0x7F, 0x80, 0x89, 0x01, 0x01, 0x00,
++                           0x00, 0x00}));
++}
++
++TEST(BulkTelemetryCommands, DecodesVersionResponse)
++{
++    constexpr std::array<uint8_t, 4> versionBytes{0x00, 0x00, 0x00, 0x01};
++    const auto buf = makeResponse(Command::getVendorMessageTypeVersion,
++                                  CompletionCode::success, 1,
++                                  compactRecord(0, versionBytes));
++
++    CompletionCode completionCode = CompletionCode::error;
++    uint32_t version = 0;
++    ASSERT_TRUE(decodeGetVersionResponse(buf, completionCode, version));
++    EXPECT_EQ(completionCode, CompletionCode::success);
++    EXPECT_EQ(version, 0x01000000U);
++}
++
++TEST(BulkTelemetryCommands, RejectsVersionResponseWithWrongLength)
++{
++    constexpr std::array<uint8_t, 2> versionBytes{0x00, 0x01};
++    const auto buf = makeResponse(Command::getVendorMessageTypeVersion,
++                                  CompletionCode::success, 1,
++                                  compactRecord(0, versionBytes));
++
++    CompletionCode completionCode = CompletionCode::error;
++    uint32_t version = 0;
++    EXPECT_FALSE(decodeGetVersionResponse(buf, completionCode, version));
++}
++
++TEST(BulkTelemetryCommands, ReportsUnsuccessfulCompletionCode)
++{
++    const auto buf = makeResponse(Command::getVendorMessageTypeVersion,
++                                  CompletionCode::errNotReady, 0, {});
++
++    CompletionCode completionCode = CompletionCode::success;
++    uint32_t version = 0;
++    EXPECT_TRUE(decodeGetVersionResponse(buf, completionCode, version));
++    EXPECT_EQ(completionCode, CompletionCode::errNotReady);
++    EXPECT_EQ(version, 0U);
++}
++
++TEST(BulkTelemetryCommands, DecodesCategoryInformation)
++{
++    const auto buf =
++        makeResponse(Command::retrieveCategoryInformation,
++                     CompletionCode::success, 4, informationRecords(true));
++
++    CompletionCode completionCode = CompletionCode::error;
++    CategoryInformation info{};
++    ASSERT_TRUE(decodeCategoryInformationResponse(buf, completionCode, info));
++    EXPECT_EQ(info.categoryCount, 2);
++    EXPECT_EQ(info.categoryDetailCount, 7);
++    EXPECT_EQ(info.maxTransferLength, 4096);
++    EXPECT_TRUE(info.hasDynamicTags);
++}
++
++TEST(BulkTelemetryCommands, DecodesCategoryInformationWithoutDynamicTags)
++{
++    const auto buf =
++        makeResponse(Command::retrieveCategoryInformation,
++                     CompletionCode::success, 3, informationRecords(false));
++
++    CompletionCode completionCode = CompletionCode::error;
++    CategoryInformation info{};
++    ASSERT_TRUE(decodeCategoryInformationResponse(buf, completionCode, info));
++    EXPECT_EQ(info.maxTransferLength, 4096);
++    EXPECT_FALSE(info.hasDynamicTags);
++}
++
++TEST(BulkTelemetryCommands, RejectsCategoryInformationWithMissingRecords)
++{
++    std::vector<uint8_t> records = informationRecords(false);
++    records.resize(records.size() - 4); // Drop MAX_TRANSFER_LENGTH.
++    const auto buf = makeResponse(Command::retrieveCategoryInformation,
++                                  CompletionCode::success, 2, records);
++
++    CompletionCode completionCode = CompletionCode::error;
++    CategoryInformation info{};
++    EXPECT_FALSE(decodeCategoryInformationResponse(buf, completionCode, info));
++}
++
++TEST(BulkTelemetryCommands, RejectsCategoryInformationWithUnexpectedTag)
++{
++    std::vector<uint8_t> records = informationRecords(false);
++    records[6] = 9; // Tag of the MAX_TRANSFER_LENGTH record.
++    const auto buf = makeResponse(Command::retrieveCategoryInformation,
++                                  CompletionCode::success, 3, records);
++
++    CompletionCode completionCode = CompletionCode::error;
++    CategoryInformation info{};
++    EXPECT_FALSE(decodeCategoryInformationResponse(buf, completionCode, info));
++}
++
++TEST(BulkTelemetryCommands, EncodesCategoryDescriptionRequest)
++{
++    const auto request = encodeCategoryDescriptionRequest(1);
++    EXPECT_EQ(request, std::optional(std::vector<uint8_t>{
++                           0x00, 0x00, 0xA6, 0x7F, 0x80, 0x89, 0x01, 0x11, 0x00,
++                           0x03, 0x00, 0x00, 0x01, 0x01}));
++}
++
++TEST(BulkTelemetryCommands, DecodesCategoryDescriptions)
++{
++    std::vector<uint8_t> records =
++        descriptionRecords(0, 0x1014, "MAC", 8, true);
++    append(records, descriptionRecords(7, 0x1010, "PHY", 4, true));
++    const auto buf = makeResponse(Command::retrieveCategoryDescription,
++                                  CompletionCode::success, 14, records);
++
++    CompletionCode completionCode = CompletionCode::error;
++    std::vector<CategoryDescription> descriptions;
++    ASSERT_TRUE(decodeCategoryDescriptionResponse(buf, 7, completionCode,
++                                                  descriptions));
++    ASSERT_EQ(descriptions.size(), 2U);
++    EXPECT_EQ(descriptions[0].categoryId, 0x1014);
++    EXPECT_EQ(descriptions[0].elementCount, 4);
++    EXPECT_EQ(descriptions[0].instanceCount, 1);
++    EXPECT_EQ(descriptions[0].name, "MAC");
++    EXPECT_EQ(descriptions[0].categoryLength, 8);
++    EXPECT_EQ(descriptions[0].version, 0x01000000U);
++    EXPECT_TRUE(descriptions[0].dynamicTags);
++    EXPECT_EQ(descriptions[1].name, "PHY");
++    EXPECT_EQ(descriptions[1].categoryLength, 4);
++}
++
++TEST(BulkTelemetryCommands, IgnoresUnknownCategoryDescriptionItems)
++{
++    constexpr std::array<uint8_t, 1> unknown{4};
++    std::vector<uint8_t> records =
++        descriptionRecords(0, 0x1014, "MAC", 8, true);
++    append(records, compactRecord(7, unknown));
++    const auto buf = makeResponse(Command::retrieveCategoryDescription,
++                                  CompletionCode::success, 8, records);
++
++    CompletionCode completionCode = CompletionCode::error;
++    std::vector<CategoryDescription> descriptions;
++    ASSERT_TRUE(decodeCategoryDescriptionResponse(buf, 8, completionCode,
++                                                  descriptions));
++    ASSERT_EQ(descriptions.size(), 1U);
++    EXPECT_EQ(descriptions[0].categoryId, 0x1014);
++    EXPECT_TRUE(descriptions[0].dynamicTags);
++}
++
++// The SuC numbers its categories in one byte, the ASIC in two.
++TEST(BulkTelemetryCommands, DecodesSingleByteCategoryId)
++{
++    std::array<uint8_t, 64> nameBytes{};
++    std::ranges::copy(std::string_view{"OSFP Transceiver Stats"},
++                      nameBytes.begin());
++    constexpr std::array<uint8_t, 1> id{1};
++    constexpr std::array<uint8_t, 1> elementCount{1};
++    constexpr std::array<uint8_t, 1> instanceCount{1};
++    constexpr std::array<uint8_t, 2> length{0x6C, 0x03};
++    constexpr std::array<uint8_t, 4> version{0x02, 0x00, 0x00, 0x00};
++    constexpr std::array<uint8_t, 1> dynamicTags{0};
++
++    std::vector<uint8_t> records;
++    append(records, compactRecord(0, id));
++    append(records, compactRecord(1, elementCount));
++    append(records, compactRecord(2, instanceCount));
++    append(records, compactRecord(3, nameBytes));
++    append(records, compactRecord(4, length));
++    append(records, compactRecord(5, version));
++    append(records, compactRecord(6, dynamicTags));
++    const auto buf = makeResponse(Command::retrieveCategoryDescription,
++                                  CompletionCode::success, 7, records);
++
++    CompletionCode completionCode = CompletionCode::error;
++    std::vector<CategoryDescription> descriptions;
++    ASSERT_TRUE(decodeCategoryDescriptionResponse(buf, 7, completionCode,
++                                                  descriptions));
++    ASSERT_EQ(descriptions.size(), 1U);
++    EXPECT_EQ(descriptions[0].categoryId, 1);
++    EXPECT_EQ(descriptions[0].categoryLength, 876);
++    EXPECT_FALSE(descriptions[0].dynamicTags);
++}
++
++TEST(BulkTelemetryCommands, RejectsPartialCategoryDescription)
++{
++    const std::vector<uint8_t> records =
++        descriptionRecords(0, 0x1014, "MAC", 8, false);
++    const auto buf = makeResponse(Command::retrieveCategoryDescription,
++                                  CompletionCode::success, 6, records);
++
++    CompletionCode completionCode = CompletionCode::error;
++    std::vector<CategoryDescription> descriptions;
++    EXPECT_FALSE(decodeCategoryDescriptionResponse(buf, 7, completionCode,
++                                                   descriptions));
++}
++
++TEST(BulkTelemetryCommands, DecodesCategoryTags)
++{
++    constexpr std::array<uint8_t, 8> tagBytes{0x00, 0x00, 0x01, 0x00,
++                                              0x02, 0x00, 0x01, 0x00};
++    const auto buf =
++        makeResponse(Command::retrieveCategoryTags, CompletionCode::success, 1,
++                     byteLengthRecord(0, tagBytes));
++
++    CompletionCode completionCode = CompletionCode::error;
++    std::vector<uint32_t> uniqueIds;
++    ASSERT_TRUE(decodeCategoryTagsResponse(buf, completionCode, uniqueIds));
++    EXPECT_EQ(uniqueIds, (std::vector<uint32_t>{0x00010000, 0x00010002}));
++}
++
++TEST(BulkTelemetryCommands, RejectsCategoryTagsWithPartialUniqueId)
++{
++    constexpr std::array<uint8_t, 6> tagBytes{0x00, 0x00, 0x01,
++                                              0x00, 0x02, 0x00};
++    const auto buf =
++        makeResponse(Command::retrieveCategoryTags, CompletionCode::success, 1,
++                     byteLengthRecord(0, tagBytes));
++
++    CompletionCode completionCode = CompletionCode::error;
++    std::vector<uint32_t> uniqueIds;
++    EXPECT_FALSE(decodeCategoryTagsResponse(buf, completionCode, uniqueIds));
++}
++
++TEST(BulkTelemetryCommands, EncodesTelemetryDataRequest)
++{
++    const auto request = encodeTelemetryDataRequest(1, false, 0, 0, 2);
++    EXPECT_EQ(request,
++              std::optional(std::vector<uint8_t>{
++                  0x00, 0x00, 0xA6, 0x7F, 0x80, 0x89, 0x01, 0x20, 0x00,
++                  0x10, 0x00, 0x00, 0x01, 0x01, 0x01, 0x01, 0x00, 0x02,
++                  0x01, 0x00, 0x03, 0x01, 0x00, 0x04, 0x03, 0x02, 0x00}));
++}
++
++TEST(BulkTelemetryCommands, DecodesTelemetryData)
++{
++    constexpr std::array<uint8_t, 8> dataBytes{0x23, 0x10, 0x00, 0x00,
++                                               0x00, 0x00, 0x00, 0x00};
++    const auto buf =
++        makeResponse(Command::retrieveTelemetryData, CompletionCode::success, 1,
++                     byteLengthRecord(0, dataBytes));
++
++    CompletionCode completionCode = CompletionCode::error;
++    std::vector<uint8_t> telemetryData;
++    ASSERT_TRUE(
++        decodeTelemetryDataResponse(buf, completionCode, telemetryData));
++    EXPECT_EQ(telemetryData,
++              std::vector<uint8_t>(dataBytes.begin(), dataBytes.end()));
++}
++
++TEST(BulkTelemetryCommands, DecodesOpenAndCloseResponses)
++{
++    CompletionCode completionCode = CompletionCode::error;
++    EXPECT_TRUE(decodeOpenTelemetryDataResponse(
++        makeResponse(Command::openTelemetryData, CompletionCode::success, 0,
++                     {}),
++        completionCode));
++    EXPECT_EQ(completionCode, CompletionCode::success);
++
++    EXPECT_TRUE(decodeCloseTelemetryDataResponse(
++        makeResponse(Command::closeTelemetryData, CompletionCode::errBusy, 0,
++                     {}),
++        completionCode));
++    EXPECT_EQ(completionCode, CompletionCode::errBusy);
++}
++
++} // namespace
++} // namespace ocp::bulk
+-- 
+2.34.1
+

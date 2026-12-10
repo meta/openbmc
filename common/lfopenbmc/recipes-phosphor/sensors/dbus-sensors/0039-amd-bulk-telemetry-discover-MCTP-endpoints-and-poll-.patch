@@ -1,0 +1,1821 @@
+From ba5a3c662e09c6ae6d2e89f24ca5692cca115774 Mon Sep 17 00:00:00 2001
+From: Andy Chung <Andy.Chung@amd.com>
+Date: Thu, 15 Oct 2026 09:57:03 +0800
+Subject: [PATCH] amd-bulk-telemetry: discover MCTP endpoints and poll
+ telemetry data
+
+Create a polling session for each MCTP endpoint that supports
+vendor-defined messages and responds successfully to the OCP bulk
+telemetry version command, then poll its telemetry periodically.
+
+A device is added when mctpd publishes an endpoint, both for the
+endpoint itself and for the EIDs in the bridge pool behind it, and is
+dropped when mctpd stops publishing that endpoint. The endpoint UUID
+carries the NIC serial number, so it can be matched to an Entity
+Manager board; a bridge and the EIDs behind it are one NIC and share
+one network adapter object.
+
+Tested: with multiple AINICs, the service finds every bridge and the
+ASIC behind it and reads both category lists:
+'''
+    Found OCP VDM IANA endpoint with EID 11
+    EID 11: bulk telemetry version 1.1.0.0
+    Found bridged endpoint with EID 12
+    EID 11: 2 categories, detail count 7, max transfer 2048
+    EID 12: bulk telemetry version 1.1.0.0
+    EID 12: 11 categories, detail count 8, max transfer 2048
+'''
+
+Upstream-Status: Submitted [https://gerrit.openbmc.org/c/openbmc/dbus-sensors/+/96481]
+
+Change-Id: I207173f0924b4df0ecb9d1f1696ed2086183a358
+Signed-off-by: Andy Chung <Andy.Chung@amd.com>
+---
+ src/amd-bulk-telemetry/AmdBulkDevice.cpp     | 295 ++++++++++++
+ src/amd-bulk-telemetry/AmdBulkDevice.hpp     |  74 +++
+ src/amd-bulk-telemetry/AmdBulkSensorMain.cpp |  12 +
+ src/amd-bulk-telemetry/MctpDiscovery.cpp     | 475 +++++++++++++++++++
+ src/amd-bulk-telemetry/MctpDiscovery.hpp     |  97 ++++
+ src/amd-bulk-telemetry/NetworkAdapter.cpp    | 448 +++++++++++++++++
+ src/amd-bulk-telemetry/NetworkAdapter.hpp    | 277 +++++++++++
+ src/amd-bulk-telemetry/meson.build           |  13 +-
+ 8 files changed, 1690 insertions(+), 1 deletion(-)
+ create mode 100644 src/amd-bulk-telemetry/AmdBulkDevice.cpp
+ create mode 100644 src/amd-bulk-telemetry/AmdBulkDevice.hpp
+ create mode 100644 src/amd-bulk-telemetry/MctpDiscovery.cpp
+ create mode 100644 src/amd-bulk-telemetry/MctpDiscovery.hpp
+ create mode 100644 src/amd-bulk-telemetry/NetworkAdapter.cpp
+ create mode 100644 src/amd-bulk-telemetry/NetworkAdapter.hpp
+
+diff --git a/src/amd-bulk-telemetry/AmdBulkDevice.cpp b/src/amd-bulk-telemetry/AmdBulkDevice.cpp
+new file mode 100644
+index 0000000..5abeb18
+--- /dev/null
++++ b/src/amd-bulk-telemetry/AmdBulkDevice.cpp
+@@ -0,0 +1,295 @@
++/*
++ * SPDX-FileCopyrightText: Copyright OpenBMC Authors
++ * SPDX-License-Identifier: Apache-2.0
++ */
++
++#include "AmdBulkDevice.hpp"
++
++#include "BulkTelemetryCommands.hpp"
++#include "NetworkAdapter.hpp"
++#include "OcpVdmIana.hpp"
++
++#include <MctpAsyncRequester.hpp>
++#include <phosphor-logging/lg2.hpp>
++#include <sdbusplus/async/context.hpp>
++#include <sdbusplus/async/task.hpp>
++#include <sdbusplus/async/timer.hpp>
++
++#include <chrono>
++#include <cstddef>
++#include <cstdint>
++#include <format>
++#include <memory>
++#include <optional>
++#include <string_view>
++#include <system_error>
++#include <utility>
++#include <vector>
++
++namespace ocp::bulk
++{
++
++AmdBulkDevice::AmdBulkDevice(sdbusplus::async::context& ctx,
++                             mctp::AsyncRequester& requester, uint8_t eid,
++                             std::shared_ptr<NetworkAdapter> adapter,
++                             std::chrono::milliseconds pollInterval) :
++    ctx(ctx), requester(requester), eid(eid), adapter(std::move(adapter)),
++    pollInterval(pollInterval)
++{}
++
++void AmdBulkDevice::stop()
++{
++    stopped = true;
++    // run() may sit in a sleep_for that cannot be cancelled, so drop the
++    // adapter and its D-Bus objects now instead of when it wakes up.
++    adapter.reset();
++}
++
++auto AmdBulkDevice::run() -> sdbusplus::async::task<>
++{
++    // Keep this object alive; discovery lets go of it in stop().
++    auto self = shared_from_this();
++
++    while (!stopped)
++    {
++        // A device that is still booting answers errNotReady, so keep
++        // retrying instead of giving up.
++        if (co_await discoverCategories())
++        {
++            // A reset wipes what discovery learned, so start over when
++            // polling stops working.
++            while (!stopped && co_await pollOnce())
++            {
++                co_await sdbusplus::async::sleep_for(ctx, pollInterval);
++            }
++        }
++
++        if (!stopped)
++        {
++            co_await sdbusplus::async::sleep_for(ctx, pollInterval);
++        }
++    }
++}
++
++auto AmdBulkDevice::sendRecv(std::optional<std::vector<uint8_t>> request,
++                             std::string_view operation)
++    -> sdbusplus::async::task<std::optional<std::vector<uint8_t>>>
++{
++    if (!request)
++    {
++        lg2::error("EID {EID}: failed to encode {OP} request", "EID", eid, "OP",
++                   operation);
++        co_return std::nullopt;
++    }
++
++    auto response = co_await requester.sendRecvMsg(eid, *request);
++    if (!response)
++    {
++        lg2::error("EID {EID}: {OP} failed: {MSG}", "EID", eid, "OP", operation,
++                   "MSG", std::make_error_code(response.error()).message());
++        co_return std::nullopt;
++    }
++
++    co_return std::move(*response);
++}
++
++auto AmdBulkDevice::discoverCategories() -> sdbusplus::async::task<bool>
++{
++    categories.clear();
++
++    auto response = co_await sendRecv(encodeGetVersionRequest(), "get version");
++    if (!response)
++    {
++        co_return false;
++    }
++
++    CompletionCode code{};
++    uint32_t version = 0;
++    if (!decodeGetVersionResponse(*response, code, version))
++    {
++        // Every vendor shares the IANA message type, so a reply that is not
++        // ours means the endpoint is not ours either.
++        lg2::info("EID {EID}: not a bulk telemetry endpoint", "EID", eid);
++        stopped = true;
++        co_return false;
++    }
++
++    if (code != CompletionCode::success)
++    {
++        if (code != CompletionCode::errNotReady &&
++            code != CompletionCode::errBusy)
++        {
++            lg2::info("EID {EID}: bulk telemetry unsupported, cc={CC}", "EID",
++                      eid, "CC", static_cast<unsigned>(code));
++            stopped = true;
++        }
++        co_return false;
++    }
++
++    lg2::info("EID {EID}: bulk telemetry version {VER}", "EID", eid, "VER",
++              std::format("{}.{}.{}.{}", version >> 24U,
++                          (version >> 16U) & 0xFFU, (version >> 8U) & 0xFFU,
++                          version & 0xFFU));
++
++    response = co_await sendRecv(encodeCategoryInformationRequest(),
++                                 "category information");
++    if (!response)
++    {
++        co_return false;
++    }
++
++    if (!decodeCategoryInformationResponse(*response, code, categoryInfo) ||
++        code != CompletionCode::success)
++    {
++        lg2::error("EID {EID}: category information rejected, cc={CC}", "EID",
++                   eid, "CC", static_cast<unsigned>(code));
++        co_return false;
++    }
++
++    lg2::info("EID {EID}: {COUNT} categories, detail count {DETAIL}, "
++              "max transfer {MAX}",
++              "EID", eid, "COUNT", categoryInfo.categoryCount, "DETAIL",
++              categoryInfo.categoryDetailCount, "MAX",
++              categoryInfo.maxTransferLength);
++
++    for (uint8_t index = 0; index < categoryInfo.categoryCount; ++index)
++    {
++        response = co_await sendRecv(encodeCategoryDescriptionRequest(index),
++                                     "description");
++        if (!response)
++        {
++            co_return false;
++        }
++
++        std::vector<CategoryDescription> descriptions;
++        if (!decodeCategoryDescriptionResponse(*response,
++                                               categoryInfo.categoryDetailCount,
++                                               code, descriptions) ||
++            code != CompletionCode::success || descriptions.empty())
++        {
++            lg2::error("EID {EID}: description {IDX} rejected, cc={CC}", "EID",
++                       eid, "IDX", index, "CC", static_cast<unsigned>(code));
++            co_return false;
++        }
++
++        const CategoryDescription& description = descriptions.front();
++        lg2::debug("EID {EID}: category {IDX} '{NAME}' id={ID} "
++                   "elements={ELEM} instances={INST} length={LEN}",
++                   "EID", eid, "IDX", index, "NAME", description.name, "ID",
++                   description.categoryId, "ELEM", description.elementCount,
++                   "INST", description.instanceCount, "LEN",
++                   description.categoryLength);
++
++        categories.push_back(
++            Category{.description = description, .uniqueIds = {}});
++    }
++
++    for (size_t index = 0; index < categories.size(); ++index)
++    {
++        response = co_await sendRecv(
++            encodeCategoryTagsRequest(static_cast<uint8_t>(index)), "tags");
++        if (!response)
++        {
++            co_return false;
++        }
++
++        std::vector<uint32_t> uniqueIds;
++        if (!decodeCategoryTagsResponse(*response, code, uniqueIds) ||
++            code != CompletionCode::success)
++        {
++            lg2::error("EID {EID}: tags {IDX} rejected, cc={CC}", "EID", eid,
++                       "IDX", index, "CC", static_cast<unsigned>(code));
++            co_return false;
++        }
++
++        lg2::debug("EID {EID}: category {IDX} has {COUNT} tags", "EID", eid,
++                   "IDX", index, "COUNT", uniqueIds.size());
++
++        categories[index].uniqueIds = std::move(uniqueIds);
++    }
++
++    co_return true;
++}
++
++auto AmdBulkDevice::pollOnce() -> sdbusplus::async::task<bool>
++{
++    auto response =
++        co_await sendRecv(encodeOpenTelemetryDataRequest(), "open telemetry");
++    if (!response)
++    {
++        co_return false;
++    }
++
++    CompletionCode code{};
++    if (!decodeOpenTelemetryDataResponse(*response, code) ||
++        code != CompletionCode::success)
++    {
++        lg2::error("EID {EID}: open telemetry cc={CC}", "EID", eid, "CC",
++                   static_cast<unsigned>(code));
++        co_return false;
++    }
++
++    bool success = true;
++    for (size_t index = 0; index < categories.size() && !stopped; ++index)
++    {
++        if (!co_await readCategory(index))
++        {
++            success = false;
++            break;
++        }
++    }
++
++    if (stopped)
++    {
++        co_return true;
++    }
++
++    response =
++        co_await sendRecv(encodeCloseTelemetryDataRequest(), "close telemetry");
++    if (response && (!decodeCloseTelemetryDataResponse(*response, code) ||
++                     code != CompletionCode::success))
++    {
++        lg2::error("EID {EID}: close telemetry cc={CC}", "EID", eid, "CC",
++                   static_cast<unsigned>(code));
++    }
++
++    // A failed read may mean the device was reset, so let run() rediscover
++    // the categories.
++    co_return success;
++}
++
++auto AmdBulkDevice::readCategory(size_t index) -> sdbusplus::async::task<bool>
++{
++    const size_t instanceCount = categories[index].description.instanceCount;
++
++    for (size_t instance = 0; instance < instanceCount; ++instance)
++    {
++        // The devices only accept one whole instance per request.
++        auto response = co_await sendRecv(
++            encodeTelemetryDataRequest(static_cast<uint8_t>(index), false,
++                                       static_cast<uint8_t>(instance), 0, 1),
++            "telemetry read");
++        if (!response)
++        {
++            co_return false;
++        }
++
++        CompletionCode code{};
++        std::vector<uint8_t> data;
++        if (!decodeTelemetryDataResponse(*response, code, data) ||
++            code != CompletionCode::success)
++        {
++            lg2::error("EID {EID}: telemetry read cc={CC}", "EID", eid, "CC",
++                       static_cast<unsigned>(code));
++            co_return false;
++        }
++
++        lg2::debug("EID {EID}: '{NAME}' instance {INST} -> {BYTES} bytes",
++                   "EID", eid, "NAME", categories[index].description.name,
++                   "INST", instance, "BYTES", data.size());
++    }
++
++    co_return true;
++}
++
++} // namespace ocp::bulk
+diff --git a/src/amd-bulk-telemetry/AmdBulkDevice.hpp b/src/amd-bulk-telemetry/AmdBulkDevice.hpp
+new file mode 100644
+index 0000000..d54f784
+--- /dev/null
++++ b/src/amd-bulk-telemetry/AmdBulkDevice.hpp
+@@ -0,0 +1,74 @@
++/*
++ * SPDX-FileCopyrightText: Copyright OpenBMC Authors
++ * SPDX-License-Identifier: Apache-2.0
++ */
++
++#pragma once
++
++#include "BulkTelemetryCommands.hpp"
++#include "NetworkAdapter.hpp"
++
++#include <MctpAsyncRequester.hpp>
++#include <sdbusplus/async/context.hpp>
++#include <sdbusplus/async/task.hpp>
++
++#include <chrono>
++#include <cstddef>
++#include <cstdint>
++#include <memory>
++#include <optional>
++#include <string_view>
++#include <vector>
++
++namespace ocp::bulk
++{
++
++// Asks one endpoint what data it can report, then polls it for that data.
++class AmdBulkDevice : public std::enable_shared_from_this<AmdBulkDevice>
++{
++  public:
++    AmdBulkDevice(sdbusplus::async::context& ctx,
++                  mctp::AsyncRequester& requester, uint8_t eid,
++                  std::shared_ptr<NetworkAdapter> adapter,
++                  std::chrono::milliseconds pollInterval);
++
++    AmdBulkDevice(const AmdBulkDevice&) = delete;
++    AmdBulkDevice(AmdBulkDevice&&) = delete;
++    AmdBulkDevice& operator=(const AmdBulkDevice&) = delete;
++    AmdBulkDevice& operator=(AmdBulkDevice&&) = delete;
++    ~AmdBulkDevice() = default;
++
++    auto run() -> sdbusplus::async::task<>;
++
++    // The running task keeps this object alive, so it has to be told to stop.
++    void stop();
++
++  private:
++    struct Category
++    {
++        CategoryDescription description;
++        std::vector<uint32_t> uniqueIds;
++    };
++
++    auto sendRecv(std::optional<std::vector<uint8_t>> request,
++                  std::string_view operation)
++        -> sdbusplus::async::task<std::optional<std::vector<uint8_t>>>;
++
++    auto discoverCategories() -> sdbusplus::async::task<bool>;
++
++    auto pollOnce() -> sdbusplus::async::task<bool>;
++    auto readCategory(size_t index) -> sdbusplus::async::task<bool>;
++
++    sdbusplus::async::context& ctx;
++    mctp::AsyncRequester& requester;
++    uint8_t eid;
++    std::shared_ptr<NetworkAdapter> adapter;
++    std::chrono::milliseconds pollInterval;
++
++    CategoryInformation categoryInfo{};
++    std::vector<Category> categories;
++
++    bool stopped{false};
++};
++
++} // namespace ocp::bulk
+diff --git a/src/amd-bulk-telemetry/AmdBulkSensorMain.cpp b/src/amd-bulk-telemetry/AmdBulkSensorMain.cpp
+index b88caff..185b540 100644
+--- a/src/amd-bulk-telemetry/AmdBulkSensorMain.cpp
++++ b/src/amd-bulk-telemetry/AmdBulkSensorMain.cpp
+@@ -3,6 +3,10 @@
+  * SPDX-License-Identifier: Apache-2.0
+  */
+ 
++#include "MctpDiscovery.hpp"
++#include "OcpVdmIana.hpp"
++
++#include <MctpAsyncRequester.hpp>
+ #include <sdbusplus/async.hpp>
+ #include <sdbusplus/server/manager.hpp>
+ 
+@@ -11,7 +15,15 @@ int main()
+     sdbusplus::async::context ctx;
+     sdbusplus::server::manager_t inventory{ctx.get_bus(),
+                                            "/xyz/openbmc_project/inventory"};
++    sdbusplus::server::manager_t metric{ctx.get_bus(),
++                                        "/xyz/openbmc_project/metric"};
++    sdbusplus::server::manager_t software{ctx.get_bus(),
++                                          "/xyz/openbmc_project/software"};
++
++    mctp::AsyncRequester requester{ctx, ocp::bulk::mctpBinding};
++    ocp::bulk::MctpDiscovery discovery{ctx, requester};
+ 
++    ctx.spawn(discovery.run());
+     ctx.request_name("xyz.openbmc_project.AmdBulkSensor");
+     ctx.run();
+ 
+diff --git a/src/amd-bulk-telemetry/MctpDiscovery.cpp b/src/amd-bulk-telemetry/MctpDiscovery.cpp
+new file mode 100644
+index 0000000..25d304d
+--- /dev/null
++++ b/src/amd-bulk-telemetry/MctpDiscovery.cpp
+@@ -0,0 +1,475 @@
++/*
++ * SPDX-FileCopyrightText: Copyright OpenBMC Authors
++ * SPDX-License-Identifier: Apache-2.0
++ */
++
++#include "MctpDiscovery.hpp"
++
++#include "AmdBulkDevice.hpp"
++#include "EntityManagerInterface.hpp"
++#include "NetworkAdapter.hpp"
++#include "OcpVdmIana.hpp"
++
++#include <MctpAsyncRequester.hpp>
++#include <phosphor-logging/lg2.hpp>
++#include <sdbusplus/async.hpp>
++#include <sdbusplus/exception.hpp>
++#include <sdbusplus/message/native_types.hpp>
++
++#include <algorithm>
++#include <charconv>
++#include <chrono>
++#include <cstddef>
++#include <cstdint>
++#include <exception>
++#include <functional>
++#include <map>
++#include <memory>
++#include <string>
++#include <string_view>
++#include <system_error>
++#include <utility>
++#include <vector>
++
++namespace ocp::bulk
++{
++
++namespace
++{
++
++namespace rules = sdbusplus::match_rules;
++
++constexpr std::chrono::milliseconds pollInterval{120000};
++constexpr std::chrono::seconds retryInterval{5};
++
++constexpr auto boardInterface = "xyz.openbmc_project.Inventory.Item.Board";
++constexpr auto assetInterface = "xyz.openbmc_project.Inventory.Decorator.Asset";
++constexpr auto uuidInterface = "xyz.openbmc_project.Common.UUID";
++
++constexpr auto endpointInterface = "xyz.openbmc_project.MCTP.Endpoint";
++constexpr auto mctpEndpointInterface = "au.com.codeconstruct.MCTP.Endpoint1";
++constexpr auto bridgeInterface = "au.com.codeconstruct.MCTP.Bridge1";
++constexpr auto mctpSearchPath = "/au/com/codeconstruct/";
++constexpr auto mctpNetworksPath = "/au/com/codeconstruct/mctp1/networks";
++
++// arg0path only matches a prefix when the prefix ends in a slash
++const std::string endpointPrefix = std::string{mctpNetworksPath} + "/";
++
++constexpr auto mapper = sdbusplus::async::proxy()
++                            .service("xyz.openbmc_project.ObjectMapper")
++                            .path("/xyz/openbmc_project/object_mapper")
++                            .interface("xyz.openbmc_project.ObjectMapper");
++
++using GetSubTreeType = std::vector<
++    std::pair<std::string,
++              std::vector<std::pair<std::string, std::vector<std::string>>>>>;
++
++// The printable bytes of the endpoint UUID are the NIC's board serial number,
++// which is how an endpoint finds its entity-manager inventory.
++std::string uuidToAscii(const std::string& uuid)
++{
++    std::string hex = uuid;
++    std::erase(hex, '-');
++
++    std::string ascii;
++    for (size_t i = 0; i + 1 < hex.size(); i += 2)
++    {
++        const char* first = hex.data() + i;
++        uint8_t byte = 0;
++        auto [last, ec] = std::from_chars(first, first + 2, byte, 16);
++        if (ec != std::errc{} || last != first + 2)
++        {
++            return {};
++        }
++
++        if (byte >= 0x20 && byte < 0x7F)
++        {
++            ascii.push_back(static_cast<char>(byte));
++        }
++    }
++
++    return ascii;
++}
++
++} // namespace
++
++MctpDiscovery::MctpDiscovery(sdbusplus::async::context& ctx,
++                             mctp::AsyncRequester& requester) :
++    ctx(ctx), requester(requester),
++    // Hotplug can give the same EID to a different device, so endpoints are
++    // tracked by their mctpd path and identified by UUID.
++    endpointAdded(ctx, rules::interfacesAddedAtPath(endpointPrefix)),
++    endpointRemoved(ctx, rules::interfacesRemovedAtPath(endpointPrefix)),
++    connectivityChanged(ctx, rules::propertiesChangedNamespace(
++                                 mctpNetworksPath, mctpEndpointInterface)),
++    entityManager(ctx, {boardInterface},
++                  std::bind_front(&MctpDiscovery::boardAdded, this),
++                  std::bind_front(&MctpDiscovery::boardRemoved, this))
++{}
++
++auto MctpDiscovery::run() -> sdbusplus::async::task<>
++{
++    // Pick up the boards entity-manager already has.
++    co_await entityManager.handleInventoryGet();
++
++    ctx.spawn(watch(endpointAdded));
++    ctx.spawn(watch(endpointRemoved));
++    ctx.spawn(watch(connectivityChanged));
++
++    co_await updateEndpoints();
++}
++
++auto MctpDiscovery::watch(sdbusplus::async::match& signal)
++    -> sdbusplus::async::task<>
++{
++    while (!ctx.stop_requested())
++    {
++        co_await signal.next();
++        co_await updateEndpoints();
++    }
++}
++
++void MctpDiscovery::boardAdded(const sdbusplus::object_path& path,
++                               const std::string& /*interfaceName*/)
++{
++    ctx.spawn(addBoard(path));
++}
++
++void MctpDiscovery::boardRemoved(const sdbusplus::object_path& path,
++                                 const std::string& /*interfaceName*/)
++{
++    std::erase_if(boardMap, [&path](const auto& board) {
++        return board.second == path.str;
++    });
++}
++
++auto MctpDiscovery::addBoard(sdbusplus::object_path path)
++    -> sdbusplus::async::task<>
++{
++    std::string serial;
++    try
++    {
++        serial =
++            co_await sdbusplus::async::proxy()
++                .service(entity_manager::EntityManagerInterface::serviceName)
++                .path(path.str)
++                .interface(assetInterface)
++                .preserve()
++                .get_property<std::string>(ctx, "SerialNumber");
++    }
++    catch (const std::exception& e)
++    {
++        lg2::debug("{PATH} has no serial number: {ERROR}", "PATH", path.str,
++                   "ERROR", e.what());
++        co_return;
++    }
++
++    if (serial.empty())
++    {
++        co_return;
++    }
++
++    boardMap.insert_or_assign(std::move(serial), path.str);
++
++    co_await updateEndpoints();
++}
++
++std::string MctpDiscovery::findBoard(const std::string& uuid) const
++{
++    const std::string uuidAscii = uuidToAscii(uuid);
++    for (const auto& [serial, path] : boardMap)
++    {
++        if (uuidAscii.contains(serial))
++        {
++            return path;
++        }
++    }
++
++    return {};
++}
++
++// A signal only says something changed, so rebuild the map from mctpd.
++auto MctpDiscovery::updateEndpoints() -> sdbusplus::async::task<>
++{
++    sdbusplus::async::lock_guard guard{updateMutex};
++    co_await guard.lock();
++
++    GetSubTreeType endpoints;
++    try
++    {
++        endpoints = co_await mapper.call<GetSubTreeType>(
++            ctx, "GetSubTree", std::string{mctpSearchPath}, 0,
++            std::vector<std::string>{endpointInterface});
++    }
++    catch (const std::exception& e)
++    {
++        lg2::error("Error listing MCTP endpoints: {ERROR}", "ERROR", e.what());
++        ctx.spawn(retryUpdate());
++        co_return;
++    }
++
++    std::map<std::string, std::string> current;
++    for (const auto& [objPath, services] : endpoints)
++    {
++        if (services.empty())
++        {
++            continue;
++        }
++
++        const auto& service = services.front().first;
++        if (!co_await isAvailable(service, objPath))
++        {
++            continue;
++        }
++
++        current.emplace(objPath, service);
++    }
++
++    std::vector<std::string> stale;
++    for (const auto& [path, endpoint] : endpointMap)
++    {
++        if (!current.contains(path))
++        {
++            stale.push_back(path);
++        }
++    }
++    for (const auto& path : stale)
++    {
++        removeEndpoint(path);
++    }
++
++    // addEndpoint says whether mctpd answered, not whether it added anything.
++    bool needRetry = false;
++    for (const auto& [path, service] : current)
++    {
++        if (!co_await addEndpoint(service, path))
++        {
++            removeEndpoint(path);
++            needRetry = true;
++        }
++    }
++
++    if (needRetry)
++    {
++        ctx.spawn(retryUpdate());
++    }
++}
++
++// A read that fails while mctpd is still settling gets no second signal.
++auto MctpDiscovery::retryUpdate() -> sdbusplus::async::task<>
++{
++    if (std::exchange(retryPending, true))
++    {
++        co_return;
++    }
++
++    co_await sdbusplus::async::sleep_for(ctx, retryInterval);
++    retryPending = false;
++    co_await updateEndpoints();
++}
++
++auto MctpDiscovery::isAvailable(std::string service, std::string endpointPath)
++    -> sdbusplus::async::task<bool>
++{
++    try
++    {
++        auto state = co_await sdbusplus::async::proxy()
++                         .service(service)
++                         .path(endpointPath)
++                         .interface(mctpEndpointInterface)
++                         .preserve()
++                         .get_property<std::string>(ctx, "Connectivity");
++        co_return state == "Available";
++    }
++    catch (const std::exception&)
++    {
++        co_return true;
++    }
++}
++
++auto MctpDiscovery::addEndpoint(std::string service, std::string endpointPath)
++    -> sdbusplus::async::task<bool>
++{
++    std::string uuid;
++    try
++    {
++        uuid = co_await sdbusplus::async::proxy()
++                   .service(service)
++                   .path(endpointPath)
++                   .interface(uuidInterface)
++                   .preserve()
++                   .get_property<std::string>(ctx, "UUID");
++    }
++    catch (const std::exception& e)
++    {
++        lg2::debug("{PATH} has no UUID: {ERROR}", "PATH", endpointPath, "ERROR",
++                   e.what());
++    }
++
++    // Without a UUID there is no way to match the endpoint to inventory.
++    if (uuid.empty())
++    {
++        co_return true;
++    }
++
++    auto entry = endpointMap.find(endpointPath);
++    if (entry != endpointMap.end())
++    {
++        if (entry->second.uuid == uuid)
++        {
++            co_return true;
++        }
++
++        removeEndpoint(endpointPath);
++    }
++
++    auto endpoint = sdbusplus::async::proxy()
++                        .service(service)
++                        .path(endpointPath)
++                        .interface(endpointInterface)
++                        .preserve();
++
++    uint8_t eid = 0;
++    std::vector<uint8_t> types;
++    try
++    {
++        eid = co_await endpoint.get_property<uint8_t>(ctx, "EID");
++        types = co_await endpoint.get_property<std::vector<uint8_t>>(
++            ctx, "SupportedMessageTypes");
++    }
++    catch (const std::exception& e)
++    {
++        lg2::debug("{PATH} could not be read: {ERROR}", "PATH", endpointPath,
++                   "ERROR", e.what());
++        co_return false;
++    }
++
++    if (std::ranges::find(types, mctpMessageType) == types.end())
++    {
++        co_return true;
++    }
++
++    // There is nowhere to publish yet, so leave the endpoint alone and pick
++    // it up when its board arrives.
++    const std::string boardPath = findBoard(uuid);
++    if (boardPath.empty())
++    {
++        co_return true;
++    }
++
++    lg2::info("Found OCP VDM IANA endpoint with EID {EID}", "EID", eid);
++
++    endpointMap[endpointPath].uuid = uuid;
++    addDevice(eid, boardPath, endpointPath);
++    co_return co_await addPoolEndpoints(service, endpointPath, boardPath);
++}
++
++// Devices behind a bridge get no D-Bus objects, only a pool EID range.
++auto MctpDiscovery::addPoolEndpoints(
++    std::string service, std::string endpointPath, std::string boardPath)
++    -> sdbusplus::async::task<bool>
++{
++    auto bridge = sdbusplus::async::proxy()
++                      .service(service)
++                      .path(endpointPath)
++                      .interface(bridgeInterface)
++                      .preserve();
++
++    uint8_t poolStart = 0;
++    uint8_t poolEnd = 0;
++    try
++    {
++        poolStart = co_await bridge.get_property<uint8_t>(ctx, "PoolStart");
++        poolEnd = co_await bridge.get_property<uint8_t>(ctx, "PoolEnd");
++    }
++    catch (const sdbusplus::exception::SdBusError& e)
++    {
++        // A plain endpoint has no bridge interface, so this is not an error.
++        const std::string_view name = e.name();
++        if (name == "org.freedesktop.DBus.Error.UnknownInterface" ||
++            name == "org.freedesktop.DBus.Error.UnknownProperty" ||
++            name == "org.freedesktop.DBus.Error.InvalidArgs")
++        {
++            co_return true;
++        }
++
++        lg2::debug("{PATH} has no readable EID pool: {ERROR}", "PATH",
++                   endpointPath, "ERROR", e.what());
++        co_return false;
++    }
++    catch (const std::exception& e)
++    {
++        lg2::debug("{PATH} has no readable EID pool: {ERROR}", "PATH",
++                   endpointPath, "ERROR", e.what());
++        co_return false;
++    }
++
++    for (unsigned eid = poolStart; eid <= poolEnd; ++eid)
++    {
++        lg2::info("Found bridged endpoint with EID {EID}", "EID", eid);
++        addDevice(static_cast<uint8_t>(eid), boardPath, endpointPath);
++    }
++
++    co_return true;
++}
++
++void MctpDiscovery::addDevice(uint8_t eid, const std::string& boardPath,
++                              const std::string& endpointPath)
++{
++    if (deviceMap.contains(eid))
++    {
++        return;
++    }
++
++    auto device = std::make_shared<AmdBulkDevice>(
++        ctx, requester, eid, adapterFor(boardPath), pollInterval);
++    deviceMap.emplace(eid, device);
++    endpointMap[endpointPath].eids.push_back(eid);
++    ctx.spawn(device->run());
++}
++
++void MctpDiscovery::removeEndpoint(const std::string& endpointPath)
++{
++    auto entry = endpointMap.find(endpointPath);
++    if (entry == endpointMap.end())
++    {
++        return;
++    }
++
++    for (uint8_t eid : entry->second.eids)
++    {
++        auto device = deviceMap.find(eid);
++        if (device == deviceMap.end())
++        {
++            continue;
++        }
++
++        lg2::info("Dropping EID {EID}", "EID", eid);
++        device->second->stop();
++        deviceMap.erase(device);
++    }
++
++    endpointMap.erase(entry);
++}
++
++// A bridge and the EIDs behind it are one NIC, so they share one adapter.
++// The weak pointer lets it go with the last device.
++std::shared_ptr<NetworkAdapter> MctpDiscovery::adapterFor(
++    const std::string& boardPath)
++{
++    if (boardPath.empty())
++    {
++        return {};
++    }
++
++    auto& entry = adapterMap[boardPath];
++    auto adapter = entry.lock();
++    if (!adapter)
++    {
++        adapter = std::make_shared<NetworkAdapter>(ctx, boardPath);
++        entry = adapter;
++    }
++    return adapter;
++}
++
++} // namespace ocp::bulk
+diff --git a/src/amd-bulk-telemetry/MctpDiscovery.hpp b/src/amd-bulk-telemetry/MctpDiscovery.hpp
+new file mode 100644
+index 0000000..b09f60e
+--- /dev/null
++++ b/src/amd-bulk-telemetry/MctpDiscovery.hpp
+@@ -0,0 +1,97 @@
++/*
++ * SPDX-FileCopyrightText: Copyright OpenBMC Authors
++ * SPDX-License-Identifier: Apache-2.0
++ */
++
++#pragma once
++
++#include "AmdBulkDevice.hpp"
++#include "EntityManagerInterface.hpp"
++#include "NetworkAdapter.hpp"
++
++#include <MctpAsyncRequester.hpp>
++#include <sdbusplus/async/context.hpp>
++#include <sdbusplus/async/match.hpp>
++#include <sdbusplus/async/mutex.hpp>
++#include <sdbusplus/async/task.hpp>
++#include <sdbusplus/message/native_types.hpp>
++
++#include <cstdint>
++#include <map>
++#include <memory>
++#include <string>
++#include <vector>
++
++namespace ocp::bulk
++{
++
++// Creates a device for every endpoint mctpd reports as supporting 0x7F, and
++// drops it when mctpd stops publishing that endpoint.
++class MctpDiscovery
++{
++  public:
++    MctpDiscovery(sdbusplus::async::context& ctx,
++                  mctp::AsyncRequester& requester);
++
++    MctpDiscovery(const MctpDiscovery&) = delete;
++    MctpDiscovery(MctpDiscovery&&) = delete;
++    MctpDiscovery& operator=(const MctpDiscovery&) = delete;
++    MctpDiscovery& operator=(MctpDiscovery&&) = delete;
++    ~MctpDiscovery() = default;
++
++    auto run() -> sdbusplus::async::task<>;
++
++  private:
++    auto watch(sdbusplus::async::match& signal) -> sdbusplus::async::task<>;
++
++    void boardAdded(const sdbusplus::object_path& path,
++                    const std::string& interfaceName);
++    void boardRemoved(const sdbusplus::object_path& path,
++                      const std::string& interfaceName);
++    auto addBoard(sdbusplus::object_path path) -> sdbusplus::async::task<>;
++    std::string findBoard(const std::string& uuid) const;
++
++    auto updateEndpoints() -> sdbusplus::async::task<>;
++    auto retryUpdate() -> sdbusplus::async::task<>;
++    auto isAvailable(std::string service, std::string endpointPath)
++        -> sdbusplus::async::task<bool>;
++
++    // False if mctpd could not be read, so the endpoint needs a retry.
++    auto addEndpoint(std::string service, std::string endpointPath)
++        -> sdbusplus::async::task<bool>;
++    auto addPoolEndpoints(std::string service, std::string endpointPath,
++                          std::string boardPath)
++        -> sdbusplus::async::task<bool>;
++
++    void addDevice(uint8_t eid, const std::string& boardPath,
++                   const std::string& endpointPath);
++    void removeEndpoint(const std::string& endpointPath);
++    std::shared_ptr<NetworkAdapter> adapterFor(const std::string& boardPath);
++
++    sdbusplus::async::context& ctx;
++    mctp::AsyncRequester& requester;
++
++    // The same object path can come back as a different device, so the UUID
++    // is what identifies it.
++    struct Endpoint
++    {
++        std::string uuid;
++        std::vector<uint8_t> eids;
++    };
++
++    std::map<uint8_t, std::shared_ptr<AmdBulkDevice>> deviceMap;
++    std::map<std::string, Endpoint> endpointMap;
++    std::map<std::string, std::weak_ptr<NetworkAdapter>> adapterMap;
++    std::map<std::string, std::string> boardMap;
++
++    sdbusplus::async::mutex updateMutex{"ocp::bulk::MctpDiscovery"};
++    bool retryPending = false;
++
++    sdbusplus::async::match endpointAdded;
++    sdbusplus::async::match endpointRemoved;
++    sdbusplus::async::match connectivityChanged;
++
++    entity_manager::EntityManagerInterface entityManager;
++};
++
++} // namespace ocp::bulk
+diff --git a/src/amd-bulk-telemetry/NetworkAdapter.cpp b/src/amd-bulk-telemetry/NetworkAdapter.cpp
+new file mode 100644
+index 0000000..b988c59
+--- /dev/null
++++ b/src/amd-bulk-telemetry/NetworkAdapter.cpp
+@@ -0,0 +1,448 @@
++/*
++ * SPDX-FileCopyrightText: Copyright OpenBMC Authors
++ * SPDX-License-Identifier: Apache-2.0
++ */
++
++#include "NetworkAdapter.hpp"
++
++#include <sdbusplus/async/context.hpp>
++#include <sdbusplus/message/native_types.hpp>
++#include <xyz/openbmc_project/Association/Definitions/aserver.hpp>
++#include <xyz/openbmc_project/Inventory/Connector/Port/aserver.hpp>
++#include <xyz/openbmc_project/Inventory/Decorator/Asset/aserver.hpp>
++#include <xyz/openbmc_project/Inventory/Item/Cable/aserver.hpp>
++#include <xyz/openbmc_project/Inventory/Item/PCIeDevice/aserver.hpp>
++#include <xyz/openbmc_project/Inventory/Item/PCIeFunction/aserver.hpp>
++#include <xyz/openbmc_project/Inventory/Item/Transceiver/aserver.hpp>
++#include <xyz/openbmc_project/Inventory/Item/aserver.hpp>
++#include <xyz/openbmc_project/Metric/Value/aserver.hpp>
++#include <xyz/openbmc_project/Software/Version/aserver.hpp>
++#include <xyz/openbmc_project/Software/Version/common.hpp>
++#include <xyz/openbmc_project/State/Decorator/Availability/aserver.hpp>
++#include <xyz/openbmc_project/State/Decorator/OperationalStatus/aserver.hpp>
++
++#include <cstddef>
++#include <format>
++#include <map>
++#include <memory>
++#include <optional>
++#include <span>
++#include <string>
++#include <string_view>
++#include <tuple>
++#include <utility>
++#include <vector>
++
++namespace ocp::bulk
++{
++
++namespace
++{
++
++constexpr auto adapterId = "NIC";
++constexpr auto cablePathPrefix = "/xyz/openbmc_project/inventory/system/cable/";
++constexpr auto softwarePathPrefix = "/xyz/openbmc_project/software/";
++constexpr auto metricPathPrefix = "/xyz/openbmc_project/metric/";
++constexpr auto transceiverGroup = "transceiver";
++constexpr auto counterGroup = "nic";
++constexpr auto pcieGroup = "pcie";
++
++using VersionInfo = sdbusplus::common::xyz::openbmc_project::software::Version;
++using Associations =
++    std::vector<std::tuple<std::string, std::string, std::string>>;
++
++std::string portId(size_t instance)
++{
++    return std::format("OSFP_{}", instance);
++}
++
++std::string portName(const std::string& boardName, size_t instance)
++{
++    return std::format("{}_{}", boardName, portId(instance));
++}
++
++std::string pciePortId(size_t instance)
++{
++    return std::format("PCIe_{}", instance);
++}
++
++std::string pcieDeviceId(const std::string& boardName, size_t instance)
++{
++    return std::format("{}_{}", boardName, pciePortId(instance));
++}
++
++// Only the physical function of an endpoint is reachable over sideband.
++constexpr auto pcieFunctionId = "0";
++
++PortInfo::LinkStatus linkStatusOf(const PcieLink& link)
++{
++    return link.available ? PortInfo::LinkStatus::LinkUp
++                          : PortInfo::LinkStatus::LinkDown;
++}
++
++} // namespace
++
++AdapterObject::AdapterObject(sdbusplus::async::context& ctx,
++                             const sdbusplus::object_path& path,
++                             const std::string& boardPath) :
++    AdapterServer(ctx, path, std::nullopt,
++                  AdapterServer::Definitions::properties_t{
++                      .associations = Associations{{"contained_by",
++                                                    "containing", boardPath}}},
++                  signal_action::emit_object_added)
++{}
++
++PortObject::PortObject(sdbusplus::async::context& ctx,
++                       const sdbusplus::object_path& path,
++                       const std::string& adapterPath) :
++    PortServer(
++        ctx, path,
++        PortServer::Port::properties_t{
++            .port_type = PortInfo::PortType::Bidirectional,
++            .width = osfpLaneCount,
++            .link_status = PortInfo::LinkStatus::Unknown},
++        PortServer::Item::properties_t{.present = false},
++        PortServer::Asset::properties_t{},
++        PortServer::OperationalStatus::properties_t{.functional = true},
++        PortServer::Transceiver::properties_t{},
++        PortServer::Definitions::properties_t{
++            .associations =
++                Associations{{"connected_to", "connecting", adapterPath}}},
++        signal_action::emit_object_added)
++{}
++
++MetricObject::MetricObject(sdbusplus::async::context& ctx,
++                           const sdbusplus::object_path& path,
++                           const std::string& subjectPath,
++                           MetricInfo::Unit unit, double value) :
++    MetricServer(
++        ctx, path,
++        MetricServer::Value::properties_t{.value = value, .unit = unit},
++        MetricServer::Definitions::properties_t{
++            .associations =
++                Associations{{"measuring", "measured_by", subjectPath}}},
++        signal_action::emit_object_added)
++{}
++
++CableObject::CableObject(sdbusplus::async::context& ctx,
++                         const sdbusplus::object_path& path, double length,
++                         const std::string& description) :
++    CableServer(ctx, path,
++                CableServer::Cable::properties_t{
++                    .length = length, .cable_type_description = description},
++                signal_action::emit_object_added)
++{}
++
++VersionObject::VersionObject(sdbusplus::async::context& ctx,
++                             const sdbusplus::object_path& path,
++                             const std::string& version) :
++    VersionServer(
++        ctx, path,
++        VersionServer::Version::properties_t{
++            .version = version, .purpose = VersionInfo::VersionPurpose::Other},
++        signal_action::emit_object_added)
++{}
++
++PcieDeviceObject::PcieDeviceObject(
++    sdbusplus::async::context& ctx, const sdbusplus::object_path& path,
++    const std::string& adapterPath, const PcieLink& link) :
++    PcieDeviceServer(
++        ctx, path,
++        PcieDeviceServer::PCIeDevice::properties_t{
++            .generation_in_use = link.generationInUse,
++            .generation_supported = link.generationSupported,
++            .max_lanes = link.maxLanes,
++            .lanes_in_use = link.lanesInUse},
++        PcieDeviceServer::Item::properties_t{.present = true},
++        PcieDeviceServer::Availability::properties_t{
++            .available = link.available},
++        PcieDeviceServer::Definitions::properties_t{
++            .associations =
++                Associations{{"contained_by", "containing", adapterPath}}},
++        signal_action::emit_object_added)
++{}
++
++PcieFunctionObject::PcieFunctionObject(
++    sdbusplus::async::context& ctx, const sdbusplus::object_path& path,
++    const std::string& devicePath, const PcieLink& link) :
++    PcieFunctionServer(
++        ctx, path,
++        PcieFunctionServer::PCIeFunction::properties_t{
++            .subsystem_id = link.subsystemId,
++            .subsystem_vendor_id = link.subsystemVendorId},
++        PcieFunctionServer::Definitions::properties_t{
++            .associations =
++                Associations{{"exposed_by", "exposing", devicePath}}},
++        signal_action::emit_object_added)
++{}
++
++// A PCIe endpoint is no switch, so the adapter is the only Port parent Redfish
++// offers for its error counters.
++PciePortObject::PciePortObject(
++    sdbusplus::async::context& ctx, const sdbusplus::object_path& path,
++    const std::string& adapterPath, const PcieLink& link) :
++    PciePortServer(
++        ctx, path,
++        PciePortServer::Port::properties_t{
++            .port_protocol = PortInfo::PortProtocol::PCIe,
++            .port_type = PortInfo::PortType::Upstream,
++            .width = link.lanesInUse,
++            .link_status = linkStatusOf(link)},
++        PciePortServer::Definitions::properties_t{
++            .associations =
++                Associations{{"connected_to", "connecting", adapterPath}}},
++        signal_action::emit_object_added)
++{}
++
++NetworkAdapter::NetworkAdapter(sdbusplus::async::context& ctx,
++                               const std::string& boardPath) :
++    ctx(ctx), boardName(sdbusplus::object_path(boardPath).filename()),
++    adapterPath(sdbusplus::object_path(boardPath) / adapterId),
++    adapter(ctx, adapterPath, boardPath)
++{}
++
++NetworkAdapter::Port& NetworkAdapter::portFor(size_t instance)
++{
++    auto [entry, inserted] = ports.try_emplace(instance);
++    if (inserted)
++    {
++        entry->second.connector = std::make_unique<PortObject>(
++            ctx, adapterPath / portId(instance), adapterPath.str);
++    }
++
++    return entry->second;
++}
++
++NetworkAdapter::PcieDevice& NetworkAdapter::pcieDeviceFor(size_t instance)
++{
++    auto [entry, inserted] = pcieDevices.try_emplace(instance);
++    if (inserted)
++    {
++        const sdbusplus::object_path devicePath =
++            adapterPath / pcieDeviceId(boardName, instance);
++
++        PcieDevice& device = entry->second;
++        device.device = std::make_unique<PcieDeviceObject>(
++            ctx, devicePath, adapterPath.str, PcieLink{});
++        device.function = std::make_unique<PcieFunctionObject>(
++            ctx, devicePath / pcieFunctionId, devicePath.str, PcieLink{});
++        device.port = std::make_unique<PciePortObject>(
++            ctx, adapterPath / pciePortId(instance), adapterPath.str,
++            PcieLink{});
++    }
++
++    return entry->second;
++}
++
++// FirmwareInventory lists anything with Software.Version, so an empty port
++// drops its entry instead of publishing a blank one.
++void NetworkAdapter::updateFirmwareVersion(Port& port, size_t instance,
++                                           const std::string& version)
++{
++    if (version.empty())
++    {
++        port.software.reset();
++        return;
++    }
++
++    if (port.software)
++    {
++        port.software->version(version);
++        return;
++    }
++
++    port.software = std::make_unique<VersionObject>(
++        ctx,
++        sdbusplus::object_path(
++            softwarePathPrefix + portName(boardName, instance)),
++        version);
++}
++
++// Only a module that reports a length has a cable.
++void NetworkAdapter::updateCable(Port& port, size_t instance,
++                                 const Transceiver& transceiver)
++{
++    if (!transceiver.present || transceiver.cableLengthMeters == 0)
++    {
++        port.cable.reset();
++        return;
++    }
++
++    const double length = transceiver.cableLengthMeters;
++    const std::string mediumType =
++        TransceiverInfo::convertMediumTypeToString(transceiver.mediumType);
++    const std::string description =
++        mediumType.substr(mediumType.rfind('.') + 1);
++
++    if (port.cable)
++    {
++        port.cable->length(length);
++        port.cable->cable_type_description(description);
++        return;
++    }
++
++    port.cable = std::make_unique<CableObject>(
++        ctx,
++        sdbusplus::object_path(cablePathPrefix + portName(boardName, instance)),
++        length, description);
++}
++
++void NetworkAdapter::updatePortMetric(
++    Port& port, size_t instance, std::string_view group, std::string_view name,
++    MetricInfo::Unit unit, double value)
++{
++    std::string key = std::format("{}/{}", group, name);
++
++    auto entry = port.metrics.find(key);
++    if (entry != port.metrics.end())
++    {
++        entry->second->value(value);
++        return;
++    }
++
++    const sdbusplus::object_path metricPath =
++        sdbusplus::object_path(
++            metricPathPrefix +
++            std::format("port_{}", portName(boardName, instance))) /
++        std::string(group) / std::string(name);
++
++    port.metrics.emplace(
++        std::move(key), std::make_unique<MetricObject>(
++                            ctx, metricPath,
++                            (adapterPath / portId(instance)).str, unit, value));
++}
++
++void NetworkAdapter::updatePcieMetric(PcieDevice& device, size_t instance,
++                                      std::string_view name,
++                                      MetricInfo::Unit unit, double value)
++{
++    std::string key{name};
++
++    auto entry = device.metrics.find(key);
++    if (entry != device.metrics.end())
++    {
++        entry->second->value(value);
++        return;
++    }
++
++    const std::string deviceId = pcieDeviceId(boardName, instance);
++    const sdbusplus::object_path metricPath =
++        sdbusplus::object_path(
++            metricPathPrefix + std::format("port_{}", deviceId)) /
++        std::string(pcieGroup) / std::string(name);
++
++    device.metrics.emplace(
++        std::move(key),
++        std::make_unique<MetricObject>(ctx, metricPath,
++                                       (adapterPath / pciePortId(instance)).str,
++                                       unit, value));
++}
++
++void NetworkAdapter::clearPortMetrics(Port& port, std::string_view group)
++{
++    const std::string prefix = std::format("{}/", group);
++    std::erase_if(port.metrics, [&prefix](const auto& metric) {
++        return metric.first.starts_with(prefix);
++    });
++}
++
++// Drop an empty port's metrics instead of leaving the departed module's last
++// readings frozen there. The MAC counters belong to the port and stay.
++void NetworkAdapter::updateOptics(Port& port, size_t instance,
++                                  const Transceiver& transceiver)
++{
++    if (!transceiver.present)
++    {
++        clearPortMetrics(port, transceiverGroup);
++        return;
++    }
++
++    if (transceiver.lanes)
++    {
++        for (size_t lane = 0; lane < transceiver.lanes->size(); lane++)
++        {
++            const LaneOptics& optics = (*transceiver.lanes)[lane];
++            updatePortMetric(port, instance, transceiverGroup,
++                             std::format("tx_output_power_lane_{}", lane),
++                             MetricInfo::Unit::Watts,
++                             optics.txOutputPowerWatts);
++            updatePortMetric(port, instance, transceiverGroup,
++                             std::format("rx_input_power_lane_{}", lane),
++                             MetricInfo::Unit::Watts, optics.rxInputPowerWatts);
++            updatePortMetric(port, instance, transceiverGroup,
++                             std::format("tx_bias_current_lane_{}", lane),
++                             MetricInfo::Unit::Amperes,
++                             optics.txBiasCurrentAmps);
++        }
++    }
++
++    if (transceiver.supplyVoltageVolts)
++    {
++        updatePortMetric(port, instance, transceiverGroup, "supply_voltage",
++                         MetricInfo::Unit::Volts,
++                         *transceiver.supplyVoltageVolts);
++    }
++}
++
++// A port reports counters with or without a module.
++void NetworkAdapter::updatePortCounters(size_t instance,
++                                        std::span<const PortCounter> counters)
++{
++    Port& port = portFor(instance);
++
++    for (const PortCounter& counter : counters)
++    {
++        updatePortMetric(port, instance, counterGroup, counter.name,
++                         counter.unit, static_cast<double>(counter.value));
++    }
++}
++
++void NetworkAdapter::updatePcieLink(size_t instance, const PcieLink& link)
++{
++    PcieDevice& entry = pcieDeviceFor(instance);
++
++    entry.device->generation_in_use(link.generationInUse);
++    entry.device->generation_supported(link.generationSupported);
++    entry.device->max_lanes(link.maxLanes);
++    entry.device->lanes_in_use(link.lanesInUse);
++    entry.device->available(link.available);
++    entry.function->subsystem_id(link.subsystemId);
++    entry.function->subsystem_vendor_id(link.subsystemVendorId);
++    entry.port->width(link.lanesInUse);
++    entry.port->link_status(linkStatusOf(link));
++}
++
++void NetworkAdapter::updatePcieCounters(size_t instance,
++                                        std::span<const PortCounter> counters)
++{
++    PcieDevice& device = pcieDeviceFor(instance);
++
++    for (const PortCounter& counter : counters)
++    {
++        updatePcieMetric(device, instance, counter.name, counter.unit,
++                         static_cast<double>(counter.value));
++    }
++}
++
++void NetworkAdapter::updateTransceiver(size_t instance,
++                                       const Transceiver& transceiver)
++{
++    Port& port = portFor(instance);
++    PortObject& connector = *port.connector;
++
++    connector.present(transceiver.present);
++    connector.functional(transceiver.functional);
++    connector.link_status(transceiver.linkStatus);
++    connector.manufacturer(transceiver.manufacturer);
++    connector.part_number(transceiver.partNumber);
++    connector.serial_number(transceiver.serialNumber);
++    connector.type(transceiver.type);
++    connector.medium_type(transceiver.mediumType);
++    connector.management_interface_type(transceiver.managementInterfaceType);
++
++    updateFirmwareVersion(port, instance, transceiver.firmwareVersion);
++    updateCable(port, instance, transceiver);
++    updateOptics(port, instance, transceiver);
++}
++
++} // namespace ocp::bulk
+diff --git a/src/amd-bulk-telemetry/NetworkAdapter.hpp b/src/amd-bulk-telemetry/NetworkAdapter.hpp
+new file mode 100644
+index 0000000..7c1a1c8
+--- /dev/null
++++ b/src/amd-bulk-telemetry/NetworkAdapter.hpp
+@@ -0,0 +1,277 @@
++/*
++ * SPDX-FileCopyrightText: Copyright OpenBMC Authors
++ * SPDX-License-Identifier: Apache-2.0
++ */
++
++#pragma once
++
++#include <sdbusplus/async/context.hpp>
++#include <sdbusplus/async/server.hpp>
++#include <sdbusplus/message/native_types.hpp>
++#include <xyz/openbmc_project/Association/Definitions/aserver.hpp>
++#include <xyz/openbmc_project/Inventory/Connector/Port/aserver.hpp>
++#include <xyz/openbmc_project/Inventory/Decorator/Asset/aserver.hpp>
++#include <xyz/openbmc_project/Inventory/Item/Cable/aserver.hpp>
++#include <xyz/openbmc_project/Inventory/Item/NetworkAdapter/aserver.hpp>
++#include <xyz/openbmc_project/Inventory/Item/PCIeDevice/aserver.hpp>
++#include <xyz/openbmc_project/Inventory/Item/PCIeFunction/aserver.hpp>
++#include <xyz/openbmc_project/Inventory/Item/PCIeSlot/common.hpp>
++#include <xyz/openbmc_project/Inventory/Item/Transceiver/aserver.hpp>
++#include <xyz/openbmc_project/Inventory/Item/aserver.hpp>
++#include <xyz/openbmc_project/Metric/Value/aserver.hpp>
++#include <xyz/openbmc_project/Software/Version/aserver.hpp>
++#include <xyz/openbmc_project/State/Decorator/Availability/aserver.hpp>
++#include <xyz/openbmc_project/State/Decorator/OperationalStatus/aserver.hpp>
++
++#include <array>
++#include <cstddef>
++#include <cstdint>
++#include <map>
++#include <memory>
++#include <optional>
++#include <span>
++#include <string>
++#include <string_view>
++
++namespace ocp::bulk
++{
++
++inline constexpr size_t osfpLaneCount = 8;
++
++using TransceiverInfo =
++    sdbusplus::common::xyz::openbmc_project::inventory::item::Transceiver;
++using PortInfo =
++    sdbusplus::common::xyz::openbmc_project::inventory::connector::Port;
++using MetricInfo = sdbusplus::common::xyz::openbmc_project::metric::Value;
++using PcieSlotInfo =
++    sdbusplus::common::xyz::openbmc_project::inventory::item::PCIeSlot;
++
++struct LaneOptics
++{
++    double txOutputPowerWatts = 0.0;
++    double rxInputPowerWatts = 0.0;
++    double txBiasCurrentAmps = 0.0;
++};
++
++struct Transceiver
++{
++    bool present = false;
++    bool functional = true;
++    std::string manufacturer;
++    std::string partNumber;
++    std::string serialNumber;
++    std::string firmwareVersion;
++    TransceiverInfo::TransceiverType type =
++        TransceiverInfo::TransceiverType::Unknown;
++    TransceiverInfo::MediumType mediumType =
++        TransceiverInfo::MediumType::Unknown;
++    TransceiverInfo::ManagementInterfaceType managementInterfaceType =
++        TransceiverInfo::ManagementInterfaceType::Unknown;
++    PortInfo::LinkStatus linkStatus = PortInfo::LinkStatus::Unknown;
++    // Zero for a module that carries no cable, such as an optical one.
++    uint32_t cableLengthMeters = 0;
++    std::optional<std::array<LaneOptics, osfpLaneCount>> lanes;
++    std::optional<double> supplyVoltageVolts;
++};
++
++struct PortCounter
++{
++    std::string_view name;
++    MetricInfo::Unit unit = MetricInfo::Unit::Count;
++    uint64_t value = 0;
++};
++
++// The host side link of one ASIC port.
++struct PcieLink
++{
++    PcieSlotInfo::Generations generationSupported =
++        PcieSlotInfo::Generations::Unknown;
++    PcieSlotInfo::Generations generationInUse =
++        PcieSlotInfo::Generations::Unknown;
++    size_t maxLanes = 0;
++    size_t lanesInUse = 0;
++    uint16_t subsystemVendorId = 0;
++    uint16_t subsystemId = 0;
++    bool available = false;
++};
++
++class AdapterObject;
++using AdapterServer = sdbusplus::async::server_t<
++    AdapterObject,
++    sdbusplus::aserver::xyz::openbmc_project::inventory::item::NetworkAdapter,
++    sdbusplus::aserver::xyz::openbmc_project::association::Definitions>;
++
++class AdapterObject : public AdapterServer
++{
++  public:
++    AdapterObject(sdbusplus::async::context& ctx,
++                  const sdbusplus::object_path& path,
++                  const std::string& boardPath);
++};
++
++class PortObject;
++using PortServer = sdbusplus::async::server_t<
++    PortObject,
++    sdbusplus::aserver::xyz::openbmc_project::inventory::connector::Port,
++    sdbusplus::aserver::xyz::openbmc_project::inventory::Item,
++    sdbusplus::aserver::xyz::openbmc_project::inventory::decorator::Asset,
++    sdbusplus::aserver::xyz::openbmc_project::state::decorator::
++        OperationalStatus,
++    sdbusplus::aserver::xyz::openbmc_project::inventory::item::Transceiver,
++    sdbusplus::aserver::xyz::openbmc_project::association::Definitions>;
++
++class PortObject : public PortServer
++{
++  public:
++    PortObject(sdbusplus::async::context& ctx,
++               const sdbusplus::object_path& path,
++               const std::string& adapterPath);
++};
++
++class MetricObject;
++using MetricServer = sdbusplus::async::server_t<
++    MetricObject, sdbusplus::aserver::xyz::openbmc_project::metric::Value,
++    sdbusplus::aserver::xyz::openbmc_project::association::Definitions>;
++
++class MetricObject : public MetricServer
++{
++  public:
++    MetricObject(sdbusplus::async::context& ctx,
++                 const sdbusplus::object_path& path,
++                 const std::string& subjectPath, MetricInfo::Unit unit,
++                 double value);
++};
++
++class CableObject;
++using CableServer = sdbusplus::async::server_t<
++    CableObject,
++    sdbusplus::aserver::xyz::openbmc_project::inventory::item::Cable>;
++
++class CableObject : public CableServer
++{
++  public:
++    CableObject(sdbusplus::async::context& ctx,
++                const sdbusplus::object_path& path, double length,
++                const std::string& description);
++};
++
++class VersionObject;
++using VersionServer = sdbusplus::async::server_t<
++    VersionObject, sdbusplus::aserver::xyz::openbmc_project::software::Version>;
++
++class VersionObject : public VersionServer
++{
++  public:
++    VersionObject(sdbusplus::async::context& ctx,
++                  const sdbusplus::object_path& path,
++                  const std::string& version);
++};
++
++class PcieDeviceObject;
++using PcieDeviceServer = sdbusplus::async::server_t<
++    PcieDeviceObject,
++    sdbusplus::aserver::xyz::openbmc_project::inventory::item::PCIeDevice,
++    sdbusplus::aserver::xyz::openbmc_project::inventory::Item,
++    sdbusplus::aserver::xyz::openbmc_project::state::decorator::Availability,
++    sdbusplus::aserver::xyz::openbmc_project::association::Definitions>;
++
++class PcieDeviceObject : public PcieDeviceServer
++{
++  public:
++    PcieDeviceObject(sdbusplus::async::context& ctx,
++                     const sdbusplus::object_path& path,
++                     const std::string& adapterPath, const PcieLink& link);
++};
++
++class PcieFunctionObject;
++using PcieFunctionServer = sdbusplus::async::server_t<
++    PcieFunctionObject,
++    sdbusplus::aserver::xyz::openbmc_project::inventory::item::PCIeFunction,
++    sdbusplus::aserver::xyz::openbmc_project::association::Definitions>;
++
++class PcieFunctionObject : public PcieFunctionServer
++{
++  public:
++    PcieFunctionObject(sdbusplus::async::context& ctx,
++                       const sdbusplus::object_path& path,
++                       const std::string& devicePath, const PcieLink& link);
++};
++
++class PciePortObject;
++using PciePortServer = sdbusplus::async::server_t<
++    PciePortObject,
++    sdbusplus::aserver::xyz::openbmc_project::inventory::connector::Port,
++    sdbusplus::aserver::xyz::openbmc_project::association::Definitions>;
++
++class PciePortObject : public PciePortServer
++{
++  public:
++    PciePortObject(sdbusplus::async::context& ctx,
++                   const sdbusplus::object_path& path,
++                   const std::string& adapterPath, const PcieLink& link);
++};
++
++// One adapter per board, shared by every MCTP device the NIC answers on.
++class NetworkAdapter
++{
++  public:
++    NetworkAdapter(sdbusplus::async::context& ctx,
++                   const std::string& boardPath);
++
++    NetworkAdapter(const NetworkAdapter&) = delete;
++    NetworkAdapter(NetworkAdapter&&) = delete;
++    NetworkAdapter& operator=(const NetworkAdapter&) = delete;
++    NetworkAdapter& operator=(NetworkAdapter&&) = delete;
++
++    ~NetworkAdapter() = default;
++
++    void updateTransceiver(size_t instance, const Transceiver& transceiver);
++    void updatePortCounters(size_t instance,
++                            std::span<const PortCounter> counters);
++    void updatePcieLink(size_t instance, const PcieLink& link);
++    void updatePcieCounters(size_t instance,
++                            std::span<const PortCounter> counters);
++
++  private:
++    struct Port
++    {
++        std::unique_ptr<PortObject> connector;
++        std::unique_ptr<VersionObject> software;
++        std::unique_ptr<CableObject> cable;
++        std::map<std::string, std::unique_ptr<MetricObject>> metrics;
++    };
++
++    struct PcieDevice
++    {
++        std::unique_ptr<PcieDeviceObject> device;
++        std::unique_ptr<PcieFunctionObject> function;
++        std::unique_ptr<PciePortObject> port;
++        std::map<std::string, std::unique_ptr<MetricObject>> metrics;
++    };
++
++    Port& portFor(size_t instance);
++    PcieDevice& pcieDeviceFor(size_t instance);
++    void updateFirmwareVersion(Port& port, size_t instance,
++                               const std::string& version);
++    void updateCable(Port& port, size_t instance,
++                     const Transceiver& transceiver);
++    void updatePortMetric(Port& port, size_t instance, std::string_view group,
++                          std::string_view name, MetricInfo::Unit unit,
++                          double value);
++    void updatePcieMetric(PcieDevice& device, size_t instance,
++                          std::string_view name, MetricInfo::Unit unit,
++                          double value);
++    static void clearPortMetrics(Port& port, std::string_view group);
++    void updateOptics(Port& port, size_t instance,
++                      const Transceiver& transceiver);
++
++    sdbusplus::async::context& ctx;
++    std::string boardName;
++    sdbusplus::object_path adapterPath;
++
++    AdapterObject adapter;
++    std::map<size_t, Port> ports;
++    std::map<size_t, PcieDevice> pcieDevices;
++};
++
++} // namespace ocp::bulk
+diff --git a/src/amd-bulk-telemetry/meson.build b/src/amd-bulk-telemetry/meson.build
+index c29a8cc..7b1c90d 100644
+--- a/src/amd-bulk-telemetry/meson.build
++++ b/src/amd-bulk-telemetry/meson.build
+@@ -1,6 +1,9 @@
+ amd_bulk_telemetry_sources = files(
++    'AmdBulkDevice.cpp',
+     'BulkTelemetryCommands.cpp',
+     'BulkTelemetryMessage.cpp',
++    'MctpDiscovery.cpp',
++    'NetworkAdapter.cpp',
+     'OcpVdmIana.cpp',
+ )
+ 
+@@ -10,12 +13,20 @@ endif
+ 
+ amd_bulk_telemetry_include_dir = include_directories('.', is_system: true)
+ 
++phosphor_dbus_interfaces_dep = dependency('phosphor-dbus-interfaces')
++
+ executable(
+     'amdbulksensor',
+     amd_bulk_telemetry_sources + files('AmdBulkSensorMain.cpp'),
+     implicit_include_directories: false,
+     include_directories: [amd_bulk_telemetry_include_dir],
+-    dependencies: [utils_dep],
++    dependencies: [
++        entitymanagerinterface_dep,
++        mctpasync_dep,
++        phosphor_dbus_interfaces_dep,
++        phosphor_logging_dep,
++        utils_dep,
++    ],
+     install: true,
+     install_dir: '/usr/libexec/dbus-sensors',
+ )
+-- 
+2.34.1
+

@@ -1,0 +1,772 @@
+From 4ecf2c887f19a1c6eb73f4d2938ed3b74a1936b3 Mon Sep 17 00:00:00 2001
+From: Andy Chung <Andy.Chung@amd.com>
+Date: Wed, 16 Sep 2026 16:49:22 +0800
+Subject: [PATCH] amd-bulk-telemetry: add OCP VDM message header and record
+ decoding
+
+Add the message header and the response record decoder that the rest of
+the daemon is built on.
+
+The specification [1] defines the OCP VDM header over two DSP0236
+message types. The existing nvidia-gpu code implements 0x7e; this
+device uses 0x7f, which is implemented here.
+
+[1] https://www.opencompute.org/documents/ocp-gpu-accelerator-management-interfaces-v1-pdf
+
+Tested: Unit tests pass.
+
+```
+Running main() from /googletest-1.16.0/googletest/src/gtest_main.cc
+[==========] Running 10 tests from 2 test suites.
+[----------] Global test environment set-up.
+[----------] 4 tests from OcpVdmIana
+[ RUN      ] OcpVdmIana.EncodesRequestHeader
+[       OK ] OcpVdmIana.EncodesRequestHeader (0 ms)
+[ RUN      ] OcpVdmIana.RejectsShortBuffer
+[       OK ] OcpVdmIana.RejectsShortBuffer (0 ms)
+[ RUN      ] OcpVdmIana.RoundTripsEveryMessageType
+[       OK ] OcpVdmIana.RoundTripsEveryMessageType (0 ms)
+[ RUN      ] OcpVdmIana.RejectsForeignMessages
+[       OK ] OcpVdmIana.RejectsForeignMessages (0 ms)
+[----------] 4 tests from OcpVdmIana (0 ms total)
+
+[----------] 6 tests from BulkTelemetryMessage
+[ RUN      ] BulkTelemetryMessage.EncodesRequestMessage
+[       OK ] BulkTelemetryMessage.EncodesRequestMessage (0 ms)
+[ RUN      ] BulkTelemetryMessage.DecodesRecords
+[       OK ] BulkTelemetryMessage.DecodesRecords (0 ms)
+[ RUN      ] BulkTelemetryMessage.RejectsTruncatedRecords
+[       OK ] BulkTelemetryMessage.RejectsTruncatedRecords (0 ms)
+[ RUN      ] BulkTelemetryMessage.RejectsMismatchedCommandCode
+[       OK ] BulkTelemetryMessage.RejectsMismatchedCommandCode (0 ms)
+[ RUN      ] BulkTelemetryMessage.DecodesEmptyResponse
+[       OK ] BulkTelemetryMessage.DecodesEmptyResponse (0 ms)
+[ RUN      ] BulkTelemetryMessage.ValidatesRecord
+[       OK ] BulkTelemetryMessage.ValidatesRecord (0 ms)
+[----------] 6 tests from BulkTelemetryMessage (0 ms total)
+
+[----------] Global test environment tear-down
+[==========] 10 tests from 2 test suites ran. (0 ms total)
+[  PASSED  ] 10 tests.
+```
+
+Upstream-Status: Submitted [https://gerrit.openbmc.org/c/openbmc/dbus-sensors/+/95107]
+
+Change-Id: I21178465bfdc54800684e51242412bd46872af59
+Signed-off-by: Andy Chung <Andy.Chung@amd.com>
+---
+ .../BulkTelemetryMessage.cpp                  | 180 ++++++++++++++
+ .../BulkTelemetryMessage.hpp                  |  62 +++++
+ src/amd-bulk-telemetry/OcpVdmIana.cpp         |  85 +++++++
+ src/amd-bulk-telemetry/OcpVdmIana.hpp         |  65 ++++++
+ src/amd-bulk-telemetry/meson.build            |   7 +-
+ src/tests/amd-bulk-telemetry/meson.build      |  16 ++
+ .../test_BulkTelemetryMessage.cpp             | 220 ++++++++++++++++++
+ src/tests/meson.build                         |   1 +
+ 8 files changed, 634 insertions(+), 2 deletions(-)
+ create mode 100644 src/amd-bulk-telemetry/BulkTelemetryMessage.cpp
+ create mode 100644 src/amd-bulk-telemetry/BulkTelemetryMessage.hpp
+ create mode 100644 src/amd-bulk-telemetry/OcpVdmIana.cpp
+ create mode 100644 src/amd-bulk-telemetry/OcpVdmIana.hpp
+ create mode 100644 src/tests/amd-bulk-telemetry/meson.build
+ create mode 100644 src/tests/amd-bulk-telemetry/test_BulkTelemetryMessage.cpp
+
+diff --git a/src/amd-bulk-telemetry/BulkTelemetryMessage.cpp b/src/amd-bulk-telemetry/BulkTelemetryMessage.cpp
+new file mode 100644
+index 0000000..8ee3cf4
+--- /dev/null
++++ b/src/amd-bulk-telemetry/BulkTelemetryMessage.cpp
+@@ -0,0 +1,180 @@
++/*
++ * SPDX-FileCopyrightText: Copyright OpenBMC Authors
++ * SPDX-License-Identifier: Apache-2.0
++ */
++
++#include "BulkTelemetryMessage.hpp"
++
++#include "OcpVdmIana.hpp"
++
++#include <bit>
++#include <cstddef>
++#include <cstdint>
++#include <limits>
++#include <optional>
++#include <span>
++#include <vector>
++
++namespace ocp::bulk
++{
++
++namespace
++{
++// Vendor Command Code(1) + Completion Code(1) + Telemetry Count(2).
++constexpr size_t responseFixedFieldsSize = 4;
++
++constexpr uint8_t explicitSizeBit = 0x80;
++constexpr uint8_t validBit = 0x01;
++constexpr uint8_t encodedLengthShift = 1;
++constexpr uint8_t encodedLengthMask = 0x07;
++
++bool decodeResponseFixedFields(
++    std::span<const uint8_t> buf, uint8_t commandCode,
++    CompletionCode& completionCode, uint16_t& telemetryCount)
++{
++    Header header{};
++    if (!decodeHeader(buf, header) || header.type != MessageType::response)
++    {
++        return false;
++    }
++
++    std::span<const uint8_t> fields = buf.subspan(messageHeaderSize);
++    if (fields.size() < responseFixedFieldsSize || fields[0] != commandCode)
++    {
++        return false;
++    }
++
++    completionCode = static_cast<CompletionCode>(fields[1]);
++    telemetryCount = readLe<uint16_t>(fields.subspan<2, 2>());
++    return true;
++}
++} // namespace
++
++std::optional<std::vector<uint8_t>> encodeRequestMessage(
++    uint8_t commandCode, std::span<const uint8_t> payload)
++{
++    if (payload.size() > std::numeric_limits<uint16_t>::max())
++    {
++        return std::nullopt;
++    }
++
++    // The requester overwrites the instance ID when it sends the message.
++    std::vector<uint8_t> buf(messageHeaderSize);
++    if (!encodeHeader(Header{.type = MessageType::request, .instanceId = 0},
++                      buf))
++    {
++        return std::nullopt;
++    }
++
++    buf.push_back(commandCode);
++    buf.push_back(0); // Reserved.
++
++    const auto dataSize = static_cast<uint16_t>(payload.size());
++    buf.push_back(static_cast<uint8_t>(dataSize));
++    buf.push_back(static_cast<uint8_t>(dataSize >> 8));
++
++    buf.insert(buf.end(), payload.begin(), payload.end());
++    return buf;
++}
++
++// Request parameters are small powers of two, so the size fits in the flags.
++bool encodeRecord(uint8_t tag, std::span<const uint8_t> data,
++                  std::vector<uint8_t>& buf)
++{
++    if (!std::has_single_bit(data.size()) ||
++        std::countr_zero(data.size()) > encodedLengthMask)
++    {
++        return false;
++    }
++
++    const auto encodedLength =
++        static_cast<uint8_t>(std::countr_zero(data.size()));
++
++    buf.push_back(tag);
++    buf.push_back(
++        static_cast<uint8_t>(validBit | (encodedLength << encodedLengthShift)));
++    buf.insert(buf.end(), data.begin(), data.end());
++    return true;
++}
++
++bool decodeRecords(std::span<const uint8_t> buf, uint16_t count,
++                   std::vector<Record>& records)
++{
++    records.clear();
++
++    // Record tag(1) + flags(1).
++    constexpr size_t recordHeaderSize = 2;
++
++    size_t offset = 0;
++    for (uint16_t i = 0; i < count; ++i)
++    {
++        if (buf.size() - offset < recordHeaderSize)
++        {
++            return false;
++        }
++
++        const uint8_t tag = buf[offset];
++        const uint8_t flags = buf[offset + 1];
++        offset += recordHeaderSize;
++
++        size_t dataSize =
++            size_t{1} << ((flags >> encodedLengthShift) & encodedLengthMask);
++        if ((flags & explicitSizeBit) != 0)
++        {
++            if (buf.size() - offset < sizeof(uint16_t))
++            {
++                return false;
++            }
++
++            dataSize =
++                readLe<uint16_t>(buf.subspan(offset).first<sizeof(uint16_t)>());
++            offset += sizeof(uint16_t);
++        }
++
++        if (buf.size() - offset < dataSize)
++        {
++            return false;
++        }
++
++        records.push_back(Record{
++            .tag = tag,
++            .valid = (flags & validBit) != 0,
++            .data = buf.subspan(offset, dataSize),
++        });
++        offset += dataSize;
++    }
++
++    return true;
++}
++
++bool decodeResponseMessage(std::span<const uint8_t> buf, uint8_t commandCode,
++                           CompletionCode& completionCode,
++                           std::vector<Record>& records)
++{
++    uint16_t telemetryCount = 0;
++    if (!decodeResponseFixedFields(buf, commandCode, completionCode,
++                                   telemetryCount))
++    {
++        return false;
++    }
++
++    return decodeRecords(
++        buf.subspan(messageHeaderSize + responseFixedFieldsSize),
++        telemetryCount, records);
++}
++
++bool decodeEmptyResponse(std::span<const uint8_t> buf, uint8_t commandCode,
++                         CompletionCode& completionCode)
++{
++    uint16_t telemetryCount = 0;
++    return decodeResponseFixedFields(buf, commandCode, completionCode,
++                                     telemetryCount) &&
++           telemetryCount == 0;
++}
++
++bool isValidRecord(const Record& record, uint8_t tag)
++{
++    return record.tag == tag && record.valid;
++}
++
++} // namespace ocp::bulk
+diff --git a/src/amd-bulk-telemetry/BulkTelemetryMessage.hpp b/src/amd-bulk-telemetry/BulkTelemetryMessage.hpp
+new file mode 100644
+index 0000000..a58514b
+--- /dev/null
++++ b/src/amd-bulk-telemetry/BulkTelemetryMessage.hpp
+@@ -0,0 +1,62 @@
++/*
++ * SPDX-FileCopyrightText: Copyright OpenBMC Authors
++ * SPDX-License-Identifier: Apache-2.0
++ */
++
++#pragma once
++
++#include "OcpVdmIana.hpp"
++
++#include <bit>
++#include <concepts>
++#include <cstdint>
++#include <cstring>
++#include <optional>
++#include <span>
++#include <vector>
++
++namespace ocp::bulk
++{
++
++// One decoded record of a Bulk Telemetry response.
++struct Record
++{
++    uint8_t tag;
++    bool valid;
++    std::span<const uint8_t> data;
++};
++
++// Reads a little-endian field.
++template <std::integral T>
++T readLe(std::span<const uint8_t, sizeof(T)> data)
++{
++    T value{};
++    std::memcpy(&value, data.data(), sizeof(T));
++
++    if constexpr (sizeof(T) > 1 && std::endian::native != std::endian::little)
++    {
++        value = std::byteswap(value);
++    }
++
++    return value;
++}
++
++std::optional<std::vector<uint8_t>> encodeRequestMessage(
++    uint8_t commandCode, std::span<const uint8_t> payload);
++
++bool encodeRecord(uint8_t tag, std::span<const uint8_t> data,
++                  std::vector<uint8_t>& buf);
++
++bool decodeResponseMessage(std::span<const uint8_t> buf, uint8_t commandCode,
++                           CompletionCode& completionCode,
++                           std::vector<Record>& records);
++
++bool decodeEmptyResponse(std::span<const uint8_t> buf, uint8_t commandCode,
++                         CompletionCode& completionCode);
++
++bool decodeRecords(std::span<const uint8_t> buf, uint16_t count,
++                   std::vector<Record>& records);
++
++bool isValidRecord(const Record& record, uint8_t tag);
++
++} // namespace ocp::bulk
+diff --git a/src/amd-bulk-telemetry/OcpVdmIana.cpp b/src/amd-bulk-telemetry/OcpVdmIana.cpp
+new file mode 100644
+index 0000000..1f51923
+--- /dev/null
++++ b/src/amd-bulk-telemetry/OcpVdmIana.cpp
+@@ -0,0 +1,85 @@
++/*
++ * SPDX-FileCopyrightText: Copyright OpenBMC Authors
++ * SPDX-License-Identifier: Apache-2.0
++ */
++
++#include "OcpVdmIana.hpp"
++
++#include <cstdint>
++#include <span>
++
++namespace ocp::bulk
++{
++
++namespace
++{
++// OCP's IANA Enterprise Number.
++constexpr uint32_t ocpEnterpriseId = 0x0000A67F;
++
++constexpr uint8_t ocpType = 1;
++constexpr uint8_t ocpVersion = 1;
++
++constexpr uint8_t vendorMessageType = 1;
++
++constexpr uint8_t messageTypeMask = requestBit | datagramBit;
++constexpr uint8_t instanceIdMask = 0x1F;
++constexpr uint8_t ocpDesignatorBit = 0x80;
++constexpr uint8_t ocpTypeBitOffset = 3;
++constexpr uint8_t ocpTypeBitMask = 0b01111000;
++constexpr uint8_t ocpVersionBitMask = 0b00000111;
++} // namespace
++
++bool encodeHeader(const Header& header, std::span<uint8_t> buf)
++{
++    if (buf.size() < messageHeaderSize)
++    {
++        return false;
++    }
++
++    buf[0] = static_cast<uint8_t>(ocpEnterpriseId >> 24);
++    buf[1] = static_cast<uint8_t>(ocpEnterpriseId >> 16);
++    buf[2] = static_cast<uint8_t>(ocpEnterpriseId >> 8);
++    buf[3] = static_cast<uint8_t>(ocpEnterpriseId);
++    buf[4] = static_cast<uint8_t>(static_cast<uint8_t>(header.type) |
++                                  (header.instanceId & instanceIdMask));
++    buf[5] = static_cast<uint8_t>(
++        ocpDesignatorBit | ((ocpType << ocpTypeBitOffset) & ocpTypeBitMask) |
++        (ocpVersion & ocpVersionBitMask));
++    buf[6] = vendorMessageType;
++
++    return true;
++}
++
++bool decodeHeader(std::span<const uint8_t> buf, Header& header)
++{
++    if (buf.size() < messageHeaderSize)
++    {
++        return false;
++    }
++
++    const uint32_t enterpriseId =
++        (uint32_t{buf[0]} << 24) | (uint32_t{buf[1]} << 16) |
++        (uint32_t{buf[2]} << 8) | uint32_t{buf[3]};
++    if (enterpriseId != ocpEnterpriseId)
++    {
++        return false;
++    }
++
++    if ((buf[5] & ocpDesignatorBit) == 0 ||
++        (buf[5] & ocpTypeBitMask) != (ocpType << ocpTypeBitOffset) ||
++        (buf[5] & ocpVersionBitMask) != ocpVersion)
++    {
++        return false;
++    }
++
++    if (buf[6] != vendorMessageType)
++    {
++        return false;
++    }
++
++    header.type = static_cast<MessageType>(buf[4] & messageTypeMask);
++    header.instanceId = buf[4] & instanceIdMask;
++    return true;
++}
++
++} // namespace ocp::bulk
+diff --git a/src/amd-bulk-telemetry/OcpVdmIana.hpp b/src/amd-bulk-telemetry/OcpVdmIana.hpp
+new file mode 100644
+index 0000000..58fe709
+--- /dev/null
++++ b/src/amd-bulk-telemetry/OcpVdmIana.hpp
+@@ -0,0 +1,65 @@
++/*
++ * SPDX-FileCopyrightText: Copyright OpenBMC Authors
++ * SPDX-License-Identifier: Apache-2.0
++ */
++
++#pragma once
++
++#include <MctpAsyncRequester.hpp>
++
++#include <cstddef>
++#include <cstdint>
++#include <span>
++
++namespace ocp::bulk
++{
++
++// DSP0236 vendor-defined, IANA binding.
++constexpr uint8_t mctpMessageType = 0x7F;
++
++// IANA(4) + Rq/D/IID(1) + OCP type and version(1) + vendor message type(1).
++constexpr size_t messageHeaderSize = 7;
++constexpr size_t instanceIdOffset = 4;
++
++inline constexpr mctp::VdmBinding mctpBinding{
++    .msgType = mctpMessageType,
++    .headerSize = messageHeaderSize,
++    .instanceIdOffset = instanceIdOffset,
++};
++
++constexpr uint8_t requestBit = 0x80;
++constexpr uint8_t datagramBit = 0x40;
++
++enum class MessageType : uint8_t
++{
++    request = requestBit,
++    response = 0,
++    event = requestBit | datagramBit,
++    eventAcknowledgment = datagramBit,
++};
++
++struct Header
++{
++    MessageType type;
++    uint8_t instanceId;
++};
++
++enum class CompletionCode : uint8_t
++{
++    success = 0x00,
++    error = 0x01,
++    errInvalidData = 0x02,
++    errInvalidDataLength = 0x03,
++    errNotReady = 0x04,
++    errUnsupportedCommandCode = 0x05,
++    errUnsupportedMsgType = 0x06,
++    accepted = 0x7D,
++    errBusy = 0x7E,
++    errBusAccess = 0x7F,
++};
++
++bool encodeHeader(const Header& header, std::span<uint8_t> buf);
++
++bool decodeHeader(std::span<const uint8_t> buf, Header& header);
++
++} // namespace ocp::bulk
+diff --git a/src/amd-bulk-telemetry/meson.build b/src/amd-bulk-telemetry/meson.build
+index b5d3626..dfa5dd8 100644
+--- a/src/amd-bulk-telemetry/meson.build
++++ b/src/amd-bulk-telemetry/meson.build
+@@ -1,4 +1,7 @@
+-amd_bulk_telemetry_sources = files('AmdBulkSensorMain.cpp')
++amd_bulk_telemetry_sources = files(
++    'BulkTelemetryMessage.cpp',
++    'OcpVdmIana.cpp',
++)
+ 
+ if not get_option('amd-bulk-telemetry').allowed()
+     subdir_done()
+@@ -8,7 +11,7 @@ amd_bulk_telemetry_include_dir = include_directories('.', is_system: true)
+ 
+ executable(
+     'amdbulksensor',
+-    amd_bulk_telemetry_sources,
++    amd_bulk_telemetry_sources + files('AmdBulkSensorMain.cpp'),
+     implicit_include_directories: false,
+     include_directories: [amd_bulk_telemetry_include_dir],
+     dependencies: [utils_dep],
+diff --git a/src/tests/amd-bulk-telemetry/meson.build b/src/tests/amd-bulk-telemetry/meson.build
+new file mode 100644
+index 0000000..78711cb
+--- /dev/null
++++ b/src/tests/amd-bulk-telemetry/meson.build
+@@ -0,0 +1,16 @@
++amd_bulk_telemetry_dir = '../../amd-bulk-telemetry'
++
++test(
++    'AmdBulkTelemetry',
++    executable(
++        'test_AmdBulkTelemetry',
++        'test_BulkTelemetryMessage.cpp',
++        files(
++            amd_bulk_telemetry_dir / 'BulkTelemetryMessage.cpp',
++            amd_bulk_telemetry_dir / 'OcpVdmIana.cpp',
++        ),
++        dependencies: [ut_deps_list, utils_dep],
++        implicit_include_directories: false,
++        include_directories: include_directories(amd_bulk_telemetry_dir),
++    ),
++)
+diff --git a/src/tests/amd-bulk-telemetry/test_BulkTelemetryMessage.cpp b/src/tests/amd-bulk-telemetry/test_BulkTelemetryMessage.cpp
+new file mode 100644
+index 0000000..f75f096
+--- /dev/null
++++ b/src/tests/amd-bulk-telemetry/test_BulkTelemetryMessage.cpp
+@@ -0,0 +1,220 @@
++/*
++ * SPDX-FileCopyrightText: Copyright OpenBMC Authors
++ * SPDX-License-Identifier: Apache-2.0
++ */
++
++#include "BulkTelemetryMessage.hpp"
++#include "OcpVdmIana.hpp"
++
++#include <algorithm>
++#include <array>
++#include <cstddef>
++#include <cstdint>
++#include <optional>
++#include <span>
++#include <vector>
++
++#include <gtest/gtest.h>
++
++namespace ocp::bulk
++{
++namespace
++{
++
++// Enterprise ID 0xA67F big endian, Rq/D/IID, OCP type and version, vendor
++// message type.
++constexpr std::array<uint8_t, messageHeaderSize> requestHeaderBytes{
++    0x00, 0x00, 0xA6, 0x7F, 0x83, 0x89, 0x01};
++constexpr std::array<uint8_t, messageHeaderSize> responseHeaderBytes{
++    0x00, 0x00, 0xA6, 0x7F, 0x03, 0x89, 0x01};
++
++std::vector<uint8_t> withResponseHeader(std::span<const uint8_t> body)
++{
++    std::vector<uint8_t> buf(responseHeaderBytes.begin(),
++                             responseHeaderBytes.end());
++    buf.insert(buf.end(), body.begin(), body.end());
++    return buf;
++}
++
++TEST(OcpVdmIana, EncodesRequestHeader)
++{
++    std::array<uint8_t, messageHeaderSize> buf{};
++    ASSERT_TRUE(encodeHeader(
++        Header{.type = MessageType::request, .instanceId = 3}, buf));
++    EXPECT_EQ(buf, requestHeaderBytes);
++}
++
++TEST(OcpVdmIana, RejectsShortBuffer)
++{
++    std::array<uint8_t, messageHeaderSize - 1> buf{};
++    Header header{};
++    EXPECT_FALSE(encodeHeader(
++        Header{.type = MessageType::request, .instanceId = 0}, buf));
++    EXPECT_FALSE(decodeHeader(buf, header));
++}
++
++TEST(OcpVdmIana, RoundTripsEveryMessageType)
++{
++    for (const MessageType type :
++         {MessageType::request, MessageType::response, MessageType::event,
++          MessageType::eventAcknowledgment})
++    {
++        std::array<uint8_t, messageHeaderSize> buf{};
++        ASSERT_TRUE(encodeHeader(Header{.type = type, .instanceId = 17}, buf));
++
++        Header decoded{};
++        ASSERT_TRUE(decodeHeader(buf, decoded));
++        EXPECT_EQ(decoded.type, type);
++        EXPECT_EQ(decoded.instanceId, 17);
++    }
++}
++
++TEST(OcpVdmIana, RejectsForeignMessages)
++{
++    Header header{};
++
++    auto buf = requestHeaderBytes;
++    buf[3] = 0x7E;
++    EXPECT_FALSE(decodeHeader(buf, header));
++
++    buf = requestHeaderBytes;
++    buf[5] &= 0x7F;
++    EXPECT_FALSE(decodeHeader(buf, header));
++
++    buf = requestHeaderBytes;
++    buf[5] = 0x88;
++    EXPECT_FALSE(decodeHeader(buf, header));
++
++    buf = requestHeaderBytes;
++    buf[6] = 0x02;
++    EXPECT_FALSE(decodeHeader(buf, header));
++}
++
++TEST(BulkTelemetryMessage, EncodesRequestMessage)
++{
++    constexpr std::array<uint8_t, 2> payload{0xAA, 0xBB};
++    const auto buf = encodeRequestMessage(0x13, payload);
++
++    const std::vector<uint8_t> expected{0x00, 0x00, 0xA6, 0x7F, 0x80,
++                                        0x89, 0x01, 0x13, 0x00, 0x02,
++                                        0x00, 0xAA, 0xBB};
++    EXPECT_EQ(buf, std::optional(expected));
++}
++
++TEST(BulkTelemetryMessage, DecodesRecords)
++{
++    constexpr std::array<uint8_t, 16> body{
++        0x20, 0x00, 0x03, 0x00,             // command, cc, count
++        0x00, 0x05, 0x01, 0x02, 0x03, 0x04, // tag 0, 4 bytes
++        0x03, 0x02, 0x00, 0x00,             // tag 3, invalid
++        0x05, 0x81,                         // tag 5, explicit size
++    };
++    auto buf = withResponseHeader(body);
++    buf.insert(buf.end(), {0x03, 0x00, 0xCA, 0xFE, 0xBE});
++
++    CompletionCode completionCode = CompletionCode::error;
++    std::vector<Record> records;
++    ASSERT_TRUE(decodeResponseMessage(buf, 0x20, completionCode, records));
++    EXPECT_EQ(completionCode, CompletionCode::success);
++    ASSERT_EQ(records.size(), 3U);
++
++    EXPECT_EQ(records[0].tag, 0);
++    EXPECT_TRUE(records[0].valid);
++    EXPECT_EQ(records[0].data.size(), 4U);
++
++    EXPECT_EQ(records[1].tag, 3);
++    EXPECT_FALSE(records[1].valid);
++    EXPECT_EQ(records[1].data.size(), 2U);
++
++    EXPECT_EQ(records[2].tag, 5);
++    EXPECT_TRUE(records[2].valid);
++    ASSERT_EQ(records[2].data.size(), 3U);
++    const std::array<uint8_t, 3> tail{0xCA, 0xFE, 0xBE};
++    EXPECT_TRUE(std::ranges::equal(records[2].data, tail));
++}
++
++TEST(BulkTelemetryMessage, EncodesRecordsThatDecode)
++{
++    constexpr std::array<uint8_t, 2> small{0x34, 0x12};
++    const std::vector<uint8_t> large(128, 0xAB);
++
++    std::vector<uint8_t> buf;
++    ASSERT_TRUE(encodeRecord(1, small, buf));
++    ASSERT_TRUE(encodeRecord(2, large, buf));
++    EXPECT_EQ(buf[1], 0x03); // valid, 2^1 bytes
++
++    std::vector<Record> records;
++    ASSERT_TRUE(decodeRecords(buf, 2, records));
++    ASSERT_EQ(records.size(), 2U);
++    EXPECT_EQ(records[0].tag, 1);
++    EXPECT_TRUE(records[0].valid);
++    EXPECT_TRUE(std::ranges::equal(records[0].data, small));
++    EXPECT_EQ(records[1].tag, 2);
++    EXPECT_TRUE(std::ranges::equal(records[1].data, large));
++}
++
++TEST(BulkTelemetryMessage, RejectsRecordSizeTheFlagsCannotHold)
++{
++    const std::vector<uint8_t> data(256, 0);
++    for (const size_t size : {0U, 3U, 6U, 256U})
++    {
++        SCOPED_TRACE(size);
++        std::vector<uint8_t> buf;
++        EXPECT_FALSE(encodeRecord(0, std::span(data).first(size), buf));
++        EXPECT_TRUE(buf.empty());
++    }
++}
++
++TEST(BulkTelemetryMessage, RejectsTruncatedRecords)
++{
++    CompletionCode completionCode = CompletionCode::success;
++    std::vector<Record> records;
++
++    constexpr std::array<uint8_t, 8> shortData{0x20, 0x00, 0x01, 0x00,
++                                               0x00, 0x05, 0x01, 0x02};
++    EXPECT_FALSE(decodeResponseMessage(withResponseHeader(shortData), 0x20,
++                                       completionCode, records));
++
++    constexpr std::array<uint8_t, 6> missingRecord{0x20, 0x00, 0x02,
++                                                   0x00, 0x00, 0x03};
++    EXPECT_FALSE(decodeResponseMessage(withResponseHeader(missingRecord), 0x20,
++                                       completionCode, records));
++}
++
++TEST(BulkTelemetryMessage, RejectsMismatchedCommandCode)
++{
++    constexpr std::array<uint8_t, 4> body{0x20, 0x00, 0x00, 0x00};
++    CompletionCode completionCode = CompletionCode::success;
++    std::vector<Record> records;
++    EXPECT_FALSE(decodeResponseMessage(withResponseHeader(body), 0x13,
++                                       completionCode, records));
++}
++
++TEST(BulkTelemetryMessage, DecodesEmptyResponse)
++{
++    constexpr std::array<uint8_t, 4> body{0x14, 0x04, 0x00, 0x00};
++    CompletionCode completionCode = CompletionCode::success;
++    EXPECT_TRUE(
++        decodeEmptyResponse(withResponseHeader(body), 0x14, completionCode));
++    EXPECT_EQ(completionCode, CompletionCode::errNotReady);
++}
++
++TEST(BulkTelemetryMessage, ValidatesRecord)
++{
++    constexpr std::array<uint8_t, 10> body{0x20, 0x00, 0x02, 0x00, 0x00,
++                                           0x05, 0x01, 0x02, 0x03, 0x04};
++    auto buf = withResponseHeader(body);
++    buf.insert(buf.end(), {0x01, 0x02, 0x11, 0x22}); // flags without validBit
++
++    CompletionCode completionCode = CompletionCode::error;
++    std::vector<Record> records;
++    ASSERT_TRUE(decodeResponseMessage(buf, 0x20, completionCode, records));
++    ASSERT_EQ(records.size(), 2U);
++
++    EXPECT_TRUE(isValidRecord(records[0], 0));
++    EXPECT_FALSE(isValidRecord(records[0], 1));
++    EXPECT_FALSE(isValidRecord(records[1], 1));
++}
++
++} // namespace
++} // namespace ocp::bulk
+diff --git a/src/tests/meson.build b/src/tests/meson.build
+index 79856dd..748ac1b 100644
+--- a/src/tests/meson.build
++++ b/src/tests/meson.build
+@@ -79,4 +79,5 @@ test(
+     ),
+ )
+ 
++subdir('amd-bulk-telemetry')
+ subdir('nvidia-gpu')
+-- 
+2.34.1
+

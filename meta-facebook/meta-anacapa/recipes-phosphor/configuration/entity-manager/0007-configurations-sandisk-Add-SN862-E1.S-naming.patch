@@ -1,0 +1,260 @@
+From 236cd44198f0c7755ab01879a3daf25fbed41cb1 Mon Sep 17 00:00:00 2001
+From: Colin Huang <colin.huang2@amd.com>
+Date: Mon, 23 Nov 2026 18:20:53 +0800
+Subject: [PATCH] configurations: sandisk: Add SN862 E1.S naming
+
+Define the E1.S slot name for each SN862 I2C bus to provide
+consistent inventory and temperature sensor naming.
+
+Change-Id: I2d98e53ba797572553caeb5c11c10be3c9aec45b
+Signed-off-by: Colin Huang <colin.huang2@amd.com>
+---
+ configurations/sandisk/sn862.json | 237 +++++++++++++++++++++++++++---
+ 1 file changed, 213 insertions(+), 24 deletions(-)
+
+diff --git a/configurations/sandisk/sn862.json b/configurations/sandisk/sn862.json
+index 379c285..34d2cf5 100644
+--- a/configurations/sandisk/sn862.json
++++ b/configurations/sandisk/sn862.json
+@@ -1,28 +1,217 @@
+-{
+-    "Exposes": [
+-        {
+-            "Address": "$address",
+-            "Bus": "$bus",
+-            "Name": "NVMe $index FRU",
+-            "Type": "EEPROM"
++[
++    {
++        "Exposes": [
++            {
++                "Address": "$address",
++                "Bus": "$bus",
++                "Name": "E1S_BOOT_FRU",
++                "Type": "EEPROM"
++            },
++            {
++                "Address": "0x6a",
++                "Bus": "$bus",
++                "Name": "E1S_BOOT_TEMP_C",
++                "PowerState": "On",
++                "Thresholds": [
++                    {
++                        "Direction": "less than",
++                        "Name": "lower critical",
++                        "Severity": 1,
++                        "Value": 0
++                    },
++                    {
++                        "Direction": "greater than",
++                        "Name": "upper critical",
++                        "Severity": 1,
++                        "Value": 70
++                    }
++                ],
++                "Type": "NVME1000"
++            }
++        ],
++        "Name": "E1S_BOOT",
++        "Probe": "xyz.openbmc_project.FruDevice({'BUS': 24, 'PRODUCT_PRODUCT_NAME': 'DC SN862', 'PRODUCT_MANUFACTURER': 'SanDisk'})",
++        "Type": "NVMe",
++        "xyz.openbmc_project.Inventory.Decorator.Asset": {
++            "Manufacturer": "$PRODUCT_MANUFACTURER",
++            "Model": "$PRODUCT_PRODUCT_NAME",
++            "PartNumber": "$PRODUCT_PART_NUMBER",
++            "SerialNumber": "$PRODUCT_SERIAL_NUMBER"
+         },
+-        {
+-            "Address": "0x6a",
+-            "Bus": "$bus",
+-            "Name": "NVMe $index Temp",
+-            "Type": "NVME1000"
++        "xyz.openbmc_project.Inventory.Item.Chassis": {
++            "Type": "xyz.openbmc_project.Inventory.Item.Chassis.ChassisType.Module"
+         }
+-    ],
+-    "Name": "SN862 $index",
+-    "Probe": "xyz.openbmc_project.FruDevice({'PRODUCT_PRODUCT_NAME': 'DC SN862', 'PRODUCT_MANUFACTURER': 'SanDisk'})",
+-    "Type": "NVMe",
+-    "xyz.openbmc_project.Inventory.Decorator.Asset": {
+-        "Manufacturer": "$PRODUCT_MANUFACTURER",
+-        "Model": "$PRODUCT_PRODUCT_NAME",
+-        "PartNumber": "$PRODUCT_PART_NUMBER",
+-        "SerialNumber": "$PRODUCT_SERIAL_NUMBER"
+     },
+-    "xyz.openbmc_project.Inventory.Item.Chassis": {
+-        "Type": "xyz.openbmc_project.Inventory.Item.Chassis.ChassisType.Module"
++    {
++        "Exposes": [
++            {
++                "Address": "$address",
++                "Bus": "$bus",
++                "Name": "E1S0_FRU",
++                "Type": "EEPROM"
++            },
++            {
++                "Address": "0x6a",
++                "Bus": "$bus",
++                "Name": "E1S0_TEMP_C",
++                "PowerState": "On",
++                "Thresholds": [
++                    {
++                        "Direction": "less than",
++                        "Name": "lower critical",
++                        "Severity": 1,
++                        "Value": 0
++                    },
++                    {
++                        "Direction": "greater than",
++                        "Name": "upper critical",
++                        "Severity": 1,
++                        "Value": 70
++                    }
++                ],
++                "Type": "NVME1000"
++            }
++        ],
++        "Name": "L_E1S0",
++        "Probe": "xyz.openbmc_project.FruDevice({'BUS': 25, 'PRODUCT_PRODUCT_NAME': 'DC SN862', 'PRODUCT_MANUFACTURER': 'SanDisk'})",
++        "Type": "NVMe",
++        "xyz.openbmc_project.Inventory.Decorator.Asset": {
++            "Manufacturer": "$PRODUCT_MANUFACTURER",
++            "Model": "$PRODUCT_PRODUCT_NAME",
++            "PartNumber": "$PRODUCT_PART_NUMBER",
++            "SerialNumber": "$PRODUCT_SERIAL_NUMBER"
++        },
++        "xyz.openbmc_project.Inventory.Item.Chassis": {
++            "Type": "xyz.openbmc_project.Inventory.Item.Chassis.ChassisType.Module"
++        }
++    },
++    {
++        "Exposes": [
++            {
++                "Address": "$address",
++                "Bus": "$bus",
++                "Name": "E1S1_FRU",
++                "Type": "EEPROM"
++            },
++            {
++                "Address": "0x6a",
++                "Bus": "$bus",
++                "Name": "E1S1_TEMP_C",
++                "PowerState": "On",
++                "Thresholds": [
++                    {
++                        "Direction": "less than",
++                        "Name": "lower critical",
++                        "Severity": 1,
++                        "Value": 0
++                    },
++                    {
++                        "Direction": "greater than",
++                        "Name": "upper critical",
++                        "Severity": 1,
++                        "Value": 70
++                    }
++                ],
++                "Type": "NVME1000"
++            }
++        ],
++        "Name": "L_E1S1",
++        "Probe": "xyz.openbmc_project.FruDevice({'BUS': 26, 'PRODUCT_PRODUCT_NAME': 'DC SN862', 'PRODUCT_MANUFACTURER': 'SanDisk'})",
++        "Type": "NVMe",
++        "xyz.openbmc_project.Inventory.Decorator.Asset": {
++            "Manufacturer": "$PRODUCT_MANUFACTURER",
++            "Model": "$PRODUCT_PRODUCT_NAME",
++            "PartNumber": "$PRODUCT_PART_NUMBER",
++            "SerialNumber": "$PRODUCT_SERIAL_NUMBER"
++        },
++        "xyz.openbmc_project.Inventory.Item.Chassis": {
++            "Type": "xyz.openbmc_project.Inventory.Item.Chassis.ChassisType.Module"
++        }
++    },
++    {
++        "Exposes": [
++            {
++                "Address": "$address",
++                "Bus": "$bus",
++                "Name": "E1S2_FRU",
++                "Type": "EEPROM"
++            },
++            {
++                "Address": "0x6a",
++                "Bus": "$bus",
++                "Name": "E1S2_TEMP_C",
++                "PowerState": "On",
++                "Thresholds": [
++                    {
++                        "Direction": "less than",
++                        "Name": "lower critical",
++                        "Severity": 1,
++                        "Value": 0
++                    },
++                    {
++                        "Direction": "greater than",
++                        "Name": "upper critical",
++                        "Severity": 1,
++                        "Value": 70
++                    }
++                ],
++                "Type": "NVME1000"
++            }
++        ],
++        "Name": "R_E1S2",
++        "Probe": "xyz.openbmc_project.FruDevice({'BUS': 27, 'PRODUCT_PRODUCT_NAME': 'DC SN862', 'PRODUCT_MANUFACTURER': 'SanDisk'})",
++        "Type": "NVMe",
++        "xyz.openbmc_project.Inventory.Decorator.Asset": {
++            "Manufacturer": "$PRODUCT_MANUFACTURER",
++            "Model": "$PRODUCT_PRODUCT_NAME",
++            "PartNumber": "$PRODUCT_PART_NUMBER",
++            "SerialNumber": "$PRODUCT_SERIAL_NUMBER"
++        },
++        "xyz.openbmc_project.Inventory.Item.Chassis": {
++            "Type": "xyz.openbmc_project.Inventory.Item.Chassis.ChassisType.Module"
++        }
++    },
++    {
++        "Exposes": [
++            {
++                "Address": "$address",
++                "Bus": "$bus",
++                "Name": "E1S3_FRU",
++                "Type": "EEPROM"
++            },
++            {
++                "Address": "0x6a",
++                "Bus": "$bus",
++                "Name": "E1S3_TEMP_C",
++                "PowerState": "On",
++                "Thresholds": [
++                    {
++                        "Direction": "less than",
++                        "Name": "lower critical",
++                        "Severity": 1,
++                        "Value": 0
++                    },
++                    {
++                        "Direction": "greater than",
++                        "Name": "upper critical",
++                        "Severity": 1,
++                        "Value": 70
++                    }
++                ],
++                "Type": "NVME1000"
++            }
++        ],
++        "Name": "R_E1S3",
++        "Probe": "xyz.openbmc_project.FruDevice({'BUS': 28, 'PRODUCT_PRODUCT_NAME': 'DC SN862', 'PRODUCT_MANUFACTURER': 'SanDisk'})",
++        "Type": "NVMe",
++        "xyz.openbmc_project.Inventory.Decorator.Asset": {
++            "Manufacturer": "$PRODUCT_MANUFACTURER",
++            "Model": "$PRODUCT_PRODUCT_NAME",
++            "PartNumber": "$PRODUCT_PART_NUMBER",
++            "SerialNumber": "$PRODUCT_SERIAL_NUMBER"
++        },
++        "xyz.openbmc_project.Inventory.Item.Chassis": {
++            "Type": "xyz.openbmc_project.Inventory.Item.Chassis.ChassisType.Module"
++        }
+     }
+-}
++]

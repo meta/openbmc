@@ -1,0 +1,260 @@
+From 73f2c1b3bdaecd9c0c4546d40b6543574c64216f Mon Sep 17 00:00:00 2001
+From: Colin Huang <colin.huang2@amd.com>
+Date: Mon, 23 Nov 2026 18:19:54 +0800
+Subject: [PATCH] configurations: micron: Add 7550 E1.S naming
+
+Define the E1.S slot name for each 7550 I2C bus to provide
+consistent inventory and temperature sensor naming.
+
+Change-Id: I65177e7e54a131c4a030c5d700d4daa00c47737e
+Signed-off-by: Colin Huang <colin.huang2@amd.com>
+---
+ configurations/micron/7550.json | 237 ++++++++++++++++++++++++++++----
+ 1 file changed, 213 insertions(+), 24 deletions(-)
+
+diff --git a/configurations/micron/7550.json b/configurations/micron/7550.json
+index e4475de..5947cca 100644
+--- a/configurations/micron/7550.json
++++ b/configurations/micron/7550.json
+@@ -1,28 +1,217 @@
+-{
+-    "Exposes": [
+-        {
+-            "Address": "$address",
+-            "Bus": "$bus",
+-            "Name": "NVMe $index FRU",
+-            "Type": "EEPROM"
++[
++    {
++        "Exposes": [
++            {
++                "Address": "$address",
++                "Bus": "$bus",
++                "Name": "E1S_BOOT_FRU",
++                "Type": "EEPROM"
++            },
++            {
++                "Address": "0x6a",
++                "Bus": "$bus",
++                "Name": "E1S_BOOT_TEMP_C",
++                "PowerState": "On",
++                "Thresholds": [
++                    {
++                        "Direction": "less than",
++                        "Name": "lower critical",
++                        "Severity": 1,
++                        "Value": 0
++                    },
++                    {
++                        "Direction": "greater than",
++                        "Name": "upper critical",
++                        "Severity": 1,
++                        "Value": 70
++                    }
++                ],
++                "Type": "NVME1000"
++            }
++        ],
++        "Name": "E1S_BOOT",
++        "Probe": "xyz.openbmc_project.FruDevice({'BUS': 24, 'PRODUCT_PRODUCT_NAME': '7550', 'PRODUCT_MANUFACTURER': 'MICRON'})",
++        "Type": "NVMe",
++        "xyz.openbmc_project.Inventory.Decorator.Asset": {
++            "Manufacturer": "$PRODUCT_MANUFACTURER",
++            "Model": "$PRODUCT_PRODUCT_NAME",
++            "PartNumber": "$PRODUCT_PART_NUMBER",
++            "SerialNumber": "$PRODUCT_SERIAL_NUMBER"
+         },
+-        {
+-            "Address": "0x6a",
+-            "Bus": "$bus",
+-            "Name": "NVMe $index Temp",
+-            "Type": "NVME1000"
++        "xyz.openbmc_project.Inventory.Item.Chassis": {
++            "Type": "xyz.openbmc_project.Inventory.Item.Chassis.ChassisType.Module"
+         }
+-    ],
+-    "Name": "SSD 7550 $index",
+-    "Probe": "xyz.openbmc_project.FruDevice({'PRODUCT_PRODUCT_NAME': '7550', 'PRODUCT_MANUFACTURER': 'MICRON'})",
+-    "Type": "NVMe",
+-    "xyz.openbmc_project.Inventory.Decorator.Asset": {
+-        "Manufacturer": "$PRODUCT_MANUFACTURER",
+-        "Model": "$PRODUCT_PRODUCT_NAME",
+-        "PartNumber": "$PRODUCT_PART_NUMBER",
+-        "SerialNumber": "$PRODUCT_SERIAL_NUMBER"
+     },
+-    "xyz.openbmc_project.Inventory.Item.Chassis": {
+-        "Type": "xyz.openbmc_project.Inventory.Item.Chassis.ChassisType.Module"
++    {
++        "Exposes": [
++            {
++                "Address": "$address",
++                "Bus": "$bus",
++                "Name": "E1S0_FRU",
++                "Type": "EEPROM"
++            },
++            {
++                "Address": "0x6a",
++                "Bus": "$bus",
++                "Name": "E1S0_TEMP_C",
++                "PowerState": "On",
++                "Thresholds": [
++                    {
++                        "Direction": "less than",
++                        "Name": "lower critical",
++                        "Severity": 1,
++                        "Value": 0
++                    },
++                    {
++                        "Direction": "greater than",
++                        "Name": "upper critical",
++                        "Severity": 1,
++                        "Value": 70
++                    }
++                ],
++                "Type": "NVME1000"
++            }
++        ],
++        "Name": "L_E1S0",
++        "Probe": "xyz.openbmc_project.FruDevice({'BUS': 25, 'PRODUCT_PRODUCT_NAME': '7550', 'PRODUCT_MANUFACTURER': 'MICRON'})",
++        "Type": "NVMe",
++        "xyz.openbmc_project.Inventory.Decorator.Asset": {
++            "Manufacturer": "$PRODUCT_MANUFACTURER",
++            "Model": "$PRODUCT_PRODUCT_NAME",
++            "PartNumber": "$PRODUCT_PART_NUMBER",
++            "SerialNumber": "$PRODUCT_SERIAL_NUMBER"
++        },
++        "xyz.openbmc_project.Inventory.Item.Chassis": {
++            "Type": "xyz.openbmc_project.Inventory.Item.Chassis.ChassisType.Module"
++        }
++    },
++    {
++        "Exposes": [
++            {
++                "Address": "$address",
++                "Bus": "$bus",
++                "Name": "E1S1_FRU",
++                "Type": "EEPROM"
++            },
++            {
++                "Address": "0x6a",
++                "Bus": "$bus",
++                "Name": "E1S1_TEMP_C",
++                "PowerState": "On",
++                "Thresholds": [
++                    {
++                        "Direction": "less than",
++                        "Name": "lower critical",
++                        "Severity": 1,
++                        "Value": 0
++                    },
++                    {
++                        "Direction": "greater than",
++                        "Name": "upper critical",
++                        "Severity": 1,
++                        "Value": 70
++                    }
++                ],
++                "Type": "NVME1000"
++            }
++        ],
++        "Name": "L_E1S1",
++        "Probe": "xyz.openbmc_project.FruDevice({'BUS': 26, 'PRODUCT_PRODUCT_NAME': '7550', 'PRODUCT_MANUFACTURER': 'MICRON'})",
++        "Type": "NVMe",
++        "xyz.openbmc_project.Inventory.Decorator.Asset": {
++            "Manufacturer": "$PRODUCT_MANUFACTURER",
++            "Model": "$PRODUCT_PRODUCT_NAME",
++            "PartNumber": "$PRODUCT_PART_NUMBER",
++            "SerialNumber": "$PRODUCT_SERIAL_NUMBER"
++        },
++        "xyz.openbmc_project.Inventory.Item.Chassis": {
++            "Type": "xyz.openbmc_project.Inventory.Item.Chassis.ChassisType.Module"
++        }
++    },
++    {
++        "Exposes": [
++            {
++                "Address": "$address",
++                "Bus": "$bus",
++                "Name": "E1S2_FRU",
++                "Type": "EEPROM"
++            },
++            {
++                "Address": "0x6a",
++                "Bus": "$bus",
++                "Name": "E1S2_TEMP_C",
++                "PowerState": "On",
++                "Thresholds": [
++                    {
++                        "Direction": "less than",
++                        "Name": "lower critical",
++                        "Severity": 1,
++                        "Value": 0
++                    },
++                    {
++                        "Direction": "greater than",
++                        "Name": "upper critical",
++                        "Severity": 1,
++                        "Value": 70
++                    }
++                ],
++                "Type": "NVME1000"
++            }
++        ],
++        "Name": "R_E1S2",
++        "Probe": "xyz.openbmc_project.FruDevice({'BUS': 27, 'PRODUCT_PRODUCT_NAME': '7550', 'PRODUCT_MANUFACTURER': 'MICRON'})",
++        "Type": "NVMe",
++        "xyz.openbmc_project.Inventory.Decorator.Asset": {
++            "Manufacturer": "$PRODUCT_MANUFACTURER",
++            "Model": "$PRODUCT_PRODUCT_NAME",
++            "PartNumber": "$PRODUCT_PART_NUMBER",
++            "SerialNumber": "$PRODUCT_SERIAL_NUMBER"
++        },
++        "xyz.openbmc_project.Inventory.Item.Chassis": {
++            "Type": "xyz.openbmc_project.Inventory.Item.Chassis.ChassisType.Module"
++        }
++    },
++    {
++        "Exposes": [
++            {
++                "Address": "$address",
++                "Bus": "$bus",
++                "Name": "E1S3_FRU",
++                "Type": "EEPROM"
++            },
++            {
++                "Address": "0x6a",
++                "Bus": "$bus",
++                "Name": "E1S3_TEMP_C",
++                "PowerState": "On",
++                "Thresholds": [
++                    {
++                        "Direction": "less than",
++                        "Name": "lower critical",
++                        "Severity": 1,
++                        "Value": 0
++                    },
++                    {
++                        "Direction": "greater than",
++                        "Name": "upper critical",
++                        "Severity": 1,
++                        "Value": 70
++                    }
++                ],
++                "Type": "NVME1000"
++            }
++        ],
++        "Name": "R_E1S3",
++        "Probe": "xyz.openbmc_project.FruDevice({'BUS': 28, 'PRODUCT_PRODUCT_NAME': '7550', 'PRODUCT_MANUFACTURER': 'MICRON'})",
++        "Type": "NVMe",
++        "xyz.openbmc_project.Inventory.Decorator.Asset": {
++            "Manufacturer": "$PRODUCT_MANUFACTURER",
++            "Model": "$PRODUCT_PRODUCT_NAME",
++            "PartNumber": "$PRODUCT_PART_NUMBER",
++            "SerialNumber": "$PRODUCT_SERIAL_NUMBER"
++        },
++        "xyz.openbmc_project.Inventory.Item.Chassis": {
++            "Type": "xyz.openbmc_project.Inventory.Item.Chassis.ChassisType.Module"
++        }
+     }
+-}
++]

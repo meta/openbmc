@@ -1,4 +1,4 @@
-From d90fed4bd6141c7300a6f788483073468ac2fe3a Mon Sep 17 00:00:00 2001
+From e60fa77f34f2daa86977a28f1a9fafe87289c00c Mon Sep 17 00:00:00 2001
 From: Peter Yin <peter.yin@quantatw.com>
 Date: Tue, 31 Mar 2026 20:37:28 +0800
 Subject: [PATCH] terminus: replace inventory and sensor configuration
@@ -37,10 +37,10 @@ Signed-off-by: Peter Yin <peter.yin@quantatw.com>
  platform-mc/test/event_manager_test.cpp       |  12 +-
  platform-mc/test/platform_manager_test.cpp    |  24 +-
  platform-mc/test/terminus_manager_test.cpp    |  32 +--
- requester/mctp_endpoint_discovery.cpp         | 217 +++++++++++++-----
+ requester/mctp_endpoint_discovery.cpp         | 216 +++++++++++++-----
  requester/mctp_endpoint_discovery.hpp         |  11 +
  .../test/mctp_endpoint_discovery_test.cpp     |  50 ++--
- 12 files changed, 460 insertions(+), 127 deletions(-)
+ 12 files changed, 460 insertions(+), 126 deletions(-)
 
 diff --git a/common/types.hpp b/common/types.hpp
 index 2601cc0..2aa220d 100644
@@ -327,10 +327,10 @@ index 6342814..2f29614 100644
      std::string inventoryPath;
  
 diff --git a/platform-mc/terminus_manager.cpp b/platform-mc/terminus_manager.cpp
-index fdb321b..a2d312d 100644
+index 68f0e52..fd4d529 100644
 --- a/platform-mc/terminus_manager.cpp
 +++ b/platform-mc/terminus_manager.cpp
-@@ -187,7 +187,6 @@ exec::task<int> TerminusManager::discoverMctpTerminusTask()
+@@ -180,7 +180,6 @@ exec::task<int> TerminusManager::discoverMctpTerminusTask()
  {
      std::vector<pldm_tid_t> addedTids;
      bool terminusInitFailed = false;
@@ -338,7 +338,7 @@ index fdb321b..a2d312d 100644
      while (!queuedMctpInfos.empty())
      {
          if (manager)
-@@ -201,6 +200,50 @@ exec::task<int> TerminusManager::discoverMctpTerminusTask()
+@@ -194,6 +193,50 @@ exec::task<int> TerminusManager::discoverMctpTerminusTask()
          for (const auto& mctpInfo : mctpInfos)
          {
              auto it = findTerminusPtr(mctpInfo);
@@ -389,8 +389,8 @@ index fdb321b..a2d312d 100644
              if (it == termini.end())
              {
                  mctpInfoAvailTable[mctpInfo] = true;
-@@ -496,6 +539,15 @@ exec::task<int> TerminusManager::initMctpTerminus(const MctpInfo& mctpInfo)
-         termini[tid]->setTerminusName(mctpInfoName.value());
+@@ -491,6 +534,15 @@ exec::task<int> TerminusManager::initMctpTerminus(const MctpInfo& mctpInfo)
+         terminus->setTerminusName(mctpInfoName.value());
      }
  
 +    AssociatedPath associatedPath = std::get<5>(mctpInfo);
@@ -399,14 +399,14 @@ index fdb321b..a2d312d 100644
 +    {
 +        lg2::info("Terminus {TID} has associated path {PATH}", "PATH",
 +                  associatedPath.value(), "TID", tid);
-+        termini[tid]->setAssociatedPath(associatedPath.value());
++        terminus->setAssociatedPath(associatedPath.value());
 +    }
 +
      co_return PLDM_SUCCESS;
  }
  
 diff --git a/platform-mc/test/event_manager_test.cpp b/platform-mc/test/event_manager_test.cpp
-index 3843369..dd4c841 100644
+index 08a65fc..c334af5 100644
 --- a/platform-mc/test/event_manager_test.cpp
 +++ b/platform-mc/test/event_manager_test.cpp
 @@ -171,8 +171,8 @@ TEST_F(EventManagerTest, processNumericSensorEventTest)
@@ -429,7 +429,7 @@ index 3843369..dd4c841 100644
  
      // queue SetEventReceiver response
      const size_t SetEventReceiverLen = 1;
-@@ -404,8 +404,8 @@ TEST_F(EventManagerTest, updateAvailableState)
+@@ -440,8 +440,8 @@ TEST_F(EventManagerTest, updateAvailableState)
  TEST_F(EventManagerTest, pollForPlatformEventTaskMultipartTransferTest)
  {
      // Add terminus
@@ -440,7 +440,7 @@ index 3843369..dd4c841 100644
      auto tid = mappedTid.value();
      termini[tid] = std::make_shared<pldm::platform_mc::Terminus>(
          tid, 1 << PLDM_BASE | 1 << PLDM_PLATFORM, event);
-@@ -500,7 +500,7 @@ TEST_F(EventManagerTest, pollForPlatformEventTaskMultipartTransferTest)
+@@ -536,7 +536,7 @@ TEST_F(EventManagerTest, pollForPlatformEventTaskMultipartTransferTest)
      EXPECT_EQ(rc, PLDM_SUCCESS);
  
      terminusManager.updateMctpEndpointAvailability(
@@ -636,13 +636,13 @@ index 2856b53..dd333b3 100644
      auto tid = mappedTid.value();
      termini[tid] = std::make_shared<pldm::platform_mc::Terminus>(
 diff --git a/requester/mctp_endpoint_discovery.cpp b/requester/mctp_endpoint_discovery.cpp
-index 27cbd9d..f6fba8f 100644
+index 11d6e4d..96e74a8 100644
 --- a/requester/mctp_endpoint_discovery.cpp
 +++ b/requester/mctp_endpoint_discovery.cpp
-@@ -91,9 +91,9 @@ void MctpDiscovery::getMctpInfos(
-             if (std::find(types.begin(), types.end(), mctpTypePLDM) !=
-                 types.end())
-             {
+@@ -90,9 +90,9 @@ void MctpDiscovery::getMctpInfos(
+                 const UUID& uuid = getEndpointUUIDProp(service, path);
+                 const Availability& availability =
+                     getEndpointConnectivityProp(path);
 -                auto mctpInfo =
 -                    MctpInfo(std::get<eid>(epProps), uuid, "",
 -                             std::get<NetworkId>(epProps), std::nullopt);
@@ -652,18 +652,17 @@ index 27cbd9d..f6fba8f 100644
                  searchConfigurationFor(pldm::utils::DBusHandler(), mctpInfo);
                  mctpInfoMap[std::move(mctpInfo)] = {path, availability};
              }
-@@ -255,8 +255,8 @@ void MctpDiscovery::getAddedMctpInfos(sdbusplus::message_t& msg,
-                     info(
-                         "Adding Endpoint networkId '{NETWORK}' and EID '{EID}' UUID '{UUID}'",
-                         "NETWORK", networkId, "EID", eid, "UUID", uuid);
--                    auto mctpInfo =
--                        MctpInfo(eid, uuid, "", networkId, std::nullopt);
-+                    auto mctpInfo = MctpInfo(eid, uuid, "", networkId,
-+                                             std::nullopt, std::nullopt);
-                     searchConfigurationFor(pldm::utils::DBusHandler(),
-                                            mctpInfo);
-                     mctpInfos.emplace_back(objPath.str, std::move(mctpInfo));
-@@ -343,7 +343,8 @@ void MctpDiscovery::propertiesChangedCb(sdbusplus::message_t& msg)
+@@ -260,7 +260,8 @@ void MctpDiscovery::getAddedMctpInfos(sdbusplus::message_t& msg,
+ 
+     info("Adding Endpoint networkId '{NETWORK}' and EID '{EID}' UUID '{UUID}'",
+          "NETWORK", *networkId, "EID", *eid, "UUID", uuid);
+-    auto mctpInfo = MctpInfo(*eid, uuid, "", *networkId, std::nullopt);
++    auto mctpInfo =
++        MctpInfo(*eid, uuid, "", *networkId, std::nullopt, std::nullopt);
+     searchConfigurationFor(pldm::utils::DBusHandler(), mctpInfo);
+     mctpInfos.emplace_back(objPath.str, std::move(mctpInfo));
+ }
+@@ -342,7 +343,8 @@ void MctpDiscovery::propertiesChangedCb(sdbusplus::message_t& msg)
              const UUID& uuid = getEndpointUUIDProp(service, objPath);
  
              MctpInfo mctpInfo(std::get<eid>(epProps), uuid, "",
@@ -673,7 +672,7 @@ index 27cbd9d..f6fba8f 100644
              searchConfigurationFor(pldm::utils::DBusHandler(), mctpInfo);
              if (availability)
              {
-@@ -459,87 +460,177 @@ std::string MctpDiscovery::constructMctpReactorObjectPath(
+@@ -458,87 +460,177 @@ std::string MctpDiscovery::constructMctpReactorObjectPath(
             "/endpoints/" + std::to_string(eid) + "/configured_by";
  }
  
@@ -931,10 +930,10 @@ index a37d6f7..4049854 100644
  
  } // namespace pldm
 diff --git a/requester/test/mctp_endpoint_discovery_test.cpp b/requester/test/mctp_endpoint_discovery_test.cpp
-index d532da3..95cc6af 100644
+index e154a0f..537ff49 100644
 --- a/requester/test/mctp_endpoint_discovery_test.cpp
 +++ b/requester/test/mctp_endpoint_discovery_test.cpp
-@@ -73,9 +73,11 @@ TEST(MctpEndpointDiscoveryTest, goodAddToExistingMctpInfos)
+@@ -126,9 +126,11 @@ TEST(MctpEndpointDiscoveryTest, goodAddToExistingMctpInfos)
      pldm::MockManager manager;
      const pldm::MctpInfosWithPath& mctpInfos = {
          {"/au/com/codeconstruct/mctp1/networks/1/endpoints/11",
@@ -948,7 +947,7 @@ index d532da3..95cc6af 100644
  
      auto mctpDiscoveryHandler = std::make_unique<pldm::MctpDiscovery>(
          bus, std::initializer_list<pldm::MctpDiscoveryHandlerIntf*>{&manager});
-@@ -94,7 +96,8 @@ TEST(MctpEndpointDiscoveryTest, badAddToExistingMctpInfos)
+@@ -147,7 +149,8 @@ TEST(MctpEndpointDiscoveryTest, badAddToExistingMctpInfos)
      pldm::MockManager manager;
      const pldm::MctpInfosWithPath& mctpInfos = {
          {"/au/com/codeconstruct/mctp1/networks/1/endpoints/11",
@@ -958,7 +957,7 @@ index d532da3..95cc6af 100644
  
      auto mctpDiscoveryHandler = std::make_unique<pldm::MctpDiscovery>(
          bus, std::initializer_list<pldm::MctpDiscoveryHandlerIntf*>{&manager});
-@@ -114,20 +117,23 @@ TEST(MctpEndpointDiscoveryTest, addToExistingMctpInfosMatchesByPath)
+@@ -167,20 +170,23 @@ TEST(MctpEndpointDiscoveryTest, addToExistingMctpInfosMatchesByPath)
      auto mctpDiscoveryHandler = std::make_unique<pldm::MctpDiscovery>(
          bus, std::initializer_list<pldm::MctpDiscoveryHandlerIntf*>{&manager});
      mctpDiscoveryHandler->addToExistingMctpInfos(
@@ -985,7 +984,7 @@ index d532da3..95cc6af 100644
      EXPECT_EQ(mctpDiscoveryHandler->existingMctpInfos.size(), 2);
  }
  
-@@ -138,7 +144,8 @@ TEST(MctpEndpointDiscoveryTest, goodSearchConfigurationFor)
+@@ -191,7 +197,8 @@ TEST(MctpEndpointDiscoveryTest, goodSearchConfigurationFor)
      pldm::MockManager manager;
      const pldm::MctpInfosWithPath& mctpInfos = {
          {"/au/com/codeconstruct/mctp1/networks/1/endpoints/10",
@@ -995,7 +994,7 @@ index d532da3..95cc6af 100644
  
      constexpr auto mockedDbusPath =
          "/xyz/openbmc_project/inventory/system/board/Mocked_Board_Slot_1/MockedDevice";
-@@ -154,14 +161,6 @@ TEST(MctpEndpointDiscoveryTest, goodSearchConfigurationFor)
+@@ -207,14 +214,6 @@ TEST(MctpEndpointDiscoveryTest, goodSearchConfigurationFor)
      EXPECT_CALL(mockedDbusHandler, getAssociatedSubTree(_, _, _, _))
          .WillOnce(testing::Return(mockedGetAssociatedSubTreeResponse));
  
@@ -1010,7 +1009,7 @@ index d532da3..95cc6af 100644
      auto mctpDiscoveryHandler = std::make_unique<pldm::MctpDiscovery>(
          bus, std::initializer_list<pldm::MctpDiscoveryHandlerIntf*>{&manager});
      mctpDiscoveryHandler->addToExistingMctpInfos(mctpInfos);
-@@ -175,9 +174,12 @@ TEST(MctpEndpointDiscoveryTest, goodSearchConfigurationFor)
+@@ -228,9 +227,12 @@ TEST(MctpEndpointDiscoveryTest, goodSearchConfigurationFor)
                                                mockedDbusHandler, mctpInfo);
      EXPECT_EQ(std::get<4>(mctpInfo),
                std::optional<std::string>("MockedDevice"));
@@ -1024,7 +1023,7 @@ index d532da3..95cc6af 100644
  }
  
  TEST(MctpEndpointDiscoveryTest, badSearchConfigurationFor)
-@@ -187,7 +189,8 @@ TEST(MctpEndpointDiscoveryTest, badSearchConfigurationFor)
+@@ -240,7 +242,8 @@ TEST(MctpEndpointDiscoveryTest, badSearchConfigurationFor)
      pldm::MockManager manager;
      const pldm::MctpInfosWithPath& mctpInfos = {
          {"/au/com/codeconstruct/mctp1/networks/1/endpoints/10",
@@ -1034,7 +1033,7 @@ index d532da3..95cc6af 100644
  
      constexpr auto mockedDbusPath =
          "/xyz/openbmc_project/inventory/system/board/Mocked_Board_Slot_1/MockedDevice";
-@@ -203,9 +206,6 @@ TEST(MctpEndpointDiscoveryTest, badSearchConfigurationFor)
+@@ -256,9 +259,6 @@ TEST(MctpEndpointDiscoveryTest, badSearchConfigurationFor)
      EXPECT_CALL(mockedDbusHandler, getAssociatedSubTree(_, _, _, _))
          .WillOnce(testing::Return(mockedGetAssociatedSubTreeResponse));
  
@@ -1044,7 +1043,7 @@ index d532da3..95cc6af 100644
      auto mctpDiscoveryHandler = std::make_unique<pldm::MctpDiscovery>(
          bus, std::initializer_list<pldm::MctpDiscoveryHandlerIntf*>{&manager});
      mctpDiscoveryHandler->addToExistingMctpInfos(mctpInfos);
-@@ -226,7 +226,8 @@ TEST(MctpEndpointDiscoveryTest, removeEndpointsMatchFound)
+@@ -279,7 +279,8 @@ TEST(MctpEndpointDiscoveryTest, removeEndpointsMatchFound)
  {
      auto& bus = pldm::utils::DBusHandler::getBus();
      pldm::MockManager manager;
@@ -1054,7 +1053,7 @@ index d532da3..95cc6af 100644
  
      // The handler should be told about exactly the removed endpoint
      EXPECT_CALL(manager,
-@@ -269,7 +270,8 @@ TEST(MctpEndpointDiscoveryTest, removeEndpointsNoMatch)
+@@ -322,7 +323,8 @@ TEST(MctpEndpointDiscoveryTest, removeEndpointsNoMatch)
      // Seed with EID 10 on network 1
      const pldm::MctpInfosWithPath& seedInfos = {
          {"/au/com/codeconstruct/mctp1/networks/1/endpoints/10",
@@ -1064,7 +1063,7 @@ index d532da3..95cc6af 100644
      mctpDiscoveryHandler->addToExistingMctpInfos(seedInfos);
      ASSERT_EQ(mctpDiscoveryHandler->existingMctpInfos.size(), 1);
  
-@@ -292,9 +294,9 @@ TEST(MctpEndpointDiscoveryTest, removeEndpointsSameEidDifferentNetwork)
+@@ -345,9 +347,9 @@ TEST(MctpEndpointDiscoveryTest, removeEndpointsSameEidDifferentNetwork)
      auto& bus = pldm::utils::DBusHandler::getBus();
      pldm::MockManager manager;
      const pldm::MctpInfo networkOneInfo(10, pldm::emptyUUID, "", 1,

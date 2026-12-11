@@ -1,4 +1,4 @@
-From a3d535733d7aea56cc354c13f14e8b446cc1da4e Mon Sep 17 00:00:00 2001
+From 4e3e081b0e1eddb9173d68f6f170d7ce69c11e54 Mon Sep 17 00:00:00 2001
 From: Eric Yang <eric.yang.wiwynn@gmail.com>
 Date: Fri, 1 Nov 2024 17:44:55 +0800
 Subject: [PATCH] platform-mc: Handle get PLDM Commands failure
@@ -16,10 +16,10 @@ Upstream-Status: Pending
  1 file changed, 7 insertions(+)
 
 diff --git a/platform-mc/terminus_manager.cpp b/platform-mc/terminus_manager.cpp
-index 19e64b5..b6ed988 100644
+index b469125..56e8e0d 100644
 --- a/platform-mc/terminus_manager.cpp
 +++ b/platform-mc/terminus_manager.cpp
-@@ -414,6 +414,13 @@ exec::task<int> TerminusManager::initMctpTerminus(const MctpInfo& mctpInfo)
+@@ -409,6 +409,13 @@ exec::task<int> TerminusManager::initMctpTerminus(const MctpInfo& mctpInfo)
              lg2::error(
                  "Failed to Get PLDM Commands for terminus {TID}, error {ERROR}",
                  "TID", tid, "ERROR", rc);
@@ -34,5 +34,5 @@ index 19e64b5..b6ed988 100644
  
          for (size_t i = 0; i < cmds.size(); i++)
 -- 
-2.53.0-Meta
+2.53.1-Meta
 

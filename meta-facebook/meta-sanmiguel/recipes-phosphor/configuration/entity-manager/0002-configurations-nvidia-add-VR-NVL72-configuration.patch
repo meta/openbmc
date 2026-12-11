@@ -1,4 +1,4 @@
-From c3dcaac25268cf8ee9a5dec6c211d1bb4cda0f80 Mon Sep 17 00:00:00 2001
+From 2dd46b55fcd2d94017d42aa95c4712fa35a08096 Mon Sep 17 00:00:00 2001
 From: Potin Lai <potin.lai@quantatw.com>
 Date: Thu, 5 Mar 2026 19:09:36 +0800
 Subject: [PATCH] configurations: nvidia: add VR NVL72 configuration
@@ -28,10 +28,10 @@ Signed-off-by: Potin Lai <potin.lai@quantatw.com>
  create mode 100644 configurations/nvidia/vr_nvl72.json
 
 diff --git a/configurations/meson.build b/configurations/meson.build
-index 7b1d181..cd07d10 100644
+index eba01f4..b393109 100644
 --- a/configurations/meson.build
 +++ b/configurations/meson.build
-@@ -381,6 +381,7 @@ configs = [
+@@ -382,6 +382,7 @@ configs = [
      'nvidia/p3809-hmc.json',
      'nvidia/p4764-hmc.json',
      'nvidia/rtx6000_pro.json',

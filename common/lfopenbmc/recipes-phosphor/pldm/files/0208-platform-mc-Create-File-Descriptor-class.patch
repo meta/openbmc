@@ -1,4 +1,4 @@
-From 98311b7d8af254bf0194c1d2495ecef75a75322b Mon Sep 17 00:00:00 2001
+From fa9d4e259497531605fbf6068a18faca06a6dfaa Mon Sep 17 00:00:00 2001
 From: Chau Ly <chaul@amperecomputing.com>
 Date: Thu, 26 Jun 2025 04:03:02 +0000
 Subject: [PATCH] platform-mc: Create File Descriptor class
@@ -53,14 +53,14 @@ Signed-off-by: Chau Ly <chaul@amperecomputing.com>
  platform-mc/terminus.cpp                   |  23 +-
  platform-mc/terminus.hpp                   |  11 +-
  platform-mc/terminus_manager.cpp           |   3 +-
- platform-mc/test/event_manager_test.cpp    |   6 +-
+ platform-mc/test/event_manager_test.cpp    |   8 +-
  platform-mc/test/meson.build               |   2 +
  platform-mc/test/platform_manager_test.cpp |  10 +-
  platform-mc/test/sensor_manager_test.cpp   |   3 +-
  platform-mc/test/terminus_manager_test.cpp |   2 +-
  platform-mc/test/terminus_test.cpp         |  89 ++--
  pldmd/pldmd.cpp                            |   3 +
- 14 files changed, 809 insertions(+), 52 deletions(-)
+ 14 files changed, 810 insertions(+), 53 deletions(-)
  create mode 100644 platform-mc/file_descriptor.cpp
  create mode 100644 platform-mc/file_descriptor.hpp
 
@@ -901,21 +901,21 @@ index 5db99be..b665045 100644
  } // namespace platform_mc
  } // namespace pldm
 diff --git a/platform-mc/terminus_manager.cpp b/platform-mc/terminus_manager.cpp
-index e47504e..a4d5c4f 100644
+index 7b2919c..d795faf 100644
 --- a/platform-mc/terminus_manager.cpp
 +++ b/platform-mc/terminus_manager.cpp
-@@ -751,7 +751,8 @@ exec::task<int> TerminusManager::initMctpTerminus(const MctpInfo& mctpInfo)
- 
+@@ -745,7 +745,8 @@ exec::task<int> TerminusManager::initMctpTerminus(const MctpInfo& mctpInfo)
+     std::shared_ptr<Terminus> terminus;
      try
      {
--        termini[tid] = std::make_shared<Terminus>(tid, supportedTypes, event);
-+        termini[tid] =
+-        terminus = std::make_shared<Terminus>(tid, supportedTypes, event);
++        terminus =
 +            std::make_shared<Terminus>(tid, supportedTypes, event, *this);
+         termini[tid] = terminus;
      }
      catch (const sdbusplus::exception_t& e)
-     {
 diff --git a/platform-mc/test/event_manager_test.cpp b/platform-mc/test/event_manager_test.cpp
-index dd4c841..8a4f860 100644
+index c334af5..9af8e05 100644
 --- a/platform-mc/test/event_manager_test.cpp
 +++ b/platform-mc/test/event_manager_test.cpp
 @@ -46,7 +46,7 @@ TEST_F(EventManagerTest, processNumericSensorEventTest)
@@ -936,7 +936,16 @@ index dd4c841..8a4f860 100644
      auto terminus = termini[tid];
  
      /* Set supported command by terminus */
-@@ -408,7 +408,7 @@ TEST_F(EventManagerTest, pollForPlatformEventTaskMultipartTransferTest)
+@@ -401,7 +401,7 @@ TEST_F(EventManagerTest, pldmMessagePollEventTest)
+     // The poll event of a terminus is recorded in the terminus
+     pldm_tid_t tid = 1;
+     termini[tid] = std::make_shared<pldm::platform_mc::Terminus>(
+-        tid, 1 << PLDM_BASE | 1 << PLDM_PLATFORM, event);
++        tid, 1 << PLDM_BASE | 1 << PLDM_PLATFORM, event, terminusManager);
+     auto rc = eventManager.handlePlatformEvent(
+         tid, 0x00, PLDM_MESSAGE_POLL_EVENT, eventData.data(), eventData.size());
+     EXPECT_EQ(PLDM_SUCCESS, rc);
+@@ -444,7 +444,7 @@ TEST_F(EventManagerTest, pollForPlatformEventTaskMultipartTransferTest)
          pldm::MctpInfo(10, "", "", 1, std::nullopt, std::nullopt));
      auto tid = mappedTid.value();
      termini[tid] = std::make_shared<pldm::platform_mc::Terminus>(

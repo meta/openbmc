@@ -1,4 +1,4 @@
-From 0b3ae96c2fc2980cd0ba436f8d4d4d4e5ec7a93e Mon Sep 17 00:00:00 2001
+From 4d68301a6ee09bef3aeacce406d1fe740875ec6f Mon Sep 17 00:00:00 2001
 From: Eric Yang <eric.yang.wiwynn@gmail.com>
 Date: Tue, 23 Sep 2025 09:47:45 +0000
 Subject: [PATCH] platform-mc: Add retries for terminus discovery
@@ -33,7 +33,7 @@ Signed-off-by: Eric Yang <eric.yang.wiwynn@gmail.com>
  4 files changed, 93 insertions(+), 6 deletions(-)
 
 diff --git a/meson.build b/meson.build
-index 80bde94..54bfe8a 100644
+index defe702..9288d22 100644
 --- a/meson.build
 +++ b/meson.build
 @@ -123,6 +123,10 @@ conf_data.set(
@@ -69,10 +69,10 @@ index 93ad066..5fb6fe1 100644
  option(
      'fw-update-pkg-inotify',
 diff --git a/platform-mc/terminus_manager.cpp b/platform-mc/terminus_manager.cpp
-index 35774d4..3749458 100644
+index d1e6117..68f0e52 100644
 --- a/platform-mc/terminus_manager.cpp
 +++ b/platform-mc/terminus_manager.cpp
-@@ -186,16 +186,18 @@ TerminiMapper::iterator TerminusManager::findTerminusPtr(
+@@ -179,16 +179,18 @@ TerminiMapper::iterator TerminusManager::findTerminusPtr(
  exec::task<int> TerminusManager::discoverMctpTerminusTask()
  {
      std::vector<pldm_tid_t> addedTids;
@@ -92,7 +92,7 @@ index 35774d4..3749458 100644
          for (const auto& mctpInfo : mctpInfos)
          {
              auto it = findTerminusPtr(mctpInfo);
-@@ -210,7 +212,8 @@ exec::task<int> TerminusManager::discoverMctpTerminusTask()
+@@ -203,7 +205,8 @@ exec::task<int> TerminusManager::discoverMctpTerminusTask()
                          "EID", std::get<0>(mctpInfo), "NETWORK",
                          std::get<3>(mctpInfo), "RC", rc);
                      mctpInfoAvailTable.erase(mctpInfo);
@@ -102,7 +102,7 @@ index 35774d4..3749458 100644
                      continue;
                  }
              }
-@@ -224,7 +227,8 @@ exec::task<int> TerminusManager::discoverMctpTerminusTask()
+@@ -217,7 +220,8 @@ exec::task<int> TerminusManager::discoverMctpTerminusTask()
                      "EID", std::get<0>(mctpInfo), "NETWORK",
                      std::get<3>(mctpInfo));
                  mctpInfoAvailTable.erase(mctpInfo);
@@ -112,7 +112,7 @@ index 35774d4..3749458 100644
                  continue;
              }
              addedTids.push_back(tid.value());
-@@ -233,19 +237,62 @@ exec::task<int> TerminusManager::discoverMctpTerminusTask()
+@@ -226,19 +230,62 @@ exec::task<int> TerminusManager::discoverMctpTerminusTask()
          if (manager)
          {
              co_await manager->afterDiscoverTerminus();
@@ -178,7 +178,7 @@ index 35774d4..3749458 100644
  void TerminusManager::removeMctpTerminus(const MctpInfos& mctpInfos)
  {
      // remove terminus
-@@ -265,6 +312,7 @@ void TerminusManager::removeMctpTerminus(const MctpInfos& mctpInfos)
+@@ -258,6 +305,7 @@ void TerminusManager::removeMctpTerminus(const MctpInfos& mctpInfos)
          unmapTid(it->first);
          termini.erase(it);
          mctpInfoAvailTable.erase(mctpInfo);
@@ -230,5 +230,5 @@ index f1bfe79..4f5c9ab 100644
  } // namespace platform_mc
  } // namespace pldm
 -- 
-2.53.0-Meta
+2.53.1-Meta
 

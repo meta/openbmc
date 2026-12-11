@@ -1,4 +1,4 @@
-From 5c5039adf053763c2b1c810567c9e0edb1446ad8 Mon Sep 17 00:00:00 2001
+From f32f913ebbe8a5b47e54a30413b51d2f055a0a62 Mon Sep 17 00:00:00 2001
 From: Chau Ly <chaul@amperecomputing.com>
 Date: Wed, 27 Aug 2025 08:53:55 +0000
 Subject: [PATCH] platform-mc: Receive File Size Monitoring sensor from entity
@@ -78,10 +78,10 @@ index afc4c7b..524e12e 100644
       *
       *  @return The current sensor's value
 diff --git a/platform-mc/terminus_manager.cpp b/platform-mc/terminus_manager.cpp
-index 59beff9..a133818 100644
+index 58026a3..7b2919c 100644
 --- a/platform-mc/terminus_manager.cpp
 +++ b/platform-mc/terminus_manager.cpp
-@@ -1222,5 +1222,25 @@ std::optional<mctp_eid_t> TerminusManager::getActiveEidByName(
+@@ -1207,5 +1207,25 @@ std::optional<mctp_eid_t> TerminusManager::getActiveEidByName(
  
      return std::nullopt;
  }
@@ -139,5 +139,5 @@ index 003f0f7..3a60ac1 100644
      struct MctpEndpointKey
      {
 -- 
-2.53.0-Meta
+2.53.1-Meta
 

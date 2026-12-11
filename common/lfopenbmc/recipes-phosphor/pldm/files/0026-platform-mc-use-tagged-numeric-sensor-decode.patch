@@ -1,4 +1,4 @@
-From 9525535124f841c1347658f9b939bdae24163ca9 Mon Sep 17 00:00:00 2001
+From b6419dcce37a04349115914c853c3a2d7be952f7 Mon Sep 17 00:00:00 2001
 From: Abhishek R <abhishek.ramireddygarireddy@arm.com>
 Date: Thu, 6 Aug 2026 14:48:45 +0000
 Subject: [PATCH] platform-mc: use tagged numeric sensor decode
@@ -18,7 +18,7 @@ Change-Id: Ib94ab8dbf6406357b9f0c70b6112b6d814b2c81c
  1 file changed, 52 insertions(+), 5 deletions(-)
 
 diff --git a/platform-mc/event_manager.cpp b/platform-mc/event_manager.cpp
-index 9ae7a7a..ff4f7b9 100644
+index de8a31d..e9d8bdd 100644
 --- a/platform-mc/event_manager.cpp
 +++ b/platform-mc/event_manager.cpp
 @@ -23,6 +23,45 @@ namespace pldm
@@ -67,7 +67,7 @@ index 9ae7a7a..ff4f7b9 100644
  int EventManager::handlePlatformEvent(
      pldm_tid_t tid, uint16_t eventId, uint8_t eventClass,
      const uint8_t* eventData, size_t eventDataSize)
-@@ -218,11 +257,10 @@ int EventManager::processNumericSensorEvent(pldm_tid_t tid, uint16_t sensorId,
+@@ -223,11 +262,10 @@ int EventManager::processNumericSensorEvent(pldm_tid_t tid, uint16_t sensorId,
  {
      uint8_t eventState = 0;
      uint8_t previousEventState = 0;
@@ -82,7 +82,7 @@ index 9ae7a7a..ff4f7b9 100644
      if (rc)
      {
          lg2::error(
-@@ -231,7 +269,16 @@ int EventManager::processNumericSensorEvent(pldm_tid_t tid, uint16_t sensorId,
+@@ -236,7 +274,16 @@ int EventManager::processNumericSensorEvent(pldm_tid_t tid, uint16_t sensorId,
          return rc;
      }
  
@@ -101,5 +101,5 @@ index 9ae7a7a..ff4f7b9 100644
          "processNumericSensorEvent tid {TID}, sensorID {SID} value {VAL} previousState {PSTATE} eventState {ESTATE}",
          "TID", tid, "SID", sensorId, "VAL", value, "PSTATE", previousEventState,
 -- 
-2.53.0-Meta
+2.53.1-Meta
 

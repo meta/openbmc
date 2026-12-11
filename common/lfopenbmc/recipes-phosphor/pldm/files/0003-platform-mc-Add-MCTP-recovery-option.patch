@@ -1,4 +1,4 @@
-From 66b9bc10edccc9175a15d86e4435ce7a6ccb848f Mon Sep 17 00:00:00 2001
+From 77a179e99ae292845e805635fb955b439bc01eda Mon Sep 17 00:00:00 2001
 From: Eric Yang <eric.yang.wiwynn@gmail.com>
 Date: Thu, 6 Mar 2025 16:48:20 +0800
 Subject: [PATCH] platform-mc: Add MCTP recovery option
@@ -71,10 +71,10 @@ index 1cb9ebb..e4700e7 100644
  option(
      'fw-update-pkg-inotify',
 diff --git a/platform-mc/terminus_manager.cpp b/platform-mc/terminus_manager.cpp
-index 873be5a..48d2d65 100644
+index 56e8e0d..d1e6117 100644
 --- a/platform-mc/terminus_manager.cpp
 +++ b/platform-mc/terminus_manager.cpp
-@@ -722,6 +722,7 @@ exec::task<int> TerminusManager::sendRecvPldmMsg(
+@@ -707,6 +707,7 @@ exec::task<int> TerminusManager::sendRecvPldmMsg(
      auto rc = co_await sendRecvPldmMsgOverMctp(eid, request, responseMsg,
                                                 responseLen);
  
@@ -82,7 +82,7 @@ index 873be5a..48d2d65 100644
      if (rc == PLDM_ERROR_NOT_READY)
      {
          // Call Recover() to check endpoint's availability
-@@ -733,6 +734,7 @@ exec::task<int> TerminusManager::sendRecvPldmMsg(
+@@ -718,6 +719,7 @@ exec::task<int> TerminusManager::sendRecvPldmMsg(
          pldm::utils::recoverMctpEndpoint(endpointObjPath);
          updateMctpEndpointAvailability(mctpInfo.value(), false);
      }

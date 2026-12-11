@@ -1,4 +1,4 @@
-From c56fb606360994f1fa83e1169e0da9cac61f9703 Mon Sep 17 00:00:00 2001
+From 194bef0cd20fc699e29d82c6fa9a855f8cb997ca Mon Sep 17 00:00:00 2001
 From: Kevin Tung <kevin.tung.openbmc@gmail.com>
 Date: Mon, 17 Aug 2026 20:23:51 +0800
 Subject: [PATCH] fw_update: stop sensor polling during update when configured
@@ -920,10 +920,10 @@ index f4cc0fa..56dbd27 100644
       *  terminus is not available for pldm request
       */
 diff --git a/platform-mc/terminus_manager.cpp b/platform-mc/terminus_manager.cpp
-index a2d312d..f7af220 100644
+index fd4d529..875b178 100644
 --- a/platform-mc/terminus_manager.cpp
 +++ b/platform-mc/terminus_manager.cpp
-@@ -52,6 +52,23 @@ std::optional<pldm_tid_t> TerminusManager::toTid(const MctpInfo& mctpInfo) const
+@@ -53,6 +53,23 @@ std::optional<pldm_tid_t> TerminusManager::toTid(const MctpInfo& mctpInfo) const
      return mctpInfoTableIt->first;
  }
  

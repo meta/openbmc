@@ -1,4 +1,4 @@
-From ff8bbaf43fc241155d63b865f0519e649f927ceb Mon Sep 17 00:00:00 2001
+From 2fc05c59def8441a6d79944a98c8329094beacf8 Mon Sep 17 00:00:00 2001
 From: Manoj Kumar Prabakaran <manojkumar.prabakaran@arm.com>
 Date: Thu, 29 Oct 2026 15:23:19 +0530
 Subject: [PATCH] platform-mc: harden PLDM file transfer socket handling
@@ -25,12 +25,12 @@ Upstream-Status: Submitted [https://gerrit.openbmc.org/c/openbmc/pldm/+/96501]
 Change-Id: Ief5485d6d59a633acf8b4074f1d5bc5c4ae35f87
 Signed-off-by: Manoj Kumar Prabakaran <manojkumar.prabakaran@arm.com>
 ---
- platform-mc/file_descriptor.cpp | 175 ++++++++++++++++++++++++--------
+ platform-mc/file_descriptor.cpp | 174 +++++++++++++++++++++++---------
  platform-mc/file_descriptor.hpp |   9 +-
- 2 files changed, 135 insertions(+), 49 deletions(-)
+ 2 files changed, 134 insertions(+), 49 deletions(-)
 
 diff --git a/platform-mc/file_descriptor.cpp b/platform-mc/file_descriptor.cpp
-index 84cf6e4..db16261 100644
+index 84cf6e4..27d24c1 100644
 --- a/platform-mc/file_descriptor.cpp
 +++ b/platform-mc/file_descriptor.cpp
 @@ -4,6 +4,7 @@
@@ -306,7 +306,7 @@ index 84cf6e4..db16261 100644
          exec::default_task_context<void>(stdexec::inline_scheduler{}));
  
      return clientFd;
-@@ -529,7 +609,12 @@ sdbusplus::message::unix_fd FileDescriptor::startFileTransfer(
+@@ -529,7 +609,11 @@ sdbusplus::message::unix_fd FileDescriptor::startFileTransfer(
  sdbusplus::message::unix_fd FileDescriptor::open(size_t offset, size_t length,
                                                   bool exclusivity)
  {
@@ -314,7 +314,6 @@ index 84cf6e4..db16261 100644
 +    // sd-bus duplicates this FD while serializing the method reply. Keep the
 +    // original alive until the next Open, after that reply has been sent.
 +    auto clientFd = startFileTransfer(offset, length, exclusivity);
-+    dbusClientFd.reset();
 +    dbusClientFd.emplace(clientFd.fd);
 +    return clientFd;
  }
@@ -358,5 +357,5 @@ index 6c3c062..1d3bad9 100644
      /** @brief Call DfRead(s) to read a section of certain length to a buffer.
       *  With reponse data from each part, write it to the socket pair
 -- 
-2.25.1
+2.53.1-Meta
 

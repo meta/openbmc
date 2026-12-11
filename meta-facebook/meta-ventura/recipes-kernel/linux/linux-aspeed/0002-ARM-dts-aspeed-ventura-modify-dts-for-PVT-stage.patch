@@ -1,4 +1,4 @@
-From c0b1322387391b186515a86e7c775c0f8046c719 Mon Sep 17 00:00:00 2001
+From 9effe889bcc40064c9d0b1095d834600dc8ae46a Mon Sep 17 00:00:00 2001
 From: Yang Chen <yang.chen@quantatw.com>
 Date: Fri, 7 Feb 2025 15:23:13 +0800
 Subject: [PATCH] ARM: dts: aspeed: ventura: modify dts for PVT stage
@@ -15,7 +15,7 @@ Signed-off-by: Yang Chen <yang.chen@quantatw.com>
  1 file changed, 559 insertions(+), 33 deletions(-)
 
 diff --git a/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-ventura.dts b/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-ventura.dts
-index 8bbb7e88bc3c..c9887839ac3b 100644
+index c5388cc27471..316b00511dc4 100644
 --- a/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-ventura.dts
 +++ b/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-ventura.dts
 @@ -83,6 +83,492 @@ led-3 {
@@ -511,7 +511,7 @@ index 8bbb7e88bc3c..c9887839ac3b 100644
  	};
  
  	memory@80000000 {
-@@ -424,6 +910,11 @@ adc@1f {
+@@ -430,6 +916,11 @@ adc@1f {
  				reg = <0x1f>;
  				ti,mode = /bits/ 8 <1>;
  			};
@@ -523,7 +523,7 @@ index 8bbb7e88bc3c..c9887839ac3b 100644
  		};
  
  		i2c3mux0ch4: i2c@4 {
-@@ -449,6 +940,11 @@ adc@1f {
+@@ -455,6 +946,11 @@ adc@1f {
  				reg = <0x1f>;
  				ti,mode = /bits/ 8 <1>;
  			};
@@ -535,7 +535,7 @@ index 8bbb7e88bc3c..c9887839ac3b 100644
  		};
  
  		i2c3mux0ch5: i2c@5 {
-@@ -470,6 +966,60 @@ channel@5 {
+@@ -476,6 +972,60 @@ channel@5 {
  						sensor-type = "TACH";
  				};
  			};
@@ -596,7 +596,7 @@ index 8bbb7e88bc3c..c9887839ac3b 100644
  		};
  
  		i2c3mux0ch6: i2c@6 {
-@@ -569,27 +1119,9 @@ eeprom@56 {
+@@ -575,27 +1125,9 @@ eeprom@56 {
  &i2c10 {
  	status = "okay";
  
@@ -627,7 +627,7 @@ index 8bbb7e88bc3c..c9887839ac3b 100644
  	};
  
  	power-monitor@44 {
-@@ -597,12 +1129,6 @@ power-monitor@44 {
+@@ -603,12 +1135,6 @@ power-monitor@44 {
  		reg = <0x44>;
  	};
  
@@ -640,7 +640,7 @@ index 8bbb7e88bc3c..c9887839ac3b 100644
  	power-monitor@69 {
  		compatible = "pmbus";
  		reg = <0x69>;
-@@ -616,42 +1142,42 @@ &i2c14 {
+@@ -622,42 +1148,42 @@ &i2c14 {
  &i2c15 {
  	status = "okay";
  
@@ -690,5 +690,5 @@ index 8bbb7e88bc3c..c9887839ac3b 100644
  		reg = <0x26>;
  		gpio-controller;
 -- 
-2.53.0-Meta
+2.53.1-Meta
 

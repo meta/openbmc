@@ -1,4 +1,4 @@
-From 2d4dc9f4c8c7a0344c9e4b31c034c9959ed797ab Mon Sep 17 00:00:00 2001
+From 802391f0c68b85fa771470964239f90312b645d5 Mon Sep 17 00:00:00 2001
 From: Abhijeet Singh <abhijeet.singh@amd.com>
 Date: Tue, 20 Oct 2026 21:19:33 +0000
 Subject: [PATCH] State: add power supply fault and recovery events
@@ -17,7 +17,7 @@ that the event applies to.
 
 diff --git a/gen/xyz/openbmc_project/State/PowerSupply/meson.build b/gen/xyz/openbmc_project/State/PowerSupply/meson.build
 new file mode 100644
-index 0000000..4f2e514
+index 00000000..4f2e514d
 --- /dev/null
 +++ b/gen/xyz/openbmc_project/State/PowerSupply/meson.build
 @@ -0,0 +1,34 @@
@@ -56,7 +56,7 @@ index 0000000..4f2e514
 +)
 +
 diff --git a/gen/xyz/openbmc_project/State/meson.build b/gen/xyz/openbmc_project/State/meson.build
-index 7428264..b1cffa7 100644
+index 7428264a..b1cffa75 100644
 --- a/gen/xyz/openbmc_project/State/meson.build
 +++ b/gen/xyz/openbmc_project/State/meson.build
 @@ -16,6 +16,7 @@ subdir('LockOut')
@@ -124,7 +124,7 @@ index 7428264..b1cffa7 100644
      input: [
 diff --git a/yaml/xyz/openbmc_project/State/PowerSupply.events.yaml b/yaml/xyz/openbmc_project/State/PowerSupply.events.yaml
 new file mode 100644
-index 0000000..08418c3
+index 00000000..08418c3c
 --- /dev/null
 +++ b/yaml/xyz/openbmc_project/State/PowerSupply.events.yaml
 @@ -0,0 +1,49 @@

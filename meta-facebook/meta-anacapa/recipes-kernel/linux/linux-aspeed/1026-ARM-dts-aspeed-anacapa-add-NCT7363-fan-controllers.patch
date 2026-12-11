@@ -1,4 +1,4 @@
-From 3b43db7032a19ba72206d602783f42f1a84a40f8 Mon Sep 17 00:00:00 2001
+From 54adf7483efef5c1721c82d8a7b87425a65f8500 Mon Sep 17 00:00:00 2001
 From: Carl Lee <carl.lee@amd.com>
 Date: Wed, 9 Sep 2026 16:21:31 +0800
 Subject: [PATCH] ARM: dts: aspeed: anacapa: add NCT7363 fan controllers

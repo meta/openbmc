@@ -1,4 +1,4 @@
-From 7c65d810607c7c18b95cbc4400422433dfeeb2b8 Mon Sep 17 00:00:00 2001
+From 1d1ed8ecaca573e4a784d413595e3b09272acbf5 Mon Sep 17 00:00:00 2001
 From: Unive Tien <unive.tien.wiwynn@gmail.com>
 Date: Tue, 17 Nov 2026 06:39:03 +0000
 Subject: [PATCH] fw-update: Make skipping devices without component info
@@ -42,12 +42,12 @@ index bddf792..cfca45f 100644
  }
 +#endif
 diff --git a/fw-update/update_manager.cpp b/fw-update/update_manager.cpp
-index 034cbc1..c0ca1af 100644
+index 56c86d1..e0ac809 100644
 --- a/fw-update/update_manager.cpp
 +++ b/fw-update/update_manager.cpp
-@@ -33,6 +33,11 @@ namespace fw_update
- namespace fs = std::filesystem;
- namespace software = sdbusplus::xyz::openbmc_project::Software::server;
+@@ -37,6 +37,11 @@ using InvalidArgument =
+     sdbusplus::xyz::openbmc_project::Common::Error::InvalidArgument;
+ using Unavailable = sdbusplus::xyz::openbmc_project::Common::Error::Unavailable;
  
 +#ifndef FW_UPDATE_SKIP_MISSING_COMP_INFO
 +/** @brief Component info for endpoints without GetFirmwareParameters data */
@@ -57,7 +57,7 @@ index 034cbc1..c0ca1af 100644
  std::string UpdateManager::getSwId()
  {
      return std::to_string(
-@@ -191,13 +196,21 @@ int UpdateManager::processPackage(const std::filesystem::path& packageFilePath)
+@@ -185,13 +190,21 @@ int UpdateManager::processPackage(const std::filesystem::path& packageFilePath)
              deviceIDRecord = fwDeviceIDRecords[offset];
          }
          auto search = componentInfoMap.find(eid);
@@ -80,7 +80,7 @@ index 034cbc1..c0ca1af 100644
                           MAXIMUM_TRANSFER_SIZE, this));
              if (!inserted)
              {
-@@ -367,13 +380,21 @@ void UpdateManager::processStream(std::istream& package, uintmax_t packageSize)
+@@ -404,13 +417,21 @@ void UpdateManager::processStream(std::istream& package, uintmax_t packageSize)
              deviceIDRecord = fwDeviceIDRecords[offset];
          }
          auto search = componentInfoMap.find(eid);
@@ -103,7 +103,7 @@ index 034cbc1..c0ca1af 100644
                           MAXIMUM_TRANSFER_SIZE, this));
              if (!inserted2)
              {
-@@ -416,7 +437,8 @@ DeviceUpdaterInfos UpdateManager::associatePkgToDevices(
+@@ -453,7 +474,8 @@ DeviceUpdaterInfos UpdateManager::associatePkgToDevices(
      const pkg::DownstreamDeviceIDRecords& downstreamDeviceIDRecords,
      const DescriptorMap& descriptorMap,
      const DownstreamDescriptorMap& downstreamDescriptorMap,
@@ -113,7 +113,7 @@ index 034cbc1..c0ca1af 100644
      TotalComponentUpdates& totalNumComponentUpdates)
  {
      DeviceUpdaterInfos deviceUpdaterInfos;
-@@ -436,6 +458,7 @@ DeviceUpdaterInfos UpdateManager::associatePkgToDevices(
+@@ -473,6 +495,7 @@ DeviceUpdaterInfos UpdateManager::associatePkgToDevices(
                                deviceIDDescriptorsVec.begin(),
                                deviceIDDescriptorsVec.end()))
              {
@@ -121,7 +121,7 @@ index 034cbc1..c0ca1af 100644
                  // Skip endpoints without usable GetFirmwareParameters data
                  auto compInfoSearch = componentInfoMap.find(eid);
                  if (compInfoSearch == componentInfoMap.end() ||
-@@ -450,6 +473,7 @@ DeviceUpdaterInfos UpdateManager::associatePkgToDevices(
+@@ -487,6 +510,7 @@ DeviceUpdaterInfos UpdateManager::associatePkgToDevices(
                      }
                      continue;
                  }
@@ -130,7 +130,7 @@ index 034cbc1..c0ca1af 100644
                      std::make_tuple(eid, false, index));
                  const auto& applicableComponents =
 diff --git a/meson.build b/meson.build
-index 00344c1..315745c 100644
+index 5b65df5..39ef860 100644
 --- a/meson.build
 +++ b/meson.build
 @@ -157,6 +157,10 @@ conf_data.set_quoted(

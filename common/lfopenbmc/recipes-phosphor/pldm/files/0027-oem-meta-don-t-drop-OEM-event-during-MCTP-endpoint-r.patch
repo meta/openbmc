@@ -1,4 +1,4 @@
-From 95de6d63920467cc50a06d8778a09a9a9bea98e1 Mon Sep 17 00:00:00 2001
+From f492edc077841a4e2a2f0ea3dbeb8d6137e7eb66 Mon Sep 17 00:00:00 2001
 From: Unive Tien <unive.tien.wiwynn@gmail.com>
 Date: Fri, 7 Aug 2026 06:29:45 +0000
 Subject: [PATCH] oem-meta: don't drop OEM event during MCTP endpoint
@@ -20,10 +20,10 @@ YV4T1M-2254
  3 files changed, 12 insertions(+), 5 deletions(-)
 
 diff --git a/oem/meta/event/oem_event_manager.cpp b/oem/meta/event/oem_event_manager.cpp
-index f4f640e..24f9846 100644
+index 2639e1e..42f41ab 100644
 --- a/oem/meta/event/oem_event_manager.cpp
 +++ b/oem/meta/event/oem_event_manager.cpp
-@@ -98,7 +98,7 @@ int OemEventManager::handleOemEvent(
+@@ -101,7 +101,7 @@ int OemEventManager::handleOemEvent(
      auto eventData =
          reinterpret_cast<const uint8_t*>(request->payload) + eventDataOffset;
      auto eventDataSize = payloadLength - eventDataOffset;
@@ -78,5 +78,5 @@ index dc8d41c..c493613 100644
  /**
   * @brief Get the MCTP configuration object path for the given sender tid.
 -- 
-2.56.1
+2.53.1-Meta
 

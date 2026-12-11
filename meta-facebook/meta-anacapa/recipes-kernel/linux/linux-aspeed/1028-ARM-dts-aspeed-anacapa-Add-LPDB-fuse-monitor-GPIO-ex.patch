@@ -1,4 +1,4 @@
-From 05e2d079730d82bb24de3d9fd079243b81a5ebca Mon Sep 17 00:00:00 2001
+From cfc71726c95394e2782816c4d398135e2caf3884 Mon Sep 17 00:00:00 2001
 From: Rex Fu <rex.fu@amd.com>
 Date: Tue, 6 Oct 2026 16:59:18 +0800
 Subject: [PATCH] ARM: dts: aspeed: anacapa: Add LPDB fuse monitor GPIO

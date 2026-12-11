@@ -1,4 +1,4 @@
-From 82d734311d00faf9ed4d2cef6df49524a7c2bad7 Mon Sep 17 00:00:00 2001
+From 86a6bcd453c7a0cbc1d2bf5fd391bb71c67a4274 Mon Sep 17 00:00:00 2001
 From: Colin Huang <colin.huang2@amd.com>
 Date: Wed, 8 Apr 2026 15:53:05 +0800
 Subject: [PATCH] ARM: dts: aspeed: anacapa: evt2: enable APML I3C bus

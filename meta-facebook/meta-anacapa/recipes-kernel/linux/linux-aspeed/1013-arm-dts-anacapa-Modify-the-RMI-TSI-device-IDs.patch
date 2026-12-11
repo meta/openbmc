@@ -1,4 +1,4 @@
-From c55d3a05b8eddb920b006aa8b8a0c0f981dad411 Mon Sep 17 00:00:00 2001
+From ddc6045ca79a1a082b8d69a8e550fd9ec46a1aed Mon Sep 17 00:00:00 2001
 From: Akshay Gupta <akshay.gupta@amd.com>
 Date: Fri, 8 May 2026 13:26:25 +0530
 Subject: [PATCH] arm: dts: anacapa: Modify the RMI/TSI device IDs
@@ -11,7 +11,7 @@ device recognition.
  2 files changed, 28 insertions(+), 20 deletions(-)
 
 diff --git a/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-anacapa-evt1.dts b/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-anacapa-evt1.dts
-index c3987ca8058a..4e0959a6f92f 100644
+index a2813a84821e..fb952f617185 100644
 --- a/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-anacapa-evt1.dts
 +++ b/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-anacapa-evt1.dts
 @@ -194,16 +194,20 @@ &gfx {

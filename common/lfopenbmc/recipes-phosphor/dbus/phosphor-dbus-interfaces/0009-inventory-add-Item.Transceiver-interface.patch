@@ -1,4 +1,4 @@
-From 9b03ae1b276d3902416993de5c9357a7a9bd48c1 Mon Sep 17 00:00:00 2001
+From 771f2945ea3d93c621029506031ba3ff8e3fd2af Mon Sep 17 00:00:00 2001
 From: Andy Chung <Andy.Chung@amd.com>
 Date: Fri, 2 Oct 2026 11:36:43 +0800
 Subject: [PATCH] inventory: add Item.Transceiver interface
@@ -33,7 +33,7 @@ Signed-off-by: Andy Chung <Andy.Chung@amd.com>
 
 diff --git a/gen/xyz/openbmc_project/Inventory/Item/Transceiver/meson.build b/gen/xyz/openbmc_project/Inventory/Item/Transceiver/meson.build
 new file mode 100644
-index 0000000..9dff438
+index 00000000..9dff438a
 --- /dev/null
 +++ b/gen/xyz/openbmc_project/Inventory/Item/Transceiver/meson.build
 @@ -0,0 +1,40 @@
@@ -78,7 +78,7 @@ index 0000000..9dff438
 +)
 +
 diff --git a/gen/xyz/openbmc_project/Inventory/Item/meson.build b/gen/xyz/openbmc_project/Inventory/Item/meson.build
-index 8e6c9df..3ebc8af 100644
+index 8e6c9df0..3ebc8af5 100644
 --- a/gen/xyz/openbmc_project/Inventory/Item/meson.build
 +++ b/gen/xyz/openbmc_project/Inventory/Item/meson.build
 @@ -28,6 +28,7 @@ subdir('Storage')
@@ -122,7 +122,7 @@ index 8e6c9df..3ebc8af 100644
      input: [
 diff --git a/yaml/xyz/openbmc_project/Inventory/Item/Transceiver.interface.yaml b/yaml/xyz/openbmc_project/Inventory/Item/Transceiver.interface.yaml
 new file mode 100644
-index 0000000..38e6ba6
+index 00000000..38e6ba65
 --- /dev/null
 +++ b/yaml/xyz/openbmc_project/Inventory/Item/Transceiver.interface.yaml
 @@ -0,0 +1,113 @@
@@ -240,5 +240,5 @@ index 0000000..38e6ba6
 +                The transceiver is managed through the Common Management
 +                Interface Specification.
 -- 
-2.34.1
+2.53.1-Meta
 

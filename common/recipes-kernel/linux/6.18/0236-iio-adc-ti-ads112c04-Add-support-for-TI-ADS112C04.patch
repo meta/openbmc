@@ -1,4 +1,4 @@
-From aaa590e5aa06af17d9c50e3e1ea30814d788f649 Mon Sep 17 00:00:00 2001
+From 28c45e33a463de95cbf3045abbe667ca078f9f71 Mon Sep 17 00:00:00 2001
 From: Kyle Hsieh <Kyle.Hsieh@quantatw.com>
 Date: Fri, 21 Aug 2026 15:01:30 +0800
 Subject: [PATCH] iio: adc: ti-ads112c04: Add support for TI ADS112C04
@@ -595,5 +595,5 @@ index 000000000000..ebd141afe55b
 +MODULE_DESCRIPTION("Texas Instruments ADS112C04 ADC driver");
 +MODULE_LICENSE("GPL");
 -- 
-2.53.0-Meta
+2.53.1-Meta
 

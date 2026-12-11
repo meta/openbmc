@@ -1,4 +1,4 @@
-From 52cb2156b89a25730fc6f8b9a187d84b45ab171f Mon Sep 17 00:00:00 2001
+From bda0acb016e1bdd26b505c70b6157f8f2f707beb Mon Sep 17 00:00:00 2001
 From: Carl Lee <carl.lee@amd.com>
 Date: Thu, 30 Apr 2026 17:33:44 +0800
 Subject: [PATCH] ARM: dts: aspeed: anacapa: Add eeprom device node for NFC
@@ -16,10 +16,10 @@ Signed-off-by: Carl Lee <carl.lee@amd.com>
  2 files changed, 10 insertions(+)
 
 diff --git a/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-anacapa-evt1.dts b/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-anacapa-evt1.dts
-index 4e0959a6f92f..6412b6dba67c 100644
+index fb952f617185..8dfe3075c19c 100644
 --- a/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-anacapa-evt1.dts
 +++ b/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-anacapa-evt1.dts
-@@ -927,6 +927,11 @@ nfc@28 {
+@@ -1021,6 +1021,11 @@ nfc@28 {
  
  				enable-gpios = <&sgpiom0 241 GPIO_ACTIVE_HIGH>;
  			};

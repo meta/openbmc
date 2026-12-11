@@ -1,4 +1,4 @@
-From aa37d385d9acd6d4a3f42f4ad5f8a7fb70799e37 Mon Sep 17 00:00:00 2001
+From 5fd974331f0e27f0eb654b34a4615c75e077a6bf Mon Sep 17 00:00:00 2001
 From: Colin Huang <u8813345@gmail.com>
 Date: Mon, 11 May 2026 17:35:58 +0800
 Subject: [PATCH] ARM: dts: aspeed: anacapa: add JTAG CPLD TRST pin to SGPIO

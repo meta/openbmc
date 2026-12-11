@@ -1,4 +1,4 @@
-From bf1698a64eb2631a629ff66575e8ce82bc0e1395 Mon Sep 17 00:00:00 2001
+From 34fb6b9f5b80e2e47feb4d11eb5753375446b1c3 Mon Sep 17 00:00:00 2001
 From: Potin Lai <potin.lai@quantatw.com>
 Date: Sat, 2 May 2026 22:46:03 +0800
 Subject: [PATCH] Add NVMeMI sensor service
@@ -37,10 +37,10 @@ Add NVMeMI sensor service from Nvidia dbus-sensors repo.
  create mode 100644 src/nvmemi/meson.build
 
 diff --git a/meson.options b/meson.options
-index 8553d5e..0718209 100644
+index 5e8c61d..d54d1ef 100644
 --- a/meson.options
 +++ b/meson.options
-@@ -119,3 +119,9 @@ option(
+@@ -125,3 +125,9 @@ option(
      value: 'enabled',
      description: 'Enable valve monitor.',
  )
@@ -52,10 +52,10 @@ index 8553d5e..0718209 100644
 +)
 \ No newline at end of file
 diff --git a/service_files/meson.build b/service_files/meson.build
-index 4a7c776..7576b73 100644
+index 6199c84..92c986e 100644
 --- a/service_files/meson.build
 +++ b/service_files/meson.build
-@@ -19,6 +19,7 @@ unit_files = [
+@@ -20,6 +20,7 @@ unit_files = [
      ['mcu', 'xyz.openbmc_project.mcutempsensor.service'],
      ['nvidia-gpu', 'xyz.openbmc_project.nvidiagpusensor.service'],
      ['nvme', 'xyz.openbmc_project.nvmesensor.service'],
@@ -83,10 +83,10 @@ index 0000000..c3965ce
 +[Install]
 +WantedBy=multi-user.target
 diff --git a/src/meson.build b/src/meson.build
-index 2e7d82e..985daca 100644
+index b297990..e9342a1 100644
 --- a/src/meson.build
 +++ b/src/meson.build
-@@ -139,6 +139,7 @@ subdir('mctp')
+@@ -152,6 +152,7 @@ subdir('mctp')
  subdir('mcu')
  subdir('nvidia-gpu')
  subdir('nvme')
@@ -2518,5 +2518,5 @@ index 0000000..ae181f5
 +)
 +
 -- 
-2.53.0-Meta
+2.53.1-Meta
 

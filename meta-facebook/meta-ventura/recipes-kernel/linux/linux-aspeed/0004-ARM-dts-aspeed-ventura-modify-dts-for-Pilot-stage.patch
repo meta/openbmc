@@ -1,4 +1,4 @@
-From 5524b2d22f83673662d5a7c28c2e5533f02e1d43 Mon Sep 17 00:00:00 2001
+From bc848c3615117cb47ca3bb04b377b21e007dd0d0 Mon Sep 17 00:00:00 2001
 From: Jason Hsu <jason-hsu@quantatw.com>
 Date: Thu, 27 Mar 2025 13:57:49 +0800
 Subject: [PATCH] ARM: dts: aspeed: ventura: modify dts for Pilot stage
@@ -15,7 +15,7 @@ Signed-off-by: Jason Hsu <jason-hsu@quantatw.com>
  1 file changed, 70 insertions(+), 6 deletions(-)
 
 diff --git a/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-ventura.dts b/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-ventura.dts
-index 4bf54ecb4d9a..7f99fcaac68b 100644
+index a4704d7cfcee..a406d0b8eb9d 100644
 --- a/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-ventura.dts
 +++ b/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-ventura.dts
 @@ -569,6 +569,54 @@ led-84 {
@@ -73,7 +73,7 @@ index 4bf54ecb4d9a..7f99fcaac68b 100644
  	};
  
  	memory@80000000 {
-@@ -898,7 +946,7 @@ eeprom@56 {
+@@ -904,7 +952,7 @@ eeprom@56 {
  				reg = <0x56>;
  			};
  
@@ -82,7 +82,7 @@ index 4bf54ecb4d9a..7f99fcaac68b 100644
  				compatible = "nxp,pca9555";
  				reg = <0x21>;
  				gpio-controller;
-@@ -928,7 +976,7 @@ eeprom@56 {
+@@ -934,7 +982,7 @@ eeprom@56 {
  				reg = <0x56>;
  			};
  
@@ -91,7 +91,7 @@ index 4bf54ecb4d9a..7f99fcaac68b 100644
  				compatible = "nxp,pca9555";
  				reg = <0x21>;
  				gpio-controller;
-@@ -1049,6 +1097,22 @@ &i2c4 {
+@@ -1055,6 +1103,22 @@ &i2c4 {
  &i2c5 {
  	status = "okay";
  
@@ -114,7 +114,7 @@ index 4bf54ecb4d9a..7f99fcaac68b 100644
  	temperature-sensor@4f {
  		compatible = "ti,tmp75";
  		reg = <0x4f>;
-@@ -1260,10 +1324,10 @@ &sgpiom0 {
+@@ -1266,10 +1330,10 @@ &sgpiom0 {
  	"host0-ready","WATER_VALVE_CLOSED_N",
  	"","FM_MDIO_SW_SEL_PLD",
  	"","FM_88E6393X_BIN_UPDATE_EN_N",
@@ -130,5 +130,5 @@ index 4bf54ecb4d9a..7f99fcaac68b 100644
  	"IT_STOP_PUMP_SPARE_2","",
  	"IT_STOP_PUMP_2","",
 -- 
-2.34.1
+2.53.1-Meta
 

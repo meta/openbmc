@@ -1,4 +1,4 @@
-From c8ead4081cbc45dfa9da5eccaaa0a5d6655eabb8 Mon Sep 17 00:00:00 2001
+From bcc31077a5e16e2422213e39873ece7700378859 Mon Sep 17 00:00:00 2001
 From: Rex Fu <Rex.Fu@amd.com>
 Date: Fri, 17 Apr 2026 14:14:55 +0800
 Subject: [PATCH] ARM: dts: aspeed: anacapa: add interrupt properties for PDB

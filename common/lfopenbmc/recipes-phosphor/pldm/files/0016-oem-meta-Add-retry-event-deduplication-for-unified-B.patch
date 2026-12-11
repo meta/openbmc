@@ -1,4 +1,4 @@
-From 7fc9af0a4b5d258248d1f35caf9be0dd51dfdea8 Mon Sep 17 00:00:00 2001
+From 85f383c63cde80605d381f15ecebd4d5db96b699 Mon Sep 17 00:00:00 2001
 From: Sora Su <sora_su@wiwynn.com>
 Date: Fri, 13 Mar 2026 13:02:16 +0800
 Subject: [PATCH] oem-meta: Add retry event deduplication for unified BIOS
@@ -26,24 +26,26 @@ Signed-off-by: Sora Su <sora_su@wiwynn.com>
  2 files changed, 85 insertions(+), 16 deletions(-)
 
 diff --git a/oem/meta/event/oem_event_manager.cpp b/oem/meta/event/oem_event_manager.cpp
-index 37d12ef..f4f640e 100644
+index 23764df..2639e1e 100644
 --- a/oem/meta/event/oem_event_manager.cpp
 +++ b/oem/meta/event/oem_event_manager.cpp
-@@ -7,10 +7,12 @@
+@@ -6,12 +6,14 @@
+ #include <phosphor-logging/lg2.hpp>
  #include <xyz/openbmc_project/Inventory/Decorator/Slot/client.hpp>
  
- #include <array>
 +#include <chrono>
  #include <cstddef>
  #include <cstdint>
  #include <iostream>
+ #include <span>
  #include <sstream>
+ #include <string>
 +#include <tuple>
  
  namespace pldm
  {
-@@ -24,26 +26,43 @@ static constexpr const char* lookupEventLabel(
-     return index < labels.size() ? labels[index] : "Unknown";
+@@ -27,26 +29,43 @@ static constexpr const char* lookupLabelOr(std::span<const char* const> labels,
+     return index < labels.size() ? labels[index] : fallback;
  }
  
 +// YV4T1M-2254: key includes the event sub-type byte (eventData[7]) so that
@@ -89,7 +91,7 @@ index 37d12ef..f4f640e 100644
          }
      }
  
-@@ -69,7 +88,7 @@ int OemEventManager::processOemMetaEvent(
+@@ -72,7 +91,7 @@ int OemEventManager::processOemMetaEvent(
                                              "RAW_EVENT", rawLog));
      }
  
@@ -98,7 +100,7 @@ index 37d12ef..f4f640e 100644
  }
  
  int OemEventManager::handleOemEvent(
-@@ -84,7 +103,7 @@ int OemEventManager::handleOemEvent(
+@@ -87,7 +106,7 @@ int OemEventManager::handleOemEvent(
          lg2::error("Receive OEM Meta event from not Meta specific device");
          return PLDM_ERROR;
      }
@@ -107,7 +109,7 @@ index 37d12ef..f4f640e 100644
      {
          return PLDM_ERROR;
      }
-@@ -92,7 +111,7 @@ int OemEventManager::handleOemEvent(
+@@ -95,7 +114,7 @@ int OemEventManager::handleOemEvent(
      return PLDM_SUCCESS;
  }
  
@@ -116,7 +118,7 @@ index 37d12ef..f4f640e 100644
                                          std::string& errorLog) const
  {
      errorLog = "Standard (0x02), ";
-@@ -243,9 +262,51 @@ void OemEventManager::handleSystemEvent(const uint8_t* eventData,
+@@ -248,9 +267,51 @@ void OemEventManager::handleSystemEvent(const uint8_t* eventData,
      }
  }
  
@@ -170,7 +172,7 @@ index 37d12ef..f4f640e 100644
      errorLog = "Facebook Unified SEL (0xFB), ";
  
      DimmInfo dimmInfo = {
-@@ -579,10 +640,11 @@ void OemEventManager::handleUnifiedBIOSEvent(const uint8_t* eventData,
+@@ -590,10 +651,11 @@ void OemEventManager::handleUnifiedBIOSEvent(const uint8_t* eventData,
              break;
          }
      }
@@ -183,15 +185,15 @@ index 37d12ef..f4f640e 100644
      uint8_t generalInfo) const
  {
      std::string dimmLocation, dimm;
-@@ -631,7 +693,7 @@ void OemEventManager::handleMemoryError(
+@@ -643,7 +705,7 @@ void OemEventManager::handleMemoryError(
  }
  
  void OemEventManager::handleSystemPostEvent(
 -    const uint8_t* eventData, std::string& errorLog, uint8_t generalInfo) const
 +    const eventMsg& eventData, std::string& errorLog, uint8_t generalInfo) const
  {
-     uint8_t certEventIdx = (eventData[10] < certEvent.size())
-                                ? eventData[10]
+     uint8_t failType = eventData[11] & 0xF;
+     uint8_t errCode = eventData[12];
 diff --git a/oem/meta/event/oem_event_manager.hpp b/oem/meta/event/oem_event_manager.hpp
 index 30d478c..aefef2f 100644
 --- a/oem/meta/event/oem_event_manager.hpp
@@ -272,5 +274,5 @@ index 30d478c..aefef2f 100644
          std::string dimmDevName = "";
          for (size_t i = 0; i < cxlBdfMap.size(); i++)
 -- 
-2.56.1
+2.53.1-Meta
 

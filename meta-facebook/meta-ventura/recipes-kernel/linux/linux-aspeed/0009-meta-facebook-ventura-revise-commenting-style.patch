@@ -1,4 +1,4 @@
-From 8a82ee21740dedf034fa4e8930ea43d3b2680cbe Mon Sep 17 00:00:00 2001
+From 0c0387bf90f467f8616d1c8f88c533464c1caefb Mon Sep 17 00:00:00 2001
 From: "Sue.Wang" <Sue.Wang@quantatw.com>
 Date: Tue, 29 Sep 2026 16:05:18 +0800
 Subject: [PATCH] meta-facebook-ventura-revise-commenting-style
@@ -12,7 +12,7 @@ Signed-off-by: Sue.Wang <Sue.Wang@quantatw.com>
  1 file changed, 57 insertions(+), 53 deletions(-)
 
 diff --git a/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-ventura.dts b/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-ventura.dts
-index 8570f121496c..c21542cbeeb3 100644
+index cc380ccb6b05..01d8eb419d9c 100644
 --- a/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-ventura.dts
 +++ b/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-ventura.dts
 @@ -7,43 +7,43 @@
@@ -92,7 +92,7 @@ index 8570f121496c..c21542cbeeb3 100644
  	};
  
  	chosen {
-@@ -997,7 +997,7 @@ adc@35 {
+@@ -1003,7 +1003,7 @@ adc@35 {
  				reg = <0x35>;
  			};
  
@@ -101,7 +101,7 @@ index 8570f121496c..c21542cbeeb3 100644
  			eeprom@56 {
  				compatible = "atmel,24c128";
  				reg = <0x56>;
-@@ -1037,7 +1037,7 @@ adc@35 {
+@@ -1043,7 +1043,7 @@ adc@35 {
  				reg = <0x35>;
  			};
  
@@ -110,7 +110,7 @@ index 8570f121496c..c21542cbeeb3 100644
  			eeprom@56 {
  				compatible = "atmel,24c128";
  				reg = <0x56>;
-@@ -1069,49 +1069,49 @@ hwmon: hwmon@23 {
+@@ -1075,49 +1075,49 @@ hwmon: hwmon@23 {
  				reg = <0x23>;
  				#pwm-cells = <2>;
  
@@ -168,7 +168,7 @@ index 8570f121496c..c21542cbeeb3 100644
  				fan-7 {
  					pwms = <&hwmon 10 20000>;
  					tach-ch = /bits/ 8 <0x03>;
-@@ -1124,7 +1124,7 @@ i2c3mux0ch6: i2c@6 {
+@@ -1130,7 +1130,7 @@ i2c3mux0ch6: i2c@6 {
  			#size-cells = <0>;
  			reg = <6>;
  
@@ -177,7 +177,7 @@ index 8570f121496c..c21542cbeeb3 100644
  			eeprom@56 {
  				compatible = "atmel,24c128";
  				reg = <0x56>;
-@@ -1147,19 +1147,19 @@ &i2c4 {
+@@ -1153,19 +1153,19 @@ &i2c4 {
  &i2c5 {
  	status = "okay";
  
@@ -200,7 +200,7 @@ index 8570f121496c..c21542cbeeb3 100644
  	temperature-sensor@4e {
  		compatible = "ti,tmp75";
  		reg = <0x4e>;
-@@ -1170,7 +1170,7 @@ temperature-sensor@4f {
+@@ -1176,7 +1176,7 @@ temperature-sensor@4f {
  		reg = <0x4f>;
  	};
  
@@ -209,7 +209,7 @@ index 8570f121496c..c21542cbeeb3 100644
  	eeprom@54 {
  		compatible = "atmel,24c128";
  		reg = <0x54>;
-@@ -1213,7 +1213,7 @@ &i2c7 {
+@@ -1219,7 +1219,7 @@ &i2c7 {
  	multi-master;
  	i2c-scl-clk-low-timeout-us = <31744>;
  
@@ -218,7 +218,7 @@ index 8570f121496c..c21542cbeeb3 100644
  	ipmb@10 {
  		compatible = "ipmb-dev";
  		reg = <(0x10 | I2C_OWN_SLAVE_ADDRESS)>;
-@@ -1224,19 +1224,19 @@ ipmb@10 {
+@@ -1230,19 +1230,19 @@ ipmb@10 {
  &i2c9 {
  	status = "okay";
  
@@ -241,7 +241,7 @@ index 8570f121496c..c21542cbeeb3 100644
  	eeprom@56 {
  		compatible = "atmel,24c64";
  		reg = <0x56>;
-@@ -1401,7 +1401,7 @@ tray_leds_g6_gpio: gpio@26 {
+@@ -1407,7 +1407,7 @@ tray_leds_g6_gpio: gpio@26 {
  		#gpio-cells = <2>;
  	};
  
@@ -250,7 +250,7 @@ index 8570f121496c..c21542cbeeb3 100644
  	eeprom@56 {
  		compatible = "atmel,24c128";
  		reg = <0x56>;
-@@ -1421,6 +1421,10 @@ fixed-link {
+@@ -1427,6 +1427,10 @@ fixed-link {
  
  &mdio0 {
  	status = "okay";
@@ -262,5 +262,5 @@ index 8570f121496c..c21542cbeeb3 100644
  
  &sgpiom0 {
 -- 
-2.53.0-Meta
+2.53.1-Meta
 

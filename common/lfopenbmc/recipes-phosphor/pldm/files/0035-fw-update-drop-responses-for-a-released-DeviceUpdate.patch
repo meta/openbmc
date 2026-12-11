@@ -1,4 +1,4 @@
-From ad43028472ff414c97f327edcb474cfaeb141817 Mon Sep 17 00:00:00 2001
+From ed501d7652628f138e643562b9c9576b6e01a615 Mon Sep 17 00:00:00 2001
 From: P Arun Kumar Reddy <arunpapannagari23@gmail.com>
 Date: Fri, 9 Oct 2026 14:46:49 +0530
 Subject: [PATCH] fw-update: drop responses for a released DeviceUpdater
@@ -209,7 +209,7 @@ index 7698b03..a6ff7c7 100644
       * @brief Whether this device has gone through application. Needed because
       *        UpdateProgress handles each component but application happens at
 diff --git a/fw-update/test/device_updater_test.cpp b/fw-update/test/device_updater_test.cpp
-index eb6030b..ccb2f3c 100644
+index eb6030b..6ced869 100644
 --- a/fw-update/test/device_updater_test.cpp
 +++ b/fw-update/test/device_updater_test.cpp
 @@ -8,6 +8,9 @@
@@ -262,8 +262,8 @@ index eb6030b..ccb2f3c 100644
 +    testing::StrictMock<TestUpdateManager> updateManager(event, reqHandler,
 +                                                         instanceIdDb);
 +    std::optional<DeviceUpdater> deviceUpdater(
-+        std::in_place, 0, package, fwDeviceIDRecord, compImageInfos, compInfo,
-+        512, &updateManager);
++        std::in_place, 0, fwDeviceIDRecord, compImageInfos, compInfo, 512,
++        &updateManager);
 +    auto response = outstandingResponse(*deviceUpdater);
 +    auto checkedResponse = outstandingCheckedResponse(*deviceUpdater);
 +
@@ -271,8 +271,8 @@ index eb6030b..ccb2f3c 100644
 +    // neither complete that update nor schedule CancelUpdate for it. Reusing
 +    // live storage also makes a missing guard observable without a sanitizer.
 +    deviceUpdater.reset();
-+    deviceUpdater.emplace(0, package, fwDeviceIDRecord, compImageInfos,
-+                          compInfo, 512, &updateManager);
++    deviceUpdater.emplace(0, fwDeviceIDRecord, compImageInfos, compInfo, 512,
++                          &updateManager);
 +
 +    response(0, nullptr, 0);
 +    checkedResponse(0, nullptr, 0);
@@ -289,13 +289,13 @@ index eb6030b..ccb2f3c 100644
 +    testing::StrictMock<TestUpdateManager> updateManager(event, reqHandler,
 +                                                         instanceIdDb);
 +    std::optional<DeviceUpdater> deviceUpdater(
-+        std::in_place, 0, package, fwDeviceIDRecord, compImageInfos, compInfo,
-+        512, &updateManager);
++        std::in_place, 0, fwDeviceIDRecord, compImageInfos, compInfo, 512,
++        &updateManager);
 +    auto response = outstandingCancelComponentResponse(*deviceUpdater);
 +
 +    deviceUpdater.reset();
-+    deviceUpdater.emplace(0, package, fwDeviceIDRecord, compImageInfos,
-+                          compInfo, 512, &updateManager);
++    deviceUpdater.emplace(0, fwDeviceIDRecord, compImageInfos, compInfo, 512,
++                          &updateManager);
 +
 +    // Delivered, it would abandon the subsequent update with CancelUpdate
 +    constexpr std::array<uint8_t, sizeof(pldm_msg_hdr) + 1> cancelCompResp{
@@ -314,8 +314,8 @@ index eb6030b..ccb2f3c 100644
 +        std::chrono::milliseconds(100));
 +    testing::StrictMock<TestUpdateManager> updateManager(event, reqHandler,
 +                                                         instanceIdDb);
-+    DeviceUpdater deviceUpdater(0, package, fwDeviceIDRecord, compImageInfos,
-+                                compInfo, 512, &updateManager);
++    DeviceUpdater deviceUpdater(0, fwDeviceIDRecord, compImageInfos, compInfo,
++                                512, &updateManager);
 +
 +    EXPECT_CALL(updateManager, updateDeviceCompletion(0, false));
 +    outstandingResponse(deviceUpdater)(0, nullptr, 0);
@@ -330,8 +330,8 @@ index eb6030b..ccb2f3c 100644
 +        std::chrono::milliseconds(100));
 +    testing::StrictMock<TestUpdateManager> updateManager(event, reqHandler,
 +                                                         instanceIdDb);
-+    DeviceUpdater deviceUpdater(0, package, fwDeviceIDRecord, compImageInfos,
-+                                compInfo, 512, &updateManager);
++    DeviceUpdater deviceUpdater(0, fwDeviceIDRecord, compImageInfos, compInfo,
++                                512, &updateManager);
 +
 +    outstandingCheckedResponse(deviceUpdater)(0, nullptr, 0);
 +    // CancelUpdate is deferred; with no transport, its send reports failure.
@@ -344,5 +344,5 @@ index eb6030b..ccb2f3c 100644
 +static_assert(!std::is_copy_assignable_v<DeviceUpdater>);
 +static_assert(!std::is_move_assignable_v<DeviceUpdater>);
 -- 
-2.56.1
+2.53.1-Meta
 

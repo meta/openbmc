@@ -1,4 +1,4 @@
-From a88a7f7274d74cb1830ac58513dde53956473abd Mon Sep 17 00:00:00 2001
+From f65f30ccd7d1823eeb922c31a47a1faeaf2ab0f0 Mon Sep 17 00:00:00 2001
 From: Naveen Krishna Chatradhi <naveenkrishna.chatradhi@amd.com>
 Date: Sun, 11 Oct 2026 10:13:46 +0530
 Subject: [PATCH] jtag: increase JTAG_MAX_XFER_DATA_LEN to 0x1000000 (2 MiB)

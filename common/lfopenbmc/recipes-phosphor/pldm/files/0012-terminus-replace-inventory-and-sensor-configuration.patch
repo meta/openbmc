@@ -1,4 +1,4 @@
-From a8bdd0b8e9a4e372fac9dce43444b24c2c956b9a Mon Sep 17 00:00:00 2001
+From d90fed4bd6141c7300a6f788483073468ac2fe3a Mon Sep 17 00:00:00 2001
 From: Peter Yin <peter.yin@quantatw.com>
 Date: Tue, 31 Mar 2026 20:37:28 +0800
 Subject: [PATCH] terminus: replace inventory and sensor configuration
@@ -43,7 +43,7 @@ Signed-off-by: Peter Yin <peter.yin@quantatw.com>
  12 files changed, 460 insertions(+), 127 deletions(-)
 
 diff --git a/common/types.hpp b/common/types.hpp
-index 4e76ac0..d8b925a 100644
+index 2601cc0..2aa220d 100644
 --- a/common/types.hpp
 +++ b/common/types.hpp
 @@ -37,6 +37,10 @@ using NetworkId = uint32_t;
@@ -68,7 +68,7 @@ index 4e76ac0..d8b925a 100644
  /** @brief Type definition of MCTP endpoint D-Bus properties in
   *         xyz.openbmc_project.MCTP.Endpoint D-Bus interface.
 diff --git a/fw-update/inventory_manager.cpp b/fw-update/inventory_manager.cpp
-index 27f7a89..0c60c1c 100644
+index 5d3cdb8..ac79423 100644
 --- a/fw-update/inventory_manager.cpp
 +++ b/fw-update/inventory_manager.cpp
 @@ -753,7 +753,7 @@ std::optional<SoftwareName> obtainDeviceNameFromConfigurations(
@@ -81,7 +81,7 @@ index 27f7a89..0c60c1c 100644
              {
                  return *nameOption;
 diff --git a/fw-update/test/firmware_inventory_manager_test.cpp b/fw-update/test/firmware_inventory_manager_test.cpp
-index 2ae280a..c8b1bd8 100644
+index a6af82c..44be2a2 100644
 --- a/fw-update/test/firmware_inventory_manager_test.cpp
 +++ b/fw-update/test/firmware_inventory_manager_test.cpp
 @@ -62,8 +62,9 @@ TEST(GetBoardPath_WithMockHandler, ReturnsExpectedBoardPath)
@@ -97,7 +97,7 @@ index 2ae280a..c8b1bd8 100644
  
      Event event(sdeventplus::Event::get_default());
 diff --git a/platform-mc/terminus.cpp b/platform-mc/terminus.cpp
-index b2d1565..f4779a7 100644
+index 5685785..508ef9f 100644
 --- a/platform-mc/terminus.cpp
 +++ b/platform-mc/terminus.cpp
 @@ -2,6 +2,7 @@
@@ -121,7 +121,7 @@ index b2d1565..f4779a7 100644
      auto tName = findTerminusName();
      if (tName && !tName.value().empty())
      {
-@@ -273,10 +280,22 @@ void Terminus::parseTerminusPDRs()
+@@ -284,10 +291,22 @@ void Terminus::parseTerminusPDRs()
  #endif
      }
  
@@ -147,7 +147,7 @@ index b2d1565..f4779a7 100644
      }
  
      addNextSensorFromPDRs();
-@@ -870,5 +889,127 @@ std::vector<std::string> Terminus::getSensorNames(const SensorID& sensorId)
+@@ -881,5 +900,127 @@ std::vector<std::string> Terminus::getSensorNames(const SensorID& sensorId)
      return sensorNames;
  }
  
@@ -327,7 +327,7 @@ index 6342814..2f29614 100644
      std::string inventoryPath;
  
 diff --git a/platform-mc/terminus_manager.cpp b/platform-mc/terminus_manager.cpp
-index 3749458..1c31d22 100644
+index fdb321b..a2d312d 100644
 --- a/platform-mc/terminus_manager.cpp
 +++ b/platform-mc/terminus_manager.cpp
 @@ -187,7 +187,6 @@ exec::task<int> TerminusManager::discoverMctpTerminusTask()
@@ -406,7 +406,7 @@ index 3749458..1c31d22 100644
  }
  
 diff --git a/platform-mc/test/event_manager_test.cpp b/platform-mc/test/event_manager_test.cpp
-index 91926c3..74e1de5 100644
+index 3843369..dd4c841 100644
 --- a/platform-mc/test/event_manager_test.cpp
 +++ b/platform-mc/test/event_manager_test.cpp
 @@ -171,8 +171,8 @@ TEST_F(EventManagerTest, processNumericSensorEventTest)
@@ -450,7 +450,7 @@ index 91926c3..74e1de5 100644
      EXPECT_CALL(eventManager, processCperEvent(_, _, _, _))
          .Times(1)
 diff --git a/platform-mc/test/platform_manager_test.cpp b/platform-mc/test/platform_manager_test.cpp
-index 0e9ed91..4fd89b2 100644
+index 2ff5ecc..ab5d562 100644
 --- a/platform-mc/test/platform_manager_test.cpp
 +++ b/platform-mc/test/platform_manager_test.cpp
 @@ -33,8 +33,8 @@ class PlatformManagerTest : public testing::Test
@@ -527,7 +527,7 @@ index 0e9ed91..4fd89b2 100644
      termini[tid] = std::make_shared<pldm::platform_mc::Terminus>(
          tid, 1 << PLDM_BASE | 1 << PLDM_PLATFORM, event);
 diff --git a/platform-mc/test/terminus_manager_test.cpp b/platform-mc/test/terminus_manager_test.cpp
-index 6a52c72..27e1a93 100644
+index 2856b53..dd333b3 100644
 --- a/platform-mc/test/terminus_manager_test.cpp
 +++ b/platform-mc/test/terminus_manager_test.cpp
 @@ -51,7 +51,7 @@ class TerminusManagerTest : public testing::Test
@@ -1077,5 +1077,5 @@ index d532da3..95cc6af 100644
      // Only the endpoint on the matching network should be removed
      EXPECT_CALL(manager,
 -- 
-2.53.0-Meta
+2.53.1-Meta
 

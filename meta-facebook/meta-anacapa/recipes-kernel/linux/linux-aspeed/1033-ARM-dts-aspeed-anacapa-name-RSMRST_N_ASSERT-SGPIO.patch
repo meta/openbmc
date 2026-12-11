@@ -1,4 +1,4 @@
-From e07ca5c42511606aecfa342ae9e595b52aec3520 Mon Sep 17 00:00:00 2001
+From f7f01ba6a55802a50faebf15606f04c40c3d4c05 Mon Sep 17 00:00:00 2001
 From: Rex Fu <rex.fu@amd.com>
 Date: Wed, 25 Nov 2026 14:27:08 +0800
 Subject: [PATCH] ARM: dts: aspeed: anacapa: name RSMRST_N_ASSERT SGPIO

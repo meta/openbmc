@@ -1,4 +1,4 @@
-From 76214a939b2de9fc5889632fff5e37fc0cfedb16 Mon Sep 17 00:00:00 2001
+From 585e98656dc99cccfbe2bc76a5d34b4e6da16afb Mon Sep 17 00:00:00 2001
 From: Akshay Gupta <Akshay.Gupta@amd.com>
 Date: Tue, 7 Apr 2026 13:13:01 +0530
 Subject: [PATCH] jtag: jtag-aspeed: Increase the wait iteration to 300

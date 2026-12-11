@@ -1,4 +1,4 @@
-From 821c6dbfcd0c113b9a8f7696c586545a296ce491 Mon Sep 17 00:00:00 2001
+From 88781e951204f8a57c5c7ae88331fedb918c1336 Mon Sep 17 00:00:00 2001
 From: Andy Chung <Andy.Chung@amd.com>
 Date: Thu, 22 Oct 2026 16:06:53 +0800
 Subject: [PATCH] Metric/Value: add NIC TX error, RX discard and PFC counters
@@ -24,10 +24,10 @@ Signed-off-by: Andy Chung <Andy.Chung@amd.com>
  1 file changed, 19 insertions(+)
 
 diff --git a/yaml/xyz/openbmc_project/Metric/Value.interface.yaml b/yaml/xyz/openbmc_project/Metric/Value.interface.yaml
-index a829ce5..e5aa7d8 100644
+index 0153e9c7..08396c89 100644
 --- a/yaml/xyz/openbmc_project/Metric/Value.interface.yaml
 +++ b/yaml/xyz/openbmc_project/Metric/Value.interface.yaml
-@@ -287,6 +287,15 @@ paths:
+@@ -367,6 +367,15 @@ paths:
              description: >
                  The total number of received errors on a port since reset.
              value: nic/rx_errors
@@ -43,7 +43,7 @@ index a829ce5..e5aa7d8 100644
            - name: NICRXFrames
              description: >
                  The total number of frames received on a port since reset.
-@@ -300,6 +309,16 @@ paths:
+@@ -380,6 +389,16 @@ paths:
                  The total number of transmitted frames that were discarded on a
                  port since reset.
              value: nic/tx_discards
@@ -61,5 +61,5 @@ index a829ce5..e5aa7d8 100644
              description: >
                  The total number of RDMA read requests transmitted on a port
 -- 
-2.34.1
+2.53.1-Meta
 

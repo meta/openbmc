@@ -1,4 +1,4 @@
-From bf50f5ada1b706836dc81db817dad6c789e8dfce Mon Sep 17 00:00:00 2001
+From b7483ef4ace3f03f08651e3a73b1a4d2082cc2b1 Mon Sep 17 00:00:00 2001
 From: Colin Huang <colin.huang2@amd.com>
 Date: Wed, 8 Apr 2026 15:44:47 +0800
 Subject: [PATCH] ARM: dts: aspeed: anacapa: evt2: add lpc_pcc device

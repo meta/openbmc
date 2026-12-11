@@ -1,4 +1,4 @@
-From de8f8b776ec021e12814c8db1a48d169c6f6d44b Mon Sep 17 00:00:00 2001
+From 154254ae5fa5f6eaad39474dc53df4c0074e2024 Mon Sep 17 00:00:00 2001
 From: Colin Huang <colin.huang2@amd.com>
 Date: Tue, 7 Apr 2026 21:13:27 +0800
 Subject: [PATCH] ARM: dts: aspeed: anacapa: add EVT2 devicetree and update

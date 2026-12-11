@@ -1,4 +1,4 @@
-From 967e5907483c71a652677b8efaf3a2d671bf5f1c Mon Sep 17 00:00:00 2001
+From be00f6eacde317ade31fad169e04043ce2c67718 Mon Sep 17 00:00:00 2001
 From: Alan Tsai <alan-tsai@quantatw.com>
 Date: Fri, 21 Aug 2026 08:04:37 +0800
 Subject: [PATCH] ipmi: ssif_bmc: Prevent pending response from being lost
@@ -86,5 +86,5 @@ index a45e80d13e10..f7e1df585bba 100644
  
  	/* Register misc device interface */
 -- 
-2.53.0-Meta
+2.53.1-Meta
 

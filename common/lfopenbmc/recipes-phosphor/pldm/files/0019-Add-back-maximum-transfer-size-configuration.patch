@@ -1,4 +1,4 @@
-From 3ffe18fc7d1fed47e95e52601a7ad6ef5ea1101c Mon Sep 17 00:00:00 2001
+From e733fac4759d6897bf562e8781170fcdd180df0b Mon Sep 17 00:00:00 2001
 From: James Athappilly <jamesatha@meta.com>
 Date: Tue, 21 Apr 2026 23:45:07 -0700
 Subject: [PATCH] Add back maximum transfer size configuration
@@ -31,10 +31,10 @@ index a55f318..9fab35d 100644
      auto packageSpan = packageMap->getChars();
      packageDataStream =
 diff --git a/fw-update/update_manager.cpp b/fw-update/update_manager.cpp
-index e081110..57bfb61 100644
+index 0aace21..a25b68a 100644
 --- a/fw-update/update_manager.cpp
 +++ b/fw-update/update_manager.cpp
-@@ -196,7 +196,6 @@ void UpdateManager::processStream(std::istream& package, uintmax_t packageSize)
+@@ -247,7 +247,6 @@ void UpdateManager::processStream(std::istream& package, uintmax_t packageSize)
      const auto& fwDeviceIDRecords = parser->getFwDeviceIDRecords();
      const auto& compImageInfos = parser->getComponentImageInfos();
  
@@ -43,7 +43,7 @@ index e081110..57bfb61 100644
      {
          const auto& fwDeviceIDRecord =
 diff --git a/meson.build b/meson.build
-index 641295c..c7a3159 100644
+index 7d06720..76cf704 100644
 --- a/meson.build
 +++ b/meson.build
 @@ -112,6 +112,7 @@ conf_data.set(

@@ -1,4 +1,4 @@
-From 3c5aad407ff5bdb0091d1b26ab9ddc81efb3c5aa Mon Sep 17 00:00:00 2001
+From cc0c6ec4099dd1cd59102941bd5c1dd5c579f9bd Mon Sep 17 00:00:00 2001
 From: Andy Chung <Andy.Chung@amd.com>
 Date: Fri, 30 Oct 2026 13:17:33 +0800
 Subject: [PATCH] pcie: add PCIeFunction BusNumber
@@ -46,7 +46,7 @@ Signed-off-by: Andy Chung <Andy.Chung@amd.com>
  2 files changed, 10 insertions(+), 4 deletions(-)
 
 diff --git a/docs/Redfish.md b/docs/Redfish.md
-index 376188a3..c1ef2896 100644
+index 80dee825..1d88ab92 100644
 --- a/docs/Redfish.md
 +++ b/docs/Redfish.md
 @@ -1200,6 +1200,7 @@ functions the same like the default implementation under the System resource.
@@ -58,10 +58,10 @@ index 376188a3..c1ef2896 100644
  - DeviceClass
  - DeviceId
 diff --git a/redfish-core/lib/pcie.hpp b/redfish-core/lib/pcie.hpp
-index b147f11f..955c6d41 100644
+index d408c79a..9e154d34 100644
 --- a/redfish-core/lib/pcie.hpp
 +++ b/redfish-core/lib/pcie.hpp
-@@ -667,6 +667,7 @@ inline void addPCIeFunctionPropertiesFromInterface(
+@@ -668,6 +668,7 @@ inline void addPCIeFunctionPropertiesFromInterface(
      const uint16_t* deviceId = nullptr;
      const uint16_t* subsystemVendorId = nullptr;
      const uint16_t* subsystemId = nullptr;
@@ -69,7 +69,7 @@ index b147f11f..955c6d41 100644
      const uint8_t* functionNumber = nullptr;
      const uint8_t* revisionId = nullptr;
      const uint8_t* baseClassCode = nullptr;
-@@ -678,9 +679,9 @@ inline void addPCIeFunctionPropertiesFromInterface(
+@@ -679,9 +680,9 @@ inline void addPCIeFunctionPropertiesFromInterface(
      const bool success = sdbusplus::unpackPropertiesNoThrow(
          dbus_utils::UnpackErrorPrinter(), props, "VendorId", vendorId,
          "DeviceId", deviceId, "SubsystemVendorId", subsystemVendorId,
@@ -82,7 +82,7 @@ index b147f11f..955c6d41 100644
          programmingInterface, "DeviceClass", deviceClass, "FunctionType",
          functionType);
  
-@@ -694,6 +695,10 @@ inline void addPCIeFunctionPropertiesFromInterface(
+@@ -695,6 +696,10 @@ inline void addPCIeFunctionPropertiesFromInterface(
      {
          resp.jsonValue["FunctionId"] = *functionNumber;
      }
@@ -93,7 +93,7 @@ index b147f11f..955c6d41 100644
  
      if (vendorId != nullptr)
      {
-@@ -878,7 +883,7 @@ inline void addPCIeFunctionCommonProperties(crow::Response& resp,
+@@ -879,7 +884,7 @@ inline void addPCIeFunctionCommonProperties(crow::Response& resp,
      resp.addHeader(
          boost::beast::http::field::link,
          "</redfish/v1/JsonSchemas/PCIeFunction/PCIeFunction.json>; rel=describedby");
@@ -103,5 +103,5 @@ index b147f11f..955c6d41 100644
          "/redfish/v1/Systems/{}/PCIeDevices/{}/PCIeFunctions/{}",
          BMCWEB_REDFISH_SYSTEM_URI_NAME, pcieDeviceId, pcieFunctionId);
 -- 
-2.34.1
+2.53.1-Meta
 

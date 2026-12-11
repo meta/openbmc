@@ -1,4 +1,4 @@
-From 1b59a94beea4c8e635b0ef4104c0c444f3642790 Mon Sep 17 00:00:00 2001
+From 57303fe2eb85fe6a76535db328e241642c0da495 Mon Sep 17 00:00:00 2001
 From: Rex Fu <Rex.Fu@amd.com>
 Date: Fri, 26 Jun 2026 16:34:40 +0800
 Subject: [PATCH] arm: dts: anacapa: Rename left PDB presence pin

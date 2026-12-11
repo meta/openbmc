@@ -1,4 +1,4 @@
-From 83947fba26de1e44f56b313cd9bd75249e197785 Mon Sep 17 00:00:00 2001
+From 66b9bc10edccc9175a15d86e4435ce7a6ccb848f Mon Sep 17 00:00:00 2001
 From: Eric Yang <eric.yang.wiwynn@gmail.com>
 Date: Thu, 6 Mar 2025 16:48:20 +0800
 Subject: [PATCH] platform-mc: Add MCTP recovery option
@@ -17,10 +17,10 @@ Upstream-Status: Pending
  4 files changed, 16 insertions(+)
 
 diff --git a/common/utils.cpp b/common/utils.cpp
-index 9b6c8b7..8e35ec4 100644
+index b6f95ac..4badc4b 100644
 --- a/common/utils.cpp
 +++ b/common/utils.cpp
-@@ -588,6 +588,7 @@ int emitStateSensorEventSignal(uint8_t tid, uint16_t sensorId,
+@@ -589,6 +589,7 @@ int emitStateSensorEventSignal(uint8_t tid, uint16_t sensorId,
  
  void recoverMctpEndpoint(const std::string& endpointObjPath)
  {
@@ -28,7 +28,7 @@ index 9b6c8b7..8e35ec4 100644
      auto& bus = DBusHandler::getBus();
      try
      {
-@@ -605,6 +606,9 @@ void recoverMctpEndpoint(const std::string& endpointObjPath)
+@@ -606,6 +607,9 @@ void recoverMctpEndpoint(const std::string& endpointObjPath)
              "failed to make a D-Bus call to recover MCTP Endpoint, ERROR {ERR_EXCEP}",
              "ERR_EXCEP", e);
      }
@@ -39,7 +39,7 @@ index 9b6c8b7..8e35ec4 100644
  
  uint16_t findStateSensorId(const pldm_pdr* pdrRepo, uint8_t tid,
 diff --git a/meson.build b/meson.build
-index 25c3cc6..5b70d14 100644
+index 5bacd4d..6a71302 100644
 --- a/meson.build
 +++ b/meson.build
 @@ -118,6 +118,8 @@ elif get_option('transport-implementation') == 'af-mctp'

@@ -1,4 +1,4 @@
-From 6593e122e83b051c14220719fa35bc18be1f8f55 Mon Sep 17 00:00:00 2001
+From 2e21bb894b11bb4eef27ecf02aadba037b245309 Mon Sep 17 00:00:00 2001
 From: Chia-Wei Wang <chiawei_wang@aspeedtech.com>
 Date: Mon, 20 Mar 2023 16:11:33 +0800
 Subject: [PATCH] ARM: dts: aspeed-g6: Add UDMA node
@@ -11,10 +11,10 @@ Signed-off-by: Chia-Wei Wang <chiawei_wang@aspeedtech.com>
  1 file changed, 9 insertions(+)
 
 diff --git a/arch/arm/boot/dts/aspeed/aspeed-g6.dtsi b/arch/arm/boot/dts/aspeed/aspeed-g6.dtsi
-index ec9e33f0a702..ab376a0a1534 100644
+index bdfbc087be8a..ea19a41b4d78 100644
 --- a/arch/arm/boot/dts/aspeed/aspeed-g6.dtsi
 +++ b/arch/arm/boot/dts/aspeed/aspeed-g6.dtsi
-@@ -1260,6 +1260,15 @@ otp: otp@1e6f2000 {
+@@ -1316,6 +1316,15 @@ otp: otp@1e6f2000 {
  				reg = <0x1e6f2000 0x200>;
  				aspeed,scu = <&syscon>;
  			};

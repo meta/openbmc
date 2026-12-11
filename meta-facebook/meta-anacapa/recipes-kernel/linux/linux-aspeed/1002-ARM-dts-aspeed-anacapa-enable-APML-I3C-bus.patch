@@ -1,4 +1,4 @@
-From a6189ecea0fe006c7a3af81a01965f8d85ead083 Mon Sep 17 00:00:00 2001
+From 89b6ab477e2fec015cabad9a43b06a3e8d9598ac Mon Sep 17 00:00:00 2001
 From: Andy Chung <Andy.Chung@amd.com>
 Date: Thu, 5 Mar 2026 10:54:23 +0800
 Subject: [PATCH] ARM: dts: aspeed: anacapa: enable APML I3C bus
@@ -11,7 +11,7 @@ downstream now.
  1 file changed, 14 insertions(+)
 
 diff --git a/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-anacapa.dts b/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-anacapa.dts
-index 2cddbc14a279..5fcdb08faff5 100644
+index b6d642f51433..1ad5ee0d7639 100644
 --- a/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-anacapa.dts
 +++ b/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-anacapa.dts
 @@ -192,6 +192,20 @@ &gfx {

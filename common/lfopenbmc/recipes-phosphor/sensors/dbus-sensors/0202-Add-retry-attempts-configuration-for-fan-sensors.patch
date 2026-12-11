@@ -1,4 +1,4 @@
-From d570417a73e92a72652f7800c23283efd9e32270 Mon Sep 17 00:00:00 2001
+From 9d708d254f6565e7af82885171e2a0cdd5f9f925 Mon Sep 17 00:00:00 2001
 From: Eric Yang <eric.yang.wiwynn@gmail.com>
 Date: Wed, 26 Mar 2025 18:49:46 +0800
 Subject: [PATCH] Add retry attempts configuration for fan sensors
@@ -24,10 +24,10 @@ index b40be7d..56486f1 100644
  )
  
 diff --git a/meson.options b/meson.options
-index d04fca0..86bb4a4 100644
+index e4d6919..321989a 100644
 --- a/meson.options
 +++ b/meson.options
-@@ -125,3 +125,9 @@ option(
+@@ -131,3 +131,9 @@ option(
      value: false,
      description: 'Disable host power monitoring for hwmon-temp.',
  )
@@ -38,7 +38,7 @@ index d04fca0..86bb4a4 100644
 +    description: 'Number of retry attempts for fan sensor operations',
 +)
 diff --git a/src/fan/FanMain.cpp b/src/fan/FanMain.cpp
-index 0baca76..0ff32cc 100644
+index 31ac9b4..579271d 100644
 --- a/src/fan/FanMain.cpp
 +++ b/src/fan/FanMain.cpp
 @@ -684,7 +684,7 @@ int main()
@@ -60,5 +60,5 @@ index 0baca76..0ff32cc 100644
          };
  
 -- 
-2.53.0-Meta
+2.53.1-Meta
 

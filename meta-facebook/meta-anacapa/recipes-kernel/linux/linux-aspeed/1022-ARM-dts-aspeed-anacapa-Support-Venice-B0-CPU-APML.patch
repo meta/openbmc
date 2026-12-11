@@ -1,4 +1,4 @@
-From c4bc0ed532f5677efdccc72cdd36b7ce9d844926 Mon Sep 17 00:00:00 2001
+From e92f3e793c1474b7a1fc1770a0d1ad43353c4b4a Mon Sep 17 00:00:00 2001
 From: Andy Chung <Andy.Chung@amd.com>
 Date: Tue, 7 Jul 2026 10:51:46 +0800
 Subject: [PATCH] ARM: dts: aspeed: anacapa: Support Venice B0 CPU APML

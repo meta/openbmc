@@ -1,4 +1,4 @@
-From 05cbe838b92675c88e89c06c6102fd13db936cef Mon Sep 17 00:00:00 2001
+From b8ead17aa49badb5e0d5ef0962fdd5ddf6b49451 Mon Sep 17 00:00:00 2001
 From: Eric Yang <eric.yang.wiwynn@gmail.com>
 Date: Mon, 13 Oct 2025 11:10:37 +0000
 Subject: [PATCH] platform-mc: Make fallback terminus name optional
@@ -45,7 +45,7 @@ Signed-off-by: Eric Yang <eric.yang.wiwynn@gmail.com>
  3 files changed, 19 insertions(+)
 
 diff --git a/meson.build b/meson.build
-index 84c5e65..263265b 100644
+index 9288d22..3b19921 100644
 --- a/meson.build
 +++ b/meson.build
 @@ -127,6 +127,10 @@ conf_data.set(
@@ -79,10 +79,10 @@ index 5fb6fe1..b8866e3 100644
  option(
      'fw-update-pkg-inotify',
 diff --git a/platform-mc/terminus.cpp b/platform-mc/terminus.cpp
-index 2dc6ec3..b2d1565 100644
+index b930c5c..5685785 100644
 --- a/platform-mc/terminus.cpp
 +++ b/platform-mc/terminus.cpp
-@@ -263,7 +263,14 @@ void Terminus::parseTerminusPDRs()
+@@ -274,7 +274,14 @@ void Terminus::parseTerminusPDRs()
  
      if (terminusName.empty())
      {
@@ -98,5 +98,5 @@ index 2dc6ec3..b2d1565 100644
  
      if (createInventoryPath(terminusName, findTerminusEntityType()))
 -- 
-2.53.0-Meta
+2.53.1-Meta
 

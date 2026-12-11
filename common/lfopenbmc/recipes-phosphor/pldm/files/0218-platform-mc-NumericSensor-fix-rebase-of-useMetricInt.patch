@@ -1,4 +1,4 @@
-From 5436e4bdb70b75773c73db88d8849a44581fab3e Mon Sep 17 00:00:00 2001
+From 1213ac44d8f321b0b7efc0551487587535231347 Mon Sep 17 00:00:00 2001
 From: Neil Cheng <Neil.Cheng@quantatw.com>
 Date: Wed, 28 Oct 2026 17:20:02 +0800
 Subject: [PATCH] platform-mc: NumericSensor: fix rebase of useMetricInterface
@@ -22,10 +22,10 @@ Signed-off-by: Neil Cheng <Neil.Cheng@quantatw.com>
  1 file changed, 1 insertion(+), 1 deletion(-)
 
 diff --git a/platform-mc/numeric_sensor.cpp b/platform-mc/numeric_sensor.cpp
-index f6cb156..4445ed2 100644
+index 0181251..48f57f0 100644
 --- a/platform-mc/numeric_sensor.cpp
 +++ b/platform-mc/numeric_sensor.cpp
-@@ -174,7 +174,7 @@ bool NumericSensor::setSensorUnit(uint8_t baseUnit)
+@@ -143,7 +143,7 @@ bool NumericSensor::setSensorUnit(uint8_t baseUnit)
              break;
          case PLDM_SENSOR_UNIT_BITS:
              sensorNameSpace = "/xyz/openbmc_project/metric/bytes/";

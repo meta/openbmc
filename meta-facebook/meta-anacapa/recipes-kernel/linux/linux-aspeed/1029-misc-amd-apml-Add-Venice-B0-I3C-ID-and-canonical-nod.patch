@@ -1,4 +1,4 @@
-From bedea77bc7cd27491418bc1a2b9a149fafc12871 Mon Sep 17 00:00:00 2001
+From 40da36b655aeef802a619471a9c7507ab3e361db Mon Sep 17 00:00:00 2001
 From: Sean Lee <Sean.Lee@amd.com>
 Date: Mon, 19 Oct 2026 11:23:43 +0800
 Subject: [PATCH] misc: amd-apml: Add Venice B0 I3C ID and canonical node

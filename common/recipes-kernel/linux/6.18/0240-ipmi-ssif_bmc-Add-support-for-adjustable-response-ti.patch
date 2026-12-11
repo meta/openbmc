@@ -1,4 +1,4 @@
-From e6bd9c39cb416dc31324b54f07f8206a169a2f9b Mon Sep 17 00:00:00 2001
+From 946bc94709c37add6e596564ad643d6ad4a27659 Mon Sep 17 00:00:00 2001
 From: Potin Lai <potin.lai.pt@gmail.com>
 Date: Mon, 3 Feb 2025 20:46:01 +0800
 Subject: [PATCH] ipmi: ssif_bmc: Add support for adjustable response timeout

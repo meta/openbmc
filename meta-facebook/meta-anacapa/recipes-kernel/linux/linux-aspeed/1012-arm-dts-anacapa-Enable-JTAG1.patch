@@ -1,4 +1,4 @@
-From 3150f3da0e044afda3e3cdd5f01755d5b70729c2 Mon Sep 17 00:00:00 2001
+From 634f398f47d36cf440fa4847436a4515b6852d06 Mon Sep 17 00:00:00 2001
 From: Akshay Gupta <Akshay.Gupta@amd.com>
 Date: Tue, 7 Apr 2026 12:09:32 +0530
 Subject: [PATCH] arm: dts: anacapa: Enable JTAG1
@@ -12,7 +12,7 @@ Signed-off-by: Akshay Gupta <Akshay.Gupta@amd.com>
  2 files changed, 10 insertions(+)
 
 diff --git a/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-anacapa-evt1.dts b/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-anacapa-evt1.dts
-index 19a8ae2f2886..c3987ca8058a 100644
+index 8c87f53cc553..a2813a84821e 100644
 --- a/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-anacapa-evt1.dts
 +++ b/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-anacapa-evt1.dts
 @@ -316,6 +316,11 @@ &gpio1 {

@@ -1,4 +1,4 @@
-From cddb6e262b2d66d27fd38c90efa5015be9789387 Mon Sep 17 00:00:00 2001
+From 16e80d6e9928bd9ff14f0a3f22cdac4f3d484f33 Mon Sep 17 00:00:00 2001
 From: Andy Chung <Andy.Chung@amd.com>
 Date: Fri, 27 Mar 2026 13:56:07 +0800
 Subject: [PATCH] Enable NIC MCTP over I2C

@@ -1,4 +1,4 @@
-From 1458150c9169e32423ca8830ff146eb7af75a280 Mon Sep 17 00:00:00 2001
+From 98311b7d8af254bf0194c1d2495ecef75a75322b Mon Sep 17 00:00:00 2001
 From: Chau Ly <chaul@amperecomputing.com>
 Date: Thu, 26 Jun 2025 04:03:02 +0000
 Subject: [PATCH] platform-mc: Create File Descriptor class
@@ -58,9 +58,9 @@ Signed-off-by: Chau Ly <chaul@amperecomputing.com>
  platform-mc/test/platform_manager_test.cpp |  10 +-
  platform-mc/test/sensor_manager_test.cpp   |   3 +-
  platform-mc/test/terminus_manager_test.cpp |   2 +-
- platform-mc/test/terminus_test.cpp         |  63 ++-
+ platform-mc/test/terminus_test.cpp         |  89 ++--
  pldmd/pldmd.cpp                            |   3 +
- 14 files changed, 798 insertions(+), 37 deletions(-)
+ 14 files changed, 809 insertions(+), 52 deletions(-)
  create mode 100644 platform-mc/file_descriptor.cpp
  create mode 100644 platform-mc/file_descriptor.hpp
 
@@ -85,7 +85,7 @@ index f948bd9..fa78852 100644
  enum class FileClassification : uint8_t
  {
 diff --git a/meson.build b/meson.build
-index af9e2a9..01e2d4c 100644
+index bd1d58b..2e187ab 100644
 --- a/meson.build
 +++ b/meson.build
 @@ -325,6 +325,7 @@ executable(
@@ -808,7 +808,7 @@ index 0000000..161d55b
 +} // namespace platform_mc
 +} // namespace pldm
 diff --git a/platform-mc/terminus.cpp b/platform-mc/terminus.cpp
-index e154d3c..e6e05f0 100644
+index 80b040f..d4922f7 100644
 --- a/platform-mc/terminus.cpp
 +++ b/platform-mc/terminus.cpp
 @@ -21,10 +21,12 @@ static const std::regex objPathAntiPattern("[^a-zA-Z0-9_/]+");
@@ -826,7 +826,7 @@ index e154d3c..e6e05f0 100644
  {}
  
  bool Terminus::doesSupportType(uint8_t type)
-@@ -1210,8 +1212,21 @@ void Terminus::buildFileHierarchy()
+@@ -1221,8 +1223,21 @@ void Terminus::buildFileHierarchy()
              continue;
          }
  
@@ -1035,7 +1035,7 @@ index dd333b3..b6a2891 100644
  
      auto mappedTid1 = terminusManager.mapTid(mctpInfo);
 diff --git a/platform-mc/test/terminus_test.cpp b/platform-mc/test/terminus_test.cpp
-index 5ab3957..2027bad 100644
+index 5ab3957..e1f7ba2 100644
 --- a/platform-mc/test/terminus_test.cpp
 +++ b/platform-mc/test/terminus_test.cpp
 @@ -1,24 +1,49 @@
@@ -1063,9 +1063,7 @@ index 5ab3957..2027bad 100644
 +using namespace ::testing;
 +
 +class TerminusTest : public testing::Test
- {
--    auto event = sdeventplus::Event::get_default();
--    auto t1 = pldm::platform_mc::Terminus(1, 1 << PLDM_BASE, event);
++{
 +  protected:
 +    TerminusTest() :
 +        event(sdeventplus::Event::get_default()), instanceIdDb(),
@@ -1083,7 +1081,9 @@ index 5ab3957..2027bad 100644
 +};
 +
 +TEST_F(TerminusTest, supportedTypeTest)
-+{
+ {
+-    auto event = sdeventplus::Event::get_default();
+-    auto t1 = pldm::platform_mc::Terminus(1, 1 << PLDM_BASE, event);
 +    auto t1 = pldm::platform_mc::Terminus(1, 1 << PLDM_BASE, event,
 +                                          mockTerminusManager);
      auto t2 = pldm::platform_mc::Terminus(
@@ -1155,7 +1155,89 @@ index 5ab3957..2027bad 100644
  {
      auto& bus = pldm::utils::DBusHandler::getBus();
      std::string basePath = "/xyz/openbmc_project/inventory/test/";
-@@ -583,11 +605,10 @@ TEST(TerminusTest, fruDecoratorsCreationFailureRemovesCreatedTest)
+@@ -432,22 +454,20 @@ std::vector<uint8_t> buildFruRecord(
+     return record;
+ }
+ 
+-TEST(TerminusTest, fruDecoratorsNotCreatedWithoutFruDataTest)
++TEST_F(TerminusTest, fruDecoratorsNotCreatedWithoutFruDataTest)
+ {
+-    auto event = sdeventplus::Event::get_default();
+     auto t1 = pldm::platform_mc::Terminus(
+-        1, 1 << PLDM_BASE | 1 << PLDM_PLATFORM, event);
++        1, 1 << PLDM_BASE | 1 << PLDM_PLATFORM, event, mockTerminusManager);
+     t1.setTerminusName("FruTestNoData");
+ 
+     // updateInventoryWithFru() is never called for a terminus without FRU
+     EXPECT_EQ(nullptr, t1.getFruDecorators());
+ }
+ 
+-TEST(TerminusTest, fruDecoratorsNotCreatedForNonDecoratorFieldsTest)
++TEST_F(TerminusTest, fruDecoratorsNotCreatedForNonDecoratorFieldsTest)
+ {
+-    auto event = sdeventplus::Event::get_default();
+     auto t1 = pldm::platform_mc::Terminus(
+-        1, 1 << PLDM_BASE | 1 << PLDM_PLATFORM, event);
++        1, 1 << PLDM_BASE | 1 << PLDM_PLATFORM, event, mockTerminusManager);
+     t1.setTerminusName("FruTestNonDecorator");
+ 
+     // Vendor and Chassis do not map to any decorator property, and an empty
+@@ -465,11 +485,10 @@ TEST(TerminusTest, fruDecoratorsNotCreatedForNonDecoratorFieldsTest)
+     EXPECT_EQ(nullptr, decorators->getCompatible());
+ }
+ 
+-TEST(TerminusTest, fruDecoratorsCreatedOnlyForMappedFieldsTest)
++TEST_F(TerminusTest, fruDecoratorsCreatedOnlyForMappedFieldsTest)
+ {
+-    auto event = sdeventplus::Event::get_default();
+     auto t1 = pldm::platform_mc::Terminus(
+-        1, 1 << PLDM_BASE | 1 << PLDM_PLATFORM, event);
++        1, 1 << PLDM_BASE | 1 << PLDM_PLATFORM, event, mockTerminusManager);
+     t1.setTerminusName("FruTestModelOnly");
+ 
+     auto fru = buildFruRecord({{PLDM_FRU_FIELD_TYPE_MODEL, "Model1"}});
+@@ -485,7 +504,7 @@ TEST(TerminusTest, fruDecoratorsCreatedOnlyForMappedFieldsTest)
+     EXPECT_EQ(nullptr, decorators->getCompatible());
+ 
+     auto t2 = pldm::platform_mc::Terminus(
+-        2, 1 << PLDM_BASE | 1 << PLDM_PLATFORM, event);
++        2, 1 << PLDM_BASE | 1 << PLDM_PLATFORM, event, mockTerminusManager);
+     t2.setTerminusName("FruTestPnVersion");
+ 
+     fru = buildFruRecord(
+@@ -502,7 +521,7 @@ TEST(TerminusTest, fruDecoratorsCreatedOnlyForMappedFieldsTest)
+     EXPECT_EQ(nullptr, decorators->getCompatible());
+ 
+     auto t3 = pldm::platform_mc::Terminus(
+-        3, 1 << PLDM_BASE | 1 << PLDM_PLATFORM, event);
++        3, 1 << PLDM_BASE | 1 << PLDM_PLATFORM, event, mockTerminusManager);
+     t3.setTerminusName("FruTestTagName");
+ 
+     fru = buildFruRecord({{PLDM_FRU_FIELD_TYPE_ASSET_TAG, "Tag3"},
+@@ -520,11 +539,10 @@ TEST(TerminusTest, fruDecoratorsCreatedOnlyForMappedFieldsTest)
+     EXPECT_EQ(nullptr, decorators->getRevision());
+ }
+ 
+-TEST(TerminusTest, fruDecoratorsCreatedForAllMappedFieldsTest)
++TEST_F(TerminusTest, fruDecoratorsCreatedForAllMappedFieldsTest)
+ {
+-    auto event = sdeventplus::Event::get_default();
+     auto t1 = pldm::platform_mc::Terminus(
+-        1, 1 << PLDM_BASE | 1 << PLDM_PLATFORM, event);
++        1, 1 << PLDM_BASE | 1 << PLDM_PLATFORM, event, mockTerminusManager);
+     t1.setTerminusName("FruTestAllFields");
+ 
+     auto fru = buildFruRecord(
+@@ -553,7 +571,7 @@ TEST(TerminusTest, fruDecoratorsCreatedForAllMappedFieldsTest)
+               decorators->getCompatible()->names());
+ }
+ 
+-TEST(TerminusTest, fruDecoratorsCreationFailureRemovesCreatedTest)
++TEST_F(TerminusTest, fruDecoratorsCreationFailureRemovesCreatedTest)
+ {
+     auto& bus = pldm::utils::DBusHandler::getBus();
+     std::string path = "/xyz/openbmc_project/inventory/test/fru_conflict";
+@@ -583,11 +601,10 @@ TEST(TerminusTest, fruDecoratorsCreationFailureRemovesCreatedTest)
      EXPECT_EQ("B1", first.getRevision()->version());
  }
  
@@ -1169,7 +1251,7 @@ index 5ab3957..2027bad 100644
      std::vector<uint8_t> pdr1{
          0x1, 0x0, 0x0,
          0x0,                             // record handle
-@@ -617,4 +638,4 @@ TEST(TerminusTest, parsePDRTestNoSensorPDR)
+@@ -617,4 +634,4 @@ TEST(TerminusTest, parsePDRTestNoSensorPDR)
  
      auto sensorAuxNames = t1.getSensorAuxiliaryNames(1);
      EXPECT_EQ(nullptr, sensorAuxNames);

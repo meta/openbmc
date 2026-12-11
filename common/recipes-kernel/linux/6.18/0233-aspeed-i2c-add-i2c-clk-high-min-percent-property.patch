@@ -1,4 +1,4 @@
-From 4b3f31a9210564cfef169249668853ea32a4d81f Mon Sep 17 00:00:00 2001
+From f503529d538de2d3ec303092aeb15c96b91bf99c Mon Sep 17 00:00:00 2001
 From: Kyle Hsieh <Kyle.Hsieh@quantatw.com>
 Date: Tue, 26 May 2026 10:01:20 +0800
 Subject: [PATCH] aspeed: i2c: add i2c-clk-high-min-percent property
@@ -25,7 +25,7 @@ Signed-off-by: Kyle Hsieh <Kyle.Hsieh@quantatw.com>
  1 file changed, 71 insertions(+), 24 deletions(-)
 
 diff --git a/drivers/i2c/busses/i2c-ast2600.c b/drivers/i2c/busses/i2c-ast2600.c
-index cfdeaa1ebe6f..0c93ff611f5e 100644
+index 5f3d927bf839..fb8c6bc86b32 100644
 --- a/drivers/i2c/busses/i2c-ast2600.c
 +++ b/drivers/i2c/busses/i2c-ast2600.c
 @@ -352,6 +352,7 @@ struct ast2600_i2c_bus {
@@ -188,5 +188,5 @@ index cfdeaa1ebe6f..0c93ff611f5e 100644
  	i2c_bus->adap.owner = THIS_MODULE;
  	i2c_bus->adap.algo = &i2c_ast2600_algorithm;
 -- 
-2.53.0-Meta
+2.53.1-Meta
 

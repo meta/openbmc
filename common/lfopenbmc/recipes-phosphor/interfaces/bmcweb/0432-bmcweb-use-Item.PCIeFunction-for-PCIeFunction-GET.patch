@@ -1,4 +1,4 @@
-From 81c6a4b290974c117c40fff9a3514f10dabf1dea Mon Sep 17 00:00:00 2001
+From 3abdefd873f2544aa248af03c3b6299c0f90e3bf Mon Sep 17 00:00:00 2001
 From: Ender Hsieh <andhsieh@nvidia.com>
 Date: Mon, 9 Mar 2026 17:43:09 +0900
 Subject: [PATCH] bmcweb: use Item.PCIeFunction for PCIeFunction GET
@@ -101,7 +101,7 @@ Signed-off-by: Ender Hsieh <andhsieh@nvidia.com>
  create mode 100644 test/redfish-core/include/utils/pcie_util_test.cpp
 
 diff --git a/docs/Redfish.md b/docs/Redfish.md
-index add5872..6a2bd4b 100644
+index add58725..6a2bd4b5 100644
 --- a/docs/Redfish.md
 +++ b/docs/Redfish.md
 @@ -1151,6 +1151,28 @@ functions the same like the default implementation under the System resource.
@@ -134,7 +134,7 @@ index add5872..6a2bd4b 100644
  
  #### ProcessorCollection
 diff --git a/redfish-core/include/utils/pcie_util.hpp b/redfish-core/include/utils/pcie_util.hpp
-index c13ade7..c519822 100644
+index c13ade74..c519822d 100644
 --- a/redfish-core/include/utils/pcie_util.hpp
 +++ b/redfish-core/include/utils/pcie_util.hpp
 @@ -6,6 +6,7 @@
@@ -325,7 +325,7 @@ index c13ade7..c519822 100644
      const std::string& slotType)
  {
 diff --git a/redfish-core/lib/pcie.hpp b/redfish-core/lib/pcie.hpp
-index df12065..d408c79 100644
+index df12065e..d408c79a 100644
 --- a/redfish-core/lib/pcie.hpp
 +++ b/redfish-core/lib/pcie.hpp
 @@ -35,7 +35,6 @@
@@ -800,7 +800,7 @@ index df12065..d408c79 100644
  
  inline void requestRoutesSystemPCIeFunction(App& app)
 diff --git a/test/meson.build b/test/meson.build
-index 79c5e51..44b01a3 100644
+index 79c5e51b..44b01a30 100644
 --- a/test/meson.build
 +++ b/test/meson.build
 @@ -50,6 +50,7 @@ srcfiles_unittest = files(
@@ -813,7 +813,7 @@ index 79c5e51..44b01a3 100644
      'redfish-core/include/utils/sensor_utils_test.cpp',
 diff --git a/test/redfish-core/include/utils/pcie_util_test.cpp b/test/redfish-core/include/utils/pcie_util_test.cpp
 new file mode 100644
-index 0000000..1a33ee6
+index 00000000..1a33ee6c
 --- /dev/null
 +++ b/test/redfish-core/include/utils/pcie_util_test.cpp
 @@ -0,0 +1,163 @@
@@ -981,5 +981,5 @@ index 0000000..1a33ee6
 +} // namespace
 +} // namespace redfish::pcie_util
 -- 
-2.34.1
+2.53.1-Meta
 

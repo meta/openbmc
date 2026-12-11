@@ -1,4 +1,4 @@
-From 97b2737e15b2dd8d70c9a0bbe106dcd38e6c9b18 Mon Sep 17 00:00:00 2001
+From 189da65c8b998b8ec718466cb1e67db7ce94b82f Mon Sep 17 00:00:00 2001
 From: Eric Yang <eric.yang.wiwynn@gmail.com>
 Date: Thu, 6 Mar 2025 17:40:53 +0800
 Subject: [PATCH] platform-mc: Add option for discovering FRU data
@@ -18,7 +18,7 @@ Upstream-Status: Pending
  4 files changed, 59 insertions(+), 3 deletions(-)
 
 diff --git a/meson.build b/meson.build
-index 5b70d14..8835d22 100644
+index 6a71302..defe702 100644
 --- a/meson.build
 +++ b/meson.build
 @@ -119,6 +119,10 @@ elif get_option('transport-implementation') == 'af-mctp'
@@ -140,7 +140,7 @@ index c5ef1c3..cd649ba 100644
  
  } // namespace platform_mc
 diff --git a/platform-mc/terminus.cpp b/platform-mc/terminus.cpp
-index 6c766ea..2dc6ec3 100644
+index 37b876d..b930c5c 100644
 --- a/platform-mc/terminus.cpp
 +++ b/platform-mc/terminus.cpp
 @@ -131,7 +131,8 @@ EntityInstance Terminus::findTerminusEntityInstanceIdx()
@@ -169,7 +169,7 @@ index 6c766ea..2dc6ec3 100644
          return true;
      }
      catch (const sdbusplus::exception_t& e)
-@@ -674,8 +682,8 @@ std::shared_ptr<NumericSensor> Terminus::getSensorObject(SensorID id)
+@@ -685,8 +693,8 @@ std::shared_ptr<NumericSensor> Terminus::getSensorObject(SensorID id)
   *  @param[in] p - pointer to each record of FRU record table
   *  @param[in] tableSize - FRU table size
   */
@@ -180,7 +180,7 @@ index 6c766ea..2dc6ec3 100644
  {
      auto offset = p - table;
      return (tableSize - offset) < sizeof(struct pldm_fru_record_data_format);
-@@ -684,6 +692,7 @@ static bool isTableEnd(const uint8_t* table, const uint8_t* p,
+@@ -695,6 +703,7 @@ static bool isTableEnd(const uint8_t* table, const uint8_t* p,
  void Terminus::updateInventoryWithFru(const uint8_t* fruData,
                                        const size_t fruLen)
  {
@@ -188,7 +188,7 @@ index 6c766ea..2dc6ec3 100644
      auto tmp = getTerminusName();
      if (!tmp || tmp.value().empty())
      {
-@@ -802,6 +811,10 @@ void Terminus::updateInventoryWithFru(const uint8_t* fruData,
+@@ -813,6 +822,10 @@ void Terminus::updateInventoryWithFru(const uint8_t* fruData,
              ptr += sizeof(pldm_fru_record_tlv) - 1 + tlv->length;
          }
      }
@@ -200,5 +200,5 @@ index 6c766ea..2dc6ec3 100644
  
  std::vector<std::string> Terminus::getSensorNames(const SensorID& sensorId)
 -- 
-2.53.0-Meta
+2.53.1-Meta
 

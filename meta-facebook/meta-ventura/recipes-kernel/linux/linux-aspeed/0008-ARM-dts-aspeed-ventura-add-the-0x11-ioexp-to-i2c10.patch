@@ -1,4 +1,4 @@
-From 54895ab3cddd8596b9b5b321db5e0b7cee457382 Mon Sep 17 00:00:00 2001
+From 55f166f1ca244935390717e5f9d247bc6ab6e11c Mon Sep 17 00:00:00 2001
 From: "P.K. Lee" <pkleequanta@gmail.com>
 Date: Thu, 26 Feb 2026 14:28:06 +0800
 Subject: [PATCH] ARM: dts: aspeed: ventura: add the 0x11 ioexp to i2c10
@@ -16,8 +16,8 @@ Verified to function correctly on the Ventura platform.
 
 Signed-off-by: P.K. Lee <pkleequanta@gmail.com>
 ---
- .../aspeed/aspeed-bmc-facebook-ventura.dts    | 456 +++++++++---------
- 1 file changed, 235 insertions(+), 221 deletions(-)
+ .../aspeed/aspeed-bmc-facebook-ventura.dts    | 448 +++++++++---------
+ 1 file changed, 231 insertions(+), 217 deletions(-)
 
 diff --git a/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-ventura.dts b/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-ventura.dts
 index 6d38a452b4a8..cc380ccb6b05 100644
@@ -32,33 +32,44 @@ index 6d38a452b4a8..cc380ccb6b05 100644
  		};
  
  		led-24 {
-@@ -659,56 +659,6 @@ tpm@0 {
+@@ -659,6 +659,33 @@ tpm@0 {
  	};
  };
  
--&fmc {
--	status = "okay";
--	flash@0 {
--		compatible = "jedec,spi-nor";
--		reg = <0>;
--		status = "okay";
--		m25p,fast-read;
--		label = "bmc";
--		spi-max-frequency = <50000000>;
--		spi-rx-bus-width = <2>;
--#include "openbmc-flash-layout-128.dtsi"
--	};
--	flash@1 {
--		compatible = "jedec,spi-nor";
--		reg = <1>;
--		status = "okay";
--		m25p,fast-read;
--		label = "alt-bmc";
--		spi-max-frequency = <50000000>;
--		spi-rx-bus-width = <2>;
--	};
--};
--
++&adc0 {
++	vref-supply = <&p1v8_bmc_aux>;
++	status = "okay";
++
++	pinctrl-names = "default";
++	pinctrl-0 = <&pinctrl_adc0_default &pinctrl_adc1_default
++		&pinctrl_adc2_default &pinctrl_adc3_default
++		&pinctrl_adc4_default &pinctrl_adc5_default
++		&pinctrl_adc6_default &pinctrl_adc7_default>;
++};
++
++&adc1 {
++	vref-supply = <&p2v5_bmc_aux>;
++	status = "okay";
++
++	pinctrl-names = "default";
++	pinctrl-0 = <&pinctrl_adc10_default>;
++};
++
++&ehci0 {
++	status = "okay";
++};
++
++&ehci1 {
++	status = "okay";
++};
++
+ &fmc {
+ 	status = "okay";
+ 	flash@0 {
+@@ -682,52 +709,6 @@ flash@1 {
+ 	};
+ };
+ 
 -&mdio0 {
 -	status = "okay";
 -};
@@ -86,44 +97,25 @@ index 6d38a452b4a8..cc380ccb6b05 100644
 -	status = "okay";
 -};
 -
- &adc0 {
- 	vref-supply = <&p1v8_bmc_aux>;
- 	status = "okay";
-@@ -728,6 +678,37 @@ &adc1 {
- 	pinctrl-0 = <&pinctrl_adc10_default>;
- };
- 
-+&ehci0 {
-+	status = "okay";
-+};
-+
-+&ehci1 {
-+	status = "okay";
-+};
-+
-+&fmc {
-+	status = "okay";
-+	flash@0 {
-+		compatible = "jedec,spi-nor";
-+		reg = <0>;
-+		status = "okay";
-+		m25p,fast-read;
-+		label = "bmc";
-+		spi-max-frequency = <50000000>;
-+		spi-rx-bus-width = <2>;
-+#include "openbmc-flash-layout-128.dtsi"
-+	};
-+	flash@1 {
-+		compatible = "jedec,spi-nor";
-+		reg = <1>;
-+		status = "okay";
-+		m25p,fast-read;
-+		label = "alt-bmc";
-+		spi-max-frequency = <50000000>;
-+		spi-rx-bus-width = <2>;
-+	};
-+};
-+
+-&adc0 {
+-	vref-supply = <&p1v8_bmc_aux>;
+-	status = "okay";
+-
+-	pinctrl-names = "default";
+-	pinctrl-0 = <&pinctrl_adc0_default &pinctrl_adc1_default
+-		&pinctrl_adc2_default &pinctrl_adc3_default
+-		&pinctrl_adc4_default &pinctrl_adc5_default
+-		&pinctrl_adc6_default &pinctrl_adc7_default>;
+-};
+-
+-&adc1 {
+-	vref-supply = <&p2v5_bmc_aux>;
+-	status = "okay";
+-
+-	pinctrl-names = "default";
+-	pinctrl-0 = <&pinctrl_adc10_default>;
+-};
+-
  &gpio0 {
  	gpio-line-names =
  	/*A0-A7*/	"","","","","","","","",
@@ -533,5 +525,5 @@ index 6d38a452b4a8..cc380ccb6b05 100644
 +	aspeed,ext-pulse-duration = <256>;
 +};
 -- 
-2.53.0-Meta
+2.53.1-Meta
 

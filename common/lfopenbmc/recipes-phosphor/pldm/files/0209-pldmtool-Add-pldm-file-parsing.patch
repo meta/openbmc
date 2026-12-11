@@ -1,4 +1,4 @@
-From e78ef1524b6aa3b59b6710f2c17839f94a0a61ba Mon Sep 17 00:00:00 2001
+From 994f351d62cf924c6481cb7c49b9e6992bdde067 Mon Sep 17 00:00:00 2001
 From: Vishnunithyasoundhar S <vishnunithyasoundhar.s@intel.com>
 Date: Fri, 12 Jun 2026 12:41:23 +0530
 Subject: [PATCH] pldmtool: Add pldm file parsing
@@ -438,7 +438,7 @@ index 0000000..9376896
 +
 +} // namespace pldmtool
 diff --git a/pldmtool/pldmtool.cpp b/pldmtool/pldmtool.cpp
-index d230eaa..5242a07 100644
+index 50834c8..1d777a2 100644
 --- a/pldmtool/pldmtool.cpp
 +++ b/pldmtool/pldmtool.cpp
 @@ -1,6 +1,7 @@
@@ -449,7 +449,7 @@ index d230eaa..5242a07 100644
  #include "pldm_fru_cmd.hpp"
  #include "pldm_fw_update_cmd.hpp"
  #include "pldm_platform_cmd.hpp"
-@@ -74,6 +75,7 @@ int main(int argc, char** argv)
+@@ -78,6 +79,7 @@ int main(int argc, char** argv)
      pldmtool::platform::registerCommand(app);
      pldmtool::fru::registerCommand(app);
      pldmtool::fw_update::registerCommand(app);
@@ -458,5 +458,5 @@ index d230eaa..5242a07 100644
  #ifdef OEM_IBM
      pldmtool::oem_ibm::registerCommand(app);
 -- 
-2.53.0-Meta
+2.53.1-Meta
 

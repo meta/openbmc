@@ -1,4 +1,4 @@
-From 5c77aae76882d63a2b9abd804275975c13709817 Mon Sep 17 00:00:00 2001
+From 25b385859dfd78bf4159482d2fc4e033262a8b76 Mon Sep 17 00:00:00 2001
 From: Yang Chen <yang.chen@quantatw.com>
 Date: Fri, 22 Aug 2025 17:26:59 +0800
 Subject: [PATCH] ARM: dts: aspeed: Ventura: Enable i2c slave timeout
@@ -11,10 +11,10 @@ I2C transactions, such as those occurring during MMC reboot.
  1 file changed, 1 insertion(+), 1 deletion(-)
 
 diff --git a/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-ventura.dts b/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-ventura.dts
-index 72076cf2f635..ecf1420f2bd5 100644
+index 8079abbbbc0b..6d38a452b4a8 100644
 --- a/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-ventura.dts
 +++ b/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-ventura.dts
-@@ -1394,7 +1394,7 @@ &i2c7 {
+@@ -1400,7 +1400,7 @@ &i2c7 {
  	status = "okay";
  	bus-frequency = <100000>;
  	multi-master;
@@ -24,5 +24,5 @@ index 72076cf2f635..ecf1420f2bd5 100644
  	//USB Debug Connector
  	ipmb@10 {
 -- 
-2.53.0-Meta
+2.53.1-Meta
 

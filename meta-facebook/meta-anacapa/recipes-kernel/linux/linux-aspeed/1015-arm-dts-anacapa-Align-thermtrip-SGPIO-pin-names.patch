@@ -1,4 +1,4 @@
-From 9cda24298db1ec7edfa2b80dfa5c333e7c570a0f Mon Sep 17 00:00:00 2001
+From dd2886071af2271ad6ecbff04334379597b3844a Mon Sep 17 00:00:00 2001
 From: Rex Fu <Rex.Fu@amd.com>
 Date: Fri, 26 Jun 2026 16:30:20 +0800
 Subject: [PATCH] arm: dts: anacapa: Align thermtrip SGPIO pin names

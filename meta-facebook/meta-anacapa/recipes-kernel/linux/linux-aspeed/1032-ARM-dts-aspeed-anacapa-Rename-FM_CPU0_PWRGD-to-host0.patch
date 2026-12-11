@@ -1,4 +1,4 @@
-From 1a2441ac18a3effaad4092bc34b0655935571340 Mon Sep 17 00:00:00 2001
+From a9b9fb864cf78712b8175e9f314fb515b7e717b7 Mon Sep 17 00:00:00 2001
 From: Colin Huang <colin.huang2@amd.com>
 Date: Thu, 29 Oct 2026 13:20:52 +0800
 Subject: [PATCH] ARM: dts: aspeed: anacapa: Rename FM_CPU0_PWRGD to

@@ -1,4 +1,4 @@
-From 4099597e39104db95ecbecf6173239d489d64a60 Mon Sep 17 00:00:00 2001
+From 3394a3789d7a72e7d2656335b1ddf5a77385d293 Mon Sep 17 00:00:00 2001
 From: Potin Lai <potin.lai@quantatw.com>
 Date: Wed, 1 Jul 2026 13:47:12 +0800
 Subject: [PATCH] nvidia-gpu: add option to disable PCIe device support
@@ -42,10 +42,10 @@ index b40be7d..6494292 100644
  subdir('service_files')
  subdir('src')
 diff --git a/meson.options b/meson.options
-index 0718209..6dfb444 100644
+index d54d1ef..0d33c93 100644
 --- a/meson.options
 +++ b/meson.options
-@@ -70,6 +70,12 @@ option(
+@@ -76,6 +76,12 @@ option(
      value: 'enabled',
      description: 'Enable GPU sensor.',
  )

@@ -1,4 +1,4 @@
-From 5f51ab0c828cd3fde8c78dc7f01894bbfb81746f Mon Sep 17 00:00:00 2001
+From 40c8e4f346f0f0a88e9201abb617d41f7711d43f Mon Sep 17 00:00:00 2001
 From: Colin Huang <colin.huang2@amd.com>
 Date: Tue, 7 Apr 2026 21:44:04 +0800
 Subject: [PATCH] dt-bindings: arm: aspeed: add Anacapa EVT1 EVT2 board
@@ -13,7 +13,7 @@ Signed-off-by: Colin Huang <colin.huang2@amd.com>
  1 file changed, 2 insertions(+)
 
 diff --git a/Documentation/devicetree/bindings/arm/aspeed/aspeed.yaml b/Documentation/devicetree/bindings/arm/aspeed/aspeed.yaml
-index 9ac4a7a8ede0..d6406e0f3a03 100644
+index 0c53ed2bf420..3355bee7969c 100644
 --- a/Documentation/devicetree/bindings/arm/aspeed/aspeed.yaml
 +++ b/Documentation/devicetree/bindings/arm/aspeed/aspeed.yaml
 @@ -86,6 +86,8 @@ properties:

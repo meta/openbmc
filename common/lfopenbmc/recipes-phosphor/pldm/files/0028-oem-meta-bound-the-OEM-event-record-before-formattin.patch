@@ -1,4 +1,4 @@
-From a174e90fbb3ef8e232613a49deefdb4e583a274c Mon Sep 17 00:00:00 2001
+From ee290591641f3d15f2e974e53be7f93cc8a99b4e Mon Sep 17 00:00:00 2001
 From: Pete O_o <pmb@meta.com>
 Date: Tue, 8 Sep 2026 15:47:56 -0700
 Subject: [PATCH] oem-meta: bound the OEM event record before formatting it
@@ -31,10 +31,10 @@ Signed-off-by: Pete O_o <pmb@meta.com>
  1 file changed, 27 insertions(+), 1 deletion(-)
 
 diff --git a/oem/meta/event/oem_event_manager.cpp b/oem/meta/event/oem_event_manager.cpp
-index 24f9846..e4b92fd 100644
+index 42f41ab..ffaec53 100644
 --- a/oem/meta/event/oem_event_manager.cpp
 +++ b/oem/meta/event/oem_event_manager.cpp
-@@ -35,6 +35,13 @@ std::map<std::tuple<pldm_tid_t, uint8_t, uint8_t>,
+@@ -38,6 +38,13 @@ std::map<std::tuple<pldm_tid_t, uint8_t, uint8_t>,
           std::pair<uint32_t, std::chrono::steady_clock::time_point>>
      receivedEventMsgTimeStamp;
  
@@ -48,7 +48,7 @@ index 24f9846..e4b92fd 100644
  int OemEventManager::processOemMetaEvent(
      pldm_tid_t tid, const uint8_t* eventData, size_t eventDataSize) const
  {
-@@ -74,7 +81,7 @@ int OemEventManager::processOemMetaEvent(
+@@ -77,7 +84,7 @@ int OemEventManager::processOemMetaEvent(
      std::string rawLog = [eventData, eventDataSize]() {
          std::stringstream stream;
          stream << std::hex << std::uppercase << std::setfill('0');
@@ -57,7 +57,7 @@ index 24f9846..e4b92fd 100644
          {
              stream << std::setw(2) << static_cast<int>(eventData[i]);
          }
-@@ -95,9 +102,28 @@ int OemEventManager::handleOemEvent(
+@@ -98,9 +105,28 @@ int OemEventManager::handleOemEvent(
      const pldm_msg* request, size_t payloadLength, uint8_t /* formatVersion */,
      pldm_tid_t tid, size_t eventDataOffset) const
  {
@@ -87,5 +87,5 @@ index 24f9846..e4b92fd 100644
      {
          lg2::error("Receive OEM Meta event from not Meta specific device");
 -- 
-2.56.1
+2.53.1-Meta
 

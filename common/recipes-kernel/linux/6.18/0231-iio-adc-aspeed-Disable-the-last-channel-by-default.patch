@@ -1,4 +1,4 @@
-From 1c8d2bbf6034cd68984013b1b6dfd47069bf83c7 Mon Sep 17 00:00:00 2001
+From 42232a75cbd72a7c3ce9326c82ad2a4ca3854ce5 Mon Sep 17 00:00:00 2001
 From: Billy Tsai <billy_tsai@aspeedtech.com>
 Date: Tue, 7 Jan 2025 13:35:34 +0800
 Subject: [PATCH] iio: adc: aspeed: Disable the last channel by default
@@ -18,10 +18,10 @@ Change-Id: Ic7bf980bdbabf4cc749c1f2a1231aaf61ad54933
  1 file changed, 15 insertions(+), 30 deletions(-)
 
 diff --git a/drivers/iio/adc/aspeed_adc.c b/drivers/iio/adc/aspeed_adc.c
-index c7a45af6a770..34a24d84e4b4 100644
+index 87cffbf8941c..d6fa5a877422 100644
 --- a/drivers/iio/adc/aspeed_adc.c
 +++ b/drivers/iio/adc/aspeed_adc.c
-@@ -301,48 +301,33 @@ static int aspeed_adc_read_raw(struct iio_dev *indio_dev,
+@@ -319,48 +319,33 @@ static int aspeed_adc_read_raw(struct iio_dev *indio_dev,
  			       int *val, int *val2, long mask)
  {
  	struct aspeed_adc_data *data = iio_priv(indio_dev);

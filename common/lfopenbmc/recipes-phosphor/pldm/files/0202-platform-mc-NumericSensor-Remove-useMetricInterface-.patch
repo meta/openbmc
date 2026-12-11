@@ -1,4 +1,4 @@
-From 12835532677b829dc08fff435cfceebbbdaaa39b Mon Sep 17 00:00:00 2001
+From 2c81eb0086a66058f2d8fd9c2ec2a93bd353a5f1 Mon Sep 17 00:00:00 2001
 From: Chau Ly <chaul@amperecomputing.com>
 Date: Wed, 25 Feb 2026 09:42:41 +0000
 Subject: [PATCH] platform-mc: NumericSensor: Remove useMetricInterface member
@@ -32,10 +32,10 @@ Signed-off-by: Chau Ly <chaul@amperecomputing.com>
  2 files changed, 76 insertions(+), 66 deletions(-)
 
 diff --git a/platform-mc/numeric_sensor.cpp b/platform-mc/numeric_sensor.cpp
-index e0a7544..81a3a33 100644
+index f678aad..6efb522 100644
 --- a/platform-mc/numeric_sensor.cpp
 +++ b/platform-mc/numeric_sensor.cpp
-@@ -114,7 +114,6 @@ inline double getRangeFieldValue(uint8_t range_field_format,
+@@ -83,7 +83,6 @@ inline double getSensorDataValue(uint8_t sensor_data_size,
  void NumericSensor::setSensorUnit(uint8_t baseUnit)
  {
      sensorUnit = SensorUnit::DegreesC;
@@ -43,7 +43,7 @@ index e0a7544..81a3a33 100644
      switch (baseUnit)
      {
          case PLDM_SENSOR_UNIT_DEGRESS_C:
-@@ -154,11 +153,11 @@ void NumericSensor::setSensorUnit(uint8_t baseUnit)
+@@ -123,11 +122,11 @@ void NumericSensor::setSensorUnit(uint8_t baseUnit)
          case PLDM_SENSOR_UNIT_ERRORS:
          case PLDM_SENSOR_UNIT_UNCORRECTABLE_ERRORS:
              sensorNameSpace = "/xyz/openbmc_project/metric/count/";
@@ -57,7 +57,7 @@ index e0a7544..81a3a33 100644
              break;
          case PLDM_SENSOR_UNIT_BITS:
              sensorNameSpace = "/xyz/openbmc_project/metric/bytes/";
-@@ -184,11 +183,32 @@ NumericSensor::NumericSensor(const pldm_tid_t tid, const bool sensorDisabled,
+@@ -153,11 +152,32 @@ NumericSensor::NumericSensor(const pldm_tid_t tid, const bool sensorDisabled,
          throw sdbusplus::xyz::openbmc_project::Common::Error::InvalidArgument();
      }
  
@@ -93,8 +93,8 @@ index e0a7544..81a3a33 100644
      path = sensorNameSpace + sensorName;
      try
      {
-@@ -292,21 +312,6 @@ NumericSensor::NumericSensor(const pldm_tid_t tid, const bool sensorDisabled,
-         fatalLow = getRangeFieldValue(pdr->range_field_format, pdr->fatal_low);
+@@ -262,21 +282,6 @@ NumericSensor::NumericSensor(const pldm_tid_t tid, const bool sensorDisabled,
+             utils::getRangeFieldValue(pdr->range_field_format, pdr->fatal_low);
      }
  
 -    resolution = pdr->resolution;
@@ -115,7 +115,7 @@ index e0a7544..81a3a33 100644
      if (!useMetricInterface)
      {
          try
-@@ -323,7 +328,7 @@ NumericSensor::NumericSensor(const pldm_tid_t tid, const bool sensorDisabled,
+@@ -293,7 +298,7 @@ NumericSensor::NumericSensor(const pldm_tid_t tid, const bool sensorDisabled,
          }
          valueIntf->maxValue(unitModifier(conversionFormula(maxValue)));
          valueIntf->minValue(unitModifier(conversionFormula(minValue)));
@@ -124,7 +124,7 @@ index e0a7544..81a3a33 100644
          valueIntf->value(std::numeric_limits<double>::quiet_NaN());
      }
      else
-@@ -342,7 +347,7 @@ NumericSensor::NumericSensor(const pldm_tid_t tid, const bool sensorDisabled,
+@@ -312,7 +317,7 @@ NumericSensor::NumericSensor(const pldm_tid_t tid, const bool sensorDisabled,
          }
          metricIntf->maxValue(unitModifier(conversionFormula(maxValue)));
          metricIntf->minValue(unitModifier(conversionFormula(minValue)));
@@ -133,7 +133,7 @@ index e0a7544..81a3a33 100644
          metricIntf->value(std::numeric_limits<double>::quiet_NaN());
      }
  
-@@ -451,11 +456,29 @@ NumericSensor::NumericSensor(
+@@ -421,11 +426,29 @@ NumericSensor::NumericSensor(
          throw sdbusplus::xyz::openbmc_project::Common::Error::InvalidArgument();
      }
  
@@ -166,7 +166,7 @@ index e0a7544..81a3a33 100644
      path = sensorNameSpace + sensorName;
      try
      {
-@@ -548,18 +571,6 @@ NumericSensor::NumericSensor(
+@@ -518,18 +541,6 @@ NumericSensor::NumericSensor(
          fatalLow = pdr->fatal_low;
      }
  
@@ -185,7 +185,7 @@ index e0a7544..81a3a33 100644
      if (!useMetricInterface)
      {
          try
-@@ -576,7 +587,7 @@ NumericSensor::NumericSensor(
+@@ -546,7 +557,7 @@ NumericSensor::NumericSensor(
          }
          valueIntf->maxValue(unitModifier(conversionFormula(maxValue)));
          valueIntf->minValue(unitModifier(conversionFormula(minValue)));
@@ -194,7 +194,7 @@ index e0a7544..81a3a33 100644
          valueIntf->value(std::numeric_limits<double>::quiet_NaN());
      }
      else
-@@ -595,7 +606,7 @@ NumericSensor::NumericSensor(
+@@ -565,7 +576,7 @@ NumericSensor::NumericSensor(
          }
          metricIntf->maxValue(unitModifier(conversionFormula(maxValue)));
          metricIntf->minValue(unitModifier(conversionFormula(minValue)));
@@ -203,7 +203,7 @@ index e0a7544..81a3a33 100644
          metricIntf->value(std::numeric_limits<double>::quiet_NaN());
      }
  
-@@ -719,22 +730,22 @@ double NumericSensor::unitModifier(double value) const
+@@ -689,22 +700,22 @@ double NumericSensor::unitModifier(double value) const
  void NumericSensor::updateReading(bool available, bool functional, double value)
  {
      if (!availabilityIntf || !operationalStatusIntf ||
@@ -231,7 +231,7 @@ index e0a7544..81a3a33 100644
      {
          curValue = metricIntf->value();
      }
-@@ -745,7 +756,7 @@ void NumericSensor::updateReading(bool available, bool functional, double value)
+@@ -715,7 +726,7 @@ void NumericSensor::updateReading(bool available, bool functional, double value)
          newValue = unitModifier(conversionFormula(value));
          if (std::isfinite(newValue) || std::isfinite(curValue))
          {
@@ -240,7 +240,7 @@ index e0a7544..81a3a33 100644
              {
                  valueIntf->value(newValue);
                  // Refresh timestamp only when the new value is valid
-@@ -759,7 +770,7 @@ void NumericSensor::updateReading(bool available, bool functional, double value)
+@@ -729,7 +740,7 @@ void NumericSensor::updateReading(bool available, bool functional, double value)
                  }
                  updateThresholds();
              }
@@ -249,7 +249,7 @@ index e0a7544..81a3a33 100644
              {
                  metricIntf->value(newValue);
              }
-@@ -770,11 +781,11 @@ void NumericSensor::updateReading(bool available, bool functional, double value)
+@@ -740,11 +751,11 @@ void NumericSensor::updateReading(bool available, bool functional, double value)
          if (newValue != curValue &&
              (std::isfinite(newValue) || std::isfinite(curValue)))
          {
@@ -263,7 +263,7 @@ index e0a7544..81a3a33 100644
              {
                  metricIntf->value(std::numeric_limits<double>::quiet_NaN());
              }
-@@ -784,23 +795,23 @@ void NumericSensor::updateReading(bool available, bool functional, double value)
+@@ -754,23 +765,23 @@ void NumericSensor::updateReading(bool available, bool functional, double value)
  
  void NumericSensor::handleErrGetSensorReading()
  {
@@ -294,7 +294,7 @@ index e0a7544..81a3a33 100644
      {
          if (!std::isnan(metricIntf->value()))
          {
-@@ -1067,8 +1078,8 @@ void NumericSensor::createThresholdLog(
+@@ -1037,8 +1048,8 @@ void NumericSensor::createThresholdLog(
      try
      {
          auto helper = thresholdEventMap.at({level, direction});
@@ -305,7 +305,7 @@ index e0a7544..81a3a33 100644
      }
      catch (std::exception& ec)
      {
-@@ -1087,7 +1098,7 @@ void NumericSensor::createNormalRangeLog(double value) const
+@@ -1057,7 +1068,7 @@ void NumericSensor::createNormalRangeLog(double value) const
      {
          lg2::commit(Events::SensorReadingNormalRange(
              "SENSOR_NAME", objPath, "READING_VALUE", value, "UNITS",
@@ -314,7 +314,7 @@ index e0a7544..81a3a33 100644
      }
      catch (std::exception& ec)
      {
-@@ -1136,9 +1147,9 @@ int NumericSensor::triggerThresholdEvent(
+@@ -1106,9 +1117,9 @@ int NumericSensor::triggerThresholdEvent(
  {
      if (!valueIntf)
      {

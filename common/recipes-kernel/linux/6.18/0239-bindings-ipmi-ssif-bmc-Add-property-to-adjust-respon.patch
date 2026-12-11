@@ -1,4 +1,4 @@
-From e26263fb06055fde0d3643bb5065d29c575ecae9 Mon Sep 17 00:00:00 2001
+From 7581499b4fe4d92c9d3e23768b721ed0f41bb94d Mon Sep 17 00:00:00 2001
 From: Potin Lai <potin.lai.pt@gmail.com>
 Date: Mon, 3 Feb 2025 20:26:28 +0800
 Subject: [PATCH] bindings: ipmi: ssif-bmc: Add property to adjust response

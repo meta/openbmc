@@ -1,4 +1,4 @@
-From 3d39251f0fba111e14ee19dd825763529f54e35a Mon Sep 17 00:00:00 2001
+From 02e95ffd10119e014cc52f386e2ba4a016b1af34 Mon Sep 17 00:00:00 2001
 From: Colin Huang <colin.huang2@amd.com>
 Date: Tue, 20 Oct 2026 16:35:24 +0800
 Subject: [PATCH] ARM: dts: aspeed: anacapa: Simplify leakage GPIO line names

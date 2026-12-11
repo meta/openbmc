@@ -1,4 +1,4 @@
-From bd00ada2e889919bef2e351c374c2b02ceaac6a0 Mon Sep 17 00:00:00 2001
+From 2bc1201e945d4660521642dc07e2d63933fc2a8b Mon Sep 17 00:00:00 2001
 From: "Sue.Wang" <Sue.Wang@quantatw.com>
 Date: Tue, 29 Sep 2026 16:09:33 +0800
 Subject: [PATCH] meta-facebook-ventura-enable-mac0
@@ -12,10 +12,10 @@ Signed-off-by: Sue.Wang <Sue.Wang@quantatw.com>
  1 file changed, 11 insertions(+)
 
 diff --git a/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-ventura.dts b/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-ventura.dts
-index c21542cbeeb3..62a60741bccb 100644
+index 01d8eb419d9c..0d43270bb146 100644
 --- a/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-ventura.dts
 +++ b/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-ventura.dts
-@@ -1408,6 +1408,17 @@ eeprom@56 {
+@@ -1414,6 +1414,17 @@ eeprom@56 {
  	};
  };
  
@@ -34,5 +34,5 @@ index c21542cbeeb3..62a60741bccb 100644
  	status = "okay";
  	phy-mode = "rmii";
 -- 
-2.53.0-Meta
+2.53.1-Meta
 

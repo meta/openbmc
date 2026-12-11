@@ -1,4 +1,4 @@
-From d795d0aaeb1f6d2942fb60af12e1e0ecbd2d2671 Mon Sep 17 00:00:00 2001
+From 6d0cb69e8911b6b28c1d311c6446cb1e73c17018 Mon Sep 17 00:00:00 2001
 From: Jason Hsu <jason-hsu@quantatw.com>
 Date: Thu, 22 May 2025 19:32:53 +0800
 Subject: [PATCH] ARM: dts: aspeed: ventura: modify dts for PVT exit stage
@@ -15,10 +15,10 @@ Signed-off-by: Jason Hsu <jason-hsu@quantatw.com>
  1 file changed, 26 insertions(+), 2 deletions(-)
 
 diff --git a/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-ventura.dts b/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-ventura.dts
-index 7f99fcaac68b..54528a560f77 100644
+index a406d0b8eb9d..ef34c67c967b 100644
 --- a/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-ventura.dts
 +++ b/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-ventura.dts
-@@ -951,6 +951,16 @@ fan_leds_g1_gpio: gpio@21 {
+@@ -957,6 +957,16 @@ fan_leds_g1_gpio: gpio@21 {
  				reg = <0x21>;
  				gpio-controller;
  				#gpio-cells = <2>;
@@ -35,7 +35,7 @@ index 7f99fcaac68b..54528a560f77 100644
  			};
  
  			adc@1f {
-@@ -981,6 +991,16 @@ fan_leds_g2_gpio: gpio@21 {
+@@ -987,6 +997,16 @@ fan_leds_g2_gpio: gpio@21 {
  				reg = <0x21>;
  				gpio-controller;
  				#gpio-cells = <2>;
@@ -52,7 +52,7 @@ index 7f99fcaac68b..54528a560f77 100644
  			};
  
  			adc@1f {
-@@ -1280,6 +1300,10 @@ fixed-link {
+@@ -1286,6 +1306,10 @@ fixed-link {
  	};
  };
  
@@ -63,7 +63,7 @@ index 7f99fcaac68b..54528a560f77 100644
  &gpio0 {
  	gpio-line-names =
  	/*A0-A7*/	"","","","","","","","",
-@@ -1322,8 +1346,8 @@ &sgpiom0 {
+@@ -1328,8 +1352,8 @@ &sgpiom0 {
  	/*A0 - A7*/
  	"power-chassis-good","power-chassis-control",
  	"host0-ready","WATER_VALVE_CLOSED_N",
@@ -75,5 +75,5 @@ index 7f99fcaac68b..54528a560f77 100644
  	"LEAK4_DETECT","",
  	"RETURN_CNTL_FB_D_R","",
 -- 
-2.34.1
+2.53.1-Meta
 

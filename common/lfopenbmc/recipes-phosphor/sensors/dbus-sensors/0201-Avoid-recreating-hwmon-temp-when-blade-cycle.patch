@@ -1,4 +1,4 @@
-From a22a129bafb3bca3c33bcde6369941437282ba6a Mon Sep 17 00:00:00 2001
+From da128c316a5531c18f5df432d8b57dd12d49a4a7 Mon Sep 17 00:00:00 2001
 From: MandyMCHung <mandy.hung.wiwynn@gmail.com>
 Date: Mon, 3 Mar 2025 10:39:31 +0800
 Subject: [PATCH] Avoid recreating hwmon temp when blade cycle
@@ -28,10 +28,10 @@ Signed-off-by: Mandy Hung <mandy.hung.wiwynn@gmail.com>
  5 files changed, 30 insertions(+)
 
 diff --git a/meson.options b/meson.options
-index 8553d5e..d04fca0 100644
+index 5e8c61d..e4d6919 100644
 --- a/meson.options
 +++ b/meson.options
-@@ -119,3 +119,9 @@ option(
+@@ -125,3 +125,9 @@ option(
      value: 'enabled',
      description: 'Enable valve monitor.',
  )
@@ -114,7 +114,7 @@ index 4e4f550..271f38c 100644
      install_dir: '/usr/libexec/dbus-sensors',
  )
 diff --git a/src/meson.build b/src/meson.build
-index 2e7d82e..33584f2 100644
+index b297990..48eb6b4 100644
 --- a/src/meson.build
 +++ b/src/meson.build
 @@ -7,6 +7,10 @@ conf_data.set10(
@@ -129,5 +129,5 @@ index 2e7d82e..33584f2 100644
      input: 'dbus-sensor_config.h.in',
      output: 'dbus-sensor_config.h',
 -- 
-2.53.0-Meta
+2.53.1-Meta
 

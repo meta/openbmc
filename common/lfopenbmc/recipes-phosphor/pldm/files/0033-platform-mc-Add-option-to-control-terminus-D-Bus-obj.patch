@@ -1,4 +1,4 @@
-From 0d31b21181d7ab058120633160743d5c95d085d8 Mon Sep 17 00:00:00 2001
+From 59004f51e8a32ed6e9f351a8482f27669a04c319 Mon Sep 17 00:00:00 2001
 From: Carl Lee <carl.lee@amd.com>
 Date: Mon, 19 Oct 2026 11:42:17 +0800
 Subject: [PATCH] platform-mc: Add option to control terminus D-Bus objects
@@ -23,7 +23,7 @@ Signed-off-by: Carl Lee <carl.lee@amd.com>
  3 files changed, 24 insertions(+), 2 deletions(-)
 
 diff --git a/meson.build b/meson.build
-index c85658c..9bcd2f6 100644
+index c673e0d..a643e61 100644
 --- a/meson.build
 +++ b/meson.build
 @@ -136,6 +136,10 @@ conf_data.set(
@@ -57,10 +57,10 @@ index 636e79f..27c923a 100644
  option(
      'sensor-polling-time',
 diff --git a/platform-mc/terminus.cpp b/platform-mc/terminus.cpp
-index f4779a7..aa2ff1b 100644
+index 508ef9f..991d5ad 100644
 --- a/platform-mc/terminus.cpp
 +++ b/platform-mc/terminus.cpp
-@@ -291,11 +291,13 @@ void Terminus::parseTerminusPDRs()
+@@ -302,11 +302,13 @@ void Terminus::parseTerminusPDRs()
      }
      else
      {
@@ -74,7 +74,7 @@ index f4779a7..aa2ff1b 100644
      }
  
      addNextSensorFromPDRs();
-@@ -305,6 +307,9 @@ void Terminus::addNextSensorFromPDRs()
+@@ -316,6 +318,9 @@ void Terminus::addNextSensorFromPDRs()
  {
      sensorCreationEvent.reset();
  
@@ -84,7 +84,7 @@ index f4779a7..aa2ff1b 100644
      if (terminusName.empty())
      {
          lg2::error(
-@@ -340,6 +345,7 @@ void Terminus::addNextSensorFromPDRs()
+@@ -351,6 +356,7 @@ void Terminus::addNextSensorFromPDRs()
  
      // Move the iteration to the next sensor PDR
      sensorPdrIt++;
@@ -92,7 +92,7 @@ index f4779a7..aa2ff1b 100644
  }
  
  std::shared_ptr<SensorAuxiliaryNames> Terminus::getSensorAuxiliaryNames(
-@@ -682,8 +688,10 @@ std::shared_ptr<NumericSensor> Terminus::getSensorObject(SensorID id)
+@@ -693,8 +699,10 @@ std::shared_ptr<NumericSensor> Terminus::getSensorObject(SensorID id)
      }
      if (!numericSensors.size())
      {
@@ -103,7 +103,7 @@ index f4779a7..aa2ff1b 100644
          return nullptr;
      }
  
-@@ -727,13 +735,15 @@ void Terminus::updateInventoryWithFru(const uint8_t* fruData,
+@@ -738,13 +746,15 @@ void Terminus::updateInventoryWithFru(const uint8_t* fruData,
              "TID", tid);
          return;
      }
@@ -122,5 +122,5 @@ index f4779a7..aa2ff1b 100644
      {
          fruDecoratorsIntf = std::make_unique<pldm::dbus_api::PldmFruDecorators>(
 -- 
-2.53.0-Meta
+2.53.1-Meta
 

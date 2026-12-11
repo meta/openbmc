@@ -1,4 +1,4 @@
-From d56cbd6fcf8ddccc25073fde277ad0e3110e3d57 Mon Sep 17 00:00:00 2001
+From 42614e4f5dfc5fec38a3a328ff7adb0d53c7afda Mon Sep 17 00:00:00 2001
 From: Colin Huang <colin.huang2@amd.com>
 Date: Mon, 20 Apr 2026 10:19:14 +0800
 Subject: [PATCH] net: ncsi: promote debug messages to info for runtime

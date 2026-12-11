@@ -1,4 +1,4 @@
-From 36006727fd39b34932f96004c4a525c98f7e0f72 Mon Sep 17 00:00:00 2001
+From f354fd6bb59901ac6bd2471cc0a80cb5339ccc26 Mon Sep 17 00:00:00 2001
 From: Akshay Gupta <Akshay.Gupta@amd.com>
 Date: Tue, 7 Apr 2026 13:08:32 +0530
 Subject: [PATCH] jtag: jtag-aspeed: Bring changes for Aspeed 26XX

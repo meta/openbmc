@@ -1,4 +1,4 @@
-From 4a29823859d6f9a472d0b0145ffed69444342e9c Mon Sep 17 00:00:00 2001
+From f68c142883e73a785434946a91a88da091831410 Mon Sep 17 00:00:00 2001
 From: Rick Yazwinski <rickyaz@meta.com>
 Date: Fri, 27 Nov 2026 05:46:29 -0800
 Subject: [PATCH] fw_update: Reimplement package parser to use new libpldm API
@@ -35,11 +35,12 @@ Signed-off-by: Carter Chen <carter.chen.wiwynn@gmail.com>
  .../test/firmware_inventory_manager_test.cpp  |   6 +-
  fw-update/test/firmware_inventory_test.cpp    |   3 +-
  fw-update/test/inventory_manager_test.cpp     |   2 +-
+ fw-update/test/package_intake_test.cpp        |   3 +-
  fw-update/test/package_parser_test.cpp        | 254 +++++++--
  fw-update/test/update_manager_test.cpp        |  28 +-
- fw-update/update_manager.cpp                  | 337 ++++++++++--
- fw-update/update_manager.hpp                  |  46 +-
- 16 files changed, 1080 insertions(+), 636 deletions(-)
+ fw-update/update_manager.cpp                  | 320 ++++++++++--
+ fw-update/update_manager.hpp                  |  48 +-
+ 17 files changed, 1062 insertions(+), 642 deletions(-)
 
 diff --git a/common/types.hpp b/common/types.hpp
 index 2aa220d..9759a80 100644
@@ -1782,6 +1783,27 @@ index 1e47b80..6cf9ffc 100644
          inventoryManager(&dBusHandler, reqHandler, instanceIdDb,
                           outDescriptorMap, outDownstreamDescriptorMap,
                           outComponentInfoMap, configurations, updateManager)
+diff --git a/fw-update/test/package_intake_test.cpp b/fw-update/test/package_intake_test.cpp
+index feac041..a5a879f 100644
+--- a/fw-update/test/package_intake_test.cpp
++++ b/fw-update/test/package_intake_test.cpp
+@@ -32,7 +32,7 @@ class PackageIntakeTest : public testing::Test
+         reqHandler(nullptr, event, instanceIdDb, false, seconds(1), 2,
+                    milliseconds(100)),
+         updateManager(event, reqHandler, instanceIdDb, descriptorMap,
+-                      componentInfoMap)
++                      downstreamDescriptorMap, componentInfoMap)
+     {
+         std::ifstream pkg("./test_pkg", std::ios::binary);
+         package.assign(std::istreambuf_iterator<char>(pkg), {});
+@@ -69,6 +69,7 @@ class PackageIntakeTest : public testing::Test
+            std::vector<uint8_t>{0x16, 0x20, 0x23, 0xC9, 0x3E, 0xC5, 0x41, 0x15,
+                                 0x95, 0xF4, 0x48, 0x70, 0x1D, 0x49, 0xD6,
+                                 0x75}}}}};
++    DownstreamDescriptorMap downstreamDescriptorMap{};
+     ComponentInfoMap componentInfoMap{{1, {{std::make_pair(10, 100), 1}}}};
+     UpdateManager updateManager;
+     std::vector<uint8_t> package;
 diff --git a/fw-update/test/package_parser_test.cpp b/fw-update/test/package_parser_test.cpp
 index 08ed811..211fab7 100644
 --- a/fw-update/test/package_parser_test.cpp
@@ -2219,19 +2241,20 @@ index 84bc443..bddf792 100644
      manager.updateDeviceCompletion(eidWithCompInfo, true);
  
 diff --git a/fw-update/update_manager.cpp b/fw-update/update_manager.cpp
-index 57bfb61..a26ec3a 100644
+index a25b68a..d234dd2 100644
 --- a/fw-update/update_manager.cpp
 +++ b/fw-update/update_manager.cpp
-@@ -6,14 +6,22 @@
+@@ -6,6 +6,8 @@
  #include "pldmd/handler.hpp"
  #include "systemd_interface.hpp"
  
 +#include <fcntl.h>
 +#include <sys/mman.h>
-+#include <sys/stat.h>
-+
+ #include <sys/stat.h>
+ 
  #include <phosphor-logging/lg2.hpp>
- #include <sdeventplus/source/event.hpp>
+@@ -13,10 +15,14 @@
+ #include <xyz/openbmc_project/Common/error.hpp>
  
  #include <cassert>
 +#include <cstdlib>
@@ -2245,7 +2268,7 @@ index 57bfb61..a26ec3a 100644
  PHOSPHOR_LOG2_USING;
  
  namespace pldm
-@@ -48,9 +56,17 @@ int UpdateManager::processPackage(const std::filesystem::path& packageFilePath)
+@@ -54,9 +60,17 @@ int UpdateManager::processPackage(const std::filesystem::path& packageFilePath)
          if (activation->activation() ==
              software::Activation::Activations::Activating)
          {
@@ -2266,7 +2289,7 @@ index 57bfb61..a26ec3a 100644
              std::filesystem::remove(packageFilePath);
              return -1;
          }
-@@ -60,35 +76,36 @@ int UpdateManager::processPackage(const std::filesystem::path& packageFilePath)
+@@ -66,35 +80,32 @@ int UpdateManager::processPackage(const std::filesystem::path& packageFilePath)
          }
      }
  
@@ -2277,10 +2300,8 @@ index 57bfb61..a26ec3a 100644
 +    {
 +        // Use MMapHandler with path - it automatically handles open, fstat,
 +        // mmap, and close
-+        packageMMapHandler =
++        packageMap =
 +            std::make_unique<pldm::utils::MMapHandler>(packageFilePath);
-+        packageSize = packageMMapHandler->getSize();
-+        packageMap = packageMMapHandler->getBytes().data();
 +    }
 +    catch (const std::system_error& e)
      {
@@ -2306,7 +2327,7 @@ index 57bfb61..a26ec3a 100644
 -        processStream(package, packageSize);
 -        return 0;
 +        parser = std::make_unique<pkg::PackageParser>(
-+            std::span<const uint8_t>(packageMap, packageSize));
++            std::as_const(*packageMap).getBytes());
      }
 -    catch (sdbusplus::exception_t& e)
 +    catch (const InternalFailure&)
@@ -2315,35 +2336,29 @@ index 57bfb61..a26ec3a 100644
 -              "ERROR", e);
 -        package.close();
 +        error("Failed to parse the PLDM fw update package header");
-+        packageMMapHandler.reset();
-+        packageMap = nullptr;
-+        packageSize = 0;
++        packageMap.reset();
 +        parser.reset();
          std::filesystem::remove(packageFilePath);
          return -1;
      }
-@@ -96,10 +113,148 @@ int UpdateManager::processPackage(const std::filesystem::path& packageFilePath)
+@@ -102,10 +113,140 @@ int UpdateManager::processPackage(const std::filesystem::path& packageFilePath)
      {
          error("Exception occurred while processing the package: {ERROR}",
                "ERROR", e);
 -        package.close();
 +        parser.reset();
-+        packageMMapHandler.reset();
-+        packageMap = nullptr;
-+        packageSize = 0;
++        packageMap.reset();
 +        std::filesystem::remove(packageFilePath);
 +        return -1;
 +    }
 +    if (parser == nullptr)
 +    {
 +        error("Invalid PLDM package header information");
-+        packageMMapHandler.reset();
-+        packageMap = nullptr;
-+        packageSize = 0;
++        packageMap.reset();
 +        parser.reset();
-         std::filesystem::remove(packageFilePath);
-         return -1;
-     }
++        std::filesystem::remove(packageFilePath);
++        return -1;
++    }
 +
 +    // Populate object path with the hash of the package version
 +    size_t versionHash = std::hash<std::string>{}(parser->packageVersion);
@@ -2358,11 +2373,9 @@ index 57bfb61..a26ec3a 100644
 +        activation = std::make_unique<Activation>(
 +            pldm::utils::DBusHandler::getBus(), objPath,
 +            software::Activation::Activations::Invalid, this);
-+        packageMMapHandler.reset();
-+        packageMap = nullptr;
-+        packageSize = 0;
++        packageMap.reset();
 +        parser.reset();
-+        std::filesystem::remove(packageFilePath);
+         std::filesystem::remove(packageFilePath);
 +        deviceUpdaterMap.clear();
 +        deviceUpdateCompletionMap.clear();
 +        skippedEids.clear();
@@ -2450,16 +2463,14 @@ index 57bfb61..a26ec3a 100644
 +        error(
 +            "Failed to create D-Bus activation objects for package '{FILE}': {ERROR}",
 +            "FILE", packageFilePath, "ERROR", e.what());
-+        packageMMapHandler.reset();
-+        packageMap = nullptr;
-+        packageSize = 0;
++        packageMap.reset();
 +        parser.reset();
 +        deviceUpdaterMap.clear();
 +        deviceUpdateCompletionMap.clear();
 +        skippedEids.clear();
 +        totalNumComponentUpdates = 0;
-+        return -1;
-+    }
+         return -1;
+     }
 +
 +    // The activation objects are in place, so RequestedActivation can now
 +    // reach activatePackage(). That entry point is gated on updateInProgress,
@@ -2471,8 +2482,8 @@ index 57bfb61..a26ec3a 100644
 +    return 0;
  }
  
- std::string UpdateManager::processStreamDefer(std::istream& package,
-@@ -147,34 +302,34 @@ void UpdateManager::processStream(std::istream& package, uintmax_t packageSize)
+ std::string UpdateManager::processFd(int fd)
+@@ -198,34 +339,34 @@ void UpdateManager::processStream(std::istream& package, uintmax_t packageSize)
      }
  
      package.seekg(0);
@@ -2522,7 +2533,7 @@ index 57bfb61..a26ec3a 100644
      if (!deviceUpdaterInfos.size())
      {
          if (skippedEids.empty())
-@@ -194,20 +349,54 @@ void UpdateManager::processStream(std::istream& package, uintmax_t packageSize)
+@@ -245,20 +386,54 @@ void UpdateManager::processStream(std::istream& package, uintmax_t packageSize)
      }
  
      const auto& fwDeviceIDRecords = parser->getFwDeviceIDRecords();
@@ -2585,7 +2596,7 @@ index 57bfb61..a26ec3a 100644
      }
  
      updateInProgress = true;
-@@ -224,7 +413,9 @@ void UpdateManager::processStream(std::istream& package, uintmax_t packageSize)
+@@ -275,7 +450,9 @@ void UpdateManager::processStream(std::istream& package, uintmax_t packageSize)
  
  DeviceUpdaterInfos UpdateManager::associatePkgToDevices(
      const pkg::FirmwareDeviceIDRecords& fwDeviceIDRecords,
@@ -2595,7 +2606,7 @@ index 57bfb61..a26ec3a 100644
      const ComponentInfoMap& componentInfoMap,
      TotalComponentUpdates& totalNumComponentUpdates)
  {
-@@ -233,11 +424,17 @@ DeviceUpdaterInfos UpdateManager::associatePkgToDevices(
+@@ -284,11 +461,17 @@ DeviceUpdaterInfos UpdateManager::associatePkgToDevices(
      {
          const auto& deviceIDDescriptors =
              std::get<base::Descriptors>(fwDeviceIDRecords[index]);
@@ -2616,7 +2627,7 @@ index 57bfb61..a26ec3a 100644
              {
                  // Skip endpoints without usable GetFirmwareParameters data
                  auto compInfoSearch = componentInfoMap.find(eid);
-@@ -253,7 +450,8 @@ DeviceUpdaterInfos UpdateManager::associatePkgToDevices(
+@@ -304,7 +487,8 @@ DeviceUpdaterInfos UpdateManager::associatePkgToDevices(
                      }
                      continue;
                  }
@@ -2626,7 +2637,7 @@ index 57bfb61..a26ec3a 100644
                  const auto& applicableComponents =
                      std::get<pkg::ApplicableComponents>(
                          fwDeviceIDRecords[index]);
-@@ -261,6 +459,36 @@ DeviceUpdaterInfos UpdateManager::associatePkgToDevices(
+@@ -312,6 +496,36 @@ DeviceUpdaterInfos UpdateManager::associatePkgToDevices(
              }
          }
      }
@@ -2663,35 +2674,34 @@ index 57bfb61..a26ec3a 100644
      return deviceUpdaterInfos;
  }
  
-@@ -429,10 +657,11 @@ void UpdateManager::releasePackage()
+@@ -480,12 +694,10 @@ void UpdateManager::releasePackage()
      deviceUpdateCompletionMap.clear();
      skippedEids.clear();
      parser.reset();
++    packageData.clear();
++    packageData.shrink_to_fit();
+     packageStream.reset();
+     packageMap.reset();
 -    if (package.is_open())
 -    {
 -        package.close();
 -    }
-+    packageData.clear();
-+    packageData.shrink_to_fit();
-+    packageMMapHandler.reset();
-+    packageMap = nullptr;
-+    packageSize = 0;
      std::filesystem::remove(fwPackageFilePath);
  }
  
 diff --git a/fw-update/update_manager.hpp b/fw-update/update_manager.hpp
-index 91b0d0c..b192fb9 100644
+index 86fd86d..7eb6529 100644
 --- a/fw-update/update_manager.hpp
 +++ b/fw-update/update_manager.hpp
-@@ -22,6 +22,7 @@
+@@ -23,6 +23,7 @@
  #include <fstream>
  #include <functional>
  #include <set>
 +#include <span>
+ #include <spanstream>
  #include <unordered_map>
  #include <utility>
- 
-@@ -38,7 +39,9 @@ using namespace sdeventplus::source;
+@@ -41,7 +42,9 @@ using namespace sdeventplus::source;
  using namespace pldm;
  
  using DeviceIDRecordOffset = size_t;
@@ -2702,7 +2712,7 @@ index 91b0d0c..b192fb9 100644
  using DeviceUpdaterInfos = std::vector<DeviceUpdaterInfo>;
  using TotalComponentUpdates = size_t;
  
-@@ -89,16 +92,28 @@ class UpdateManager : public UpdateManagerBase
+@@ -92,16 +95,28 @@ class UpdateManager : public UpdateManagerBase
      UpdateManager& operator=(UpdateManager&&) = delete;
      virtual ~UpdateManager() = default;
  
@@ -2732,7 +2742,7 @@ index 91b0d0c..b192fb9 100644
  #ifdef FW_UPDATE_INOTIFY_ENABLED
          watch(event.get(),
                [this](const std::string& packageFilePath) {
-@@ -166,16 +181,23 @@ class UpdateManager : public UpdateManagerBase
+@@ -178,16 +193,23 @@ class UpdateManager : public UpdateManagerBase
       *         is missing or empty and recording them in skippedEids
       *
       *  @param[in] fwDeviceIDRecords - Device ID records in the package
@@ -2758,7 +2768,15 @@ index 91b0d0c..b192fb9 100644
          const ComponentInfoMap& componentInfoMap,
          TotalComponentUpdates& totalNumComponentUpdates);
  
-@@ -214,6 +236,8 @@ class UpdateManager : public UpdateManagerBase
+@@ -220,12 +242,14 @@ class UpdateManager : public UpdateManagerBase
+     void completeUpdate(bool status);
+ 
+     /** @brief Release the package and everything reading it: device
+-     *         updaters, parser, stream, mapping and the inotify
+-     *         package file. The Software object is left in place. */
++     *         updaters, parser, package data, stream, mapping and the
++     *         inotify package file. The Software object is left in place. */
+     void releasePackage();
  
      /** @brief Device identifiers of the managed FDs */
      const DescriptorMap& descriptorMap;
@@ -2767,7 +2785,7 @@ index 91b0d0c..b192fb9 100644
      /** @brief Component information needed for the update of the managed FDs */
      const ComponentInfoMap& componentInfoMap;
  #ifdef FW_UPDATE_INOTIFY_ENABLED
-@@ -225,8 +249,20 @@ class UpdateManager : public UpdateManagerBase
+@@ -237,12 +261,16 @@ class UpdateManager : public UpdateManagerBase
      std::string objPath;
  
      std::filesystem::path fwPackageFilePath;
@@ -2777,18 +2795,17 @@ index 91b0d0c..b192fb9 100644
 +
      std::unique_ptr<pkg::PackageParser> parser;
 -    std::ifstream package;
-+
-+    /** @brief RAII handler for memory-mapped package file */
-+    std::unique_ptr<pldm::utils::MMapHandler> packageMMapHandler;
-+
-+    /** @brief Memory-mapped package data (pointer from MMapHandler) */
-+    const uint8_t* packageMap = nullptr;
-+
-+    /** @brief Size of the package (from MMapHandler) */
-+    uintmax_t packageSize = 0;
  
-     std::unordered_map<mctp_eid_t, std::unique_ptr<DeviceUpdater>>
-         deviceUpdaterMap;
+-    /** @brief Package handed over by StartUpdate: its read-only mapping and
+-     *         the stream the device updaters read. Declared before the
+-     *         updaters so it outlives them. */
++    /** @brief Read-only mapping of the package, either the inotify package
++     *         file or the image handed over by StartUpdate, and the stream
++     *         processStream() reads a StartUpdate image through. Declared
++     *         before the updaters so it outlives them. */
+     std::unique_ptr<pldm::utils::MMapHandler> packageMap;
+     std::unique_ptr<std::ispanstream> packageStream;
+ 
 -- 
-2.56.1
+2.53.1-Meta
 

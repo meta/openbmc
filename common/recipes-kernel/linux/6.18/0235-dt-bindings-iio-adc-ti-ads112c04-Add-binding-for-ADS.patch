@@ -1,4 +1,4 @@
-From 726d65511d0f95ed9211a73fb28ae434c6ee7654 Mon Sep 17 00:00:00 2001
+From 4e56aab6630687e819e8d9c09c2ba3ec08c6e3c5 Mon Sep 17 00:00:00 2001
 From: Kyle Hsieh <Kyle.Hsieh@quantatw.com>
 Date: Fri, 21 Aug 2026 14:59:55 +0800
 Subject: [PATCH] dt-bindings: iio: adc: ti,ads112c04: Add binding for
@@ -179,5 +179,5 @@ index 000000000000..81b3511139f3
 +        };
 +    };
 -- 
-2.53.0-Meta
+2.53.1-Meta
 

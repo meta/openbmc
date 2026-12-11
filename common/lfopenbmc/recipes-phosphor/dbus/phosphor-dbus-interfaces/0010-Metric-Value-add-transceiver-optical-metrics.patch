@@ -1,4 +1,4 @@
-From a9e73635d237eabb2b0ed9cbdf4ab6ab64215d5b Mon Sep 17 00:00:00 2001
+From 5ee753b537aa6a4f44e289dfc576ef08bfdd6ff0 Mon Sep 17 00:00:00 2001
 From: Andy Chung <Andy.Chung@amd.com>
 Date: Fri, 2 Oct 2026 11:36:43 +0800
 Subject: [PATCH] Metric/Value: add transceiver optical metrics
@@ -25,7 +25,7 @@ Signed-off-by: Andy Chung <Andy.Chung@amd.com>
  1 file changed, 34 insertions(+)
 
 diff --git a/yaml/xyz/openbmc_project/Metric/Value.interface.yaml b/yaml/xyz/openbmc_project/Metric/Value.interface.yaml
-index 8146a6b..d53f9aa 100644
+index 2e34d446..cb39607c 100644
 --- a/yaml/xyz/openbmc_project/Metric/Value.interface.yaml
 +++ b/yaml/xyz/openbmc_project/Metric/Value.interface.yaml
 @@ -51,6 +51,15 @@ enumerations:
@@ -44,7 +44,7 @@ index 8146a6b..d53f9aa 100644
  
  associations:
      - name: measuring
-@@ -300,6 +309,25 @@ paths:
+@@ -389,6 +398,25 @@ paths:
                  The total duration of throttling caused by a thermal limit of
                  the device since reset.
              value: thermal_limit_throttle_duration
@@ -70,7 +70,7 @@ index 8146a6b..d53f9aa 100644
            - name: OperatingFrequency
              description: >
                  The operating frequency of a device. Examples are operating
-@@ -330,6 +358,12 @@ paths:
+@@ -419,6 +447,12 @@ paths:
            object is expected to implement Connector.Port. The port ID
            (index/name/etc) is appended to the path.
        value: /xyz/openbmc_project/metric/port_
@@ -84,5 +84,5 @@ index 8146a6b..d53f9aa 100644
        description: >
            A CPU's metrics. The inventory item associated with the CPU metrics
 -- 
-2.34.1
+2.53.1-Meta
 

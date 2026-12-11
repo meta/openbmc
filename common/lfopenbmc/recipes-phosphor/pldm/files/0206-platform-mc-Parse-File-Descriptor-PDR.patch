@@ -1,4 +1,4 @@
-From 82708b393948405bbde734acb6fdd79a48b3c33f Mon Sep 17 00:00:00 2001
+From 7c41275364c33ec8e39c80df5ad35979a0b54e71 Mon Sep 17 00:00:00 2001
 From: Chau Ly <chaul@amperecomputing.com>
 Date: Mon, 5 May 2025 03:28:40 +0000
 Subject: [PATCH] platform-mc: Parse File Descriptor PDR
@@ -52,7 +52,7 @@ index 3aa51b6..2ad6e88 100644
 +
  } // namespace pldm
 diff --git a/platform-mc/terminus.cpp b/platform-mc/terminus.cpp
-index aa2ff1b..e154d3c 100644
+index 991d5ad..80b040f 100644
 --- a/platform-mc/terminus.cpp
 +++ b/platform-mc/terminus.cpp
 @@ -10,12 +10,16 @@
@@ -93,7 +93,7 @@ index aa2ff1b..e154d3c 100644
              default:
              {
                  lg2::error("Unsupported PDR with type {TYPE} handle {HANDLE}",
-@@ -300,6 +318,10 @@ void Terminus::parseTerminusPDRs()
+@@ -311,6 +329,10 @@ void Terminus::parseTerminusPDRs()
  #endif
      }
  
@@ -104,7 +104,7 @@ index aa2ff1b..e154d3c 100644
      addNextSensorFromPDRs();
  }
  
-@@ -1021,5 +1043,176 @@ int Terminus::fetchEntityManagerConfiguration()
+@@ -1032,5 +1054,176 @@ int Terminus::fetchEntityManagerConfiguration()
      return 0;
  }
  

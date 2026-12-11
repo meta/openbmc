@@ -63,17 +63,16 @@ SRC_URI:append = " \
     file://0228-gpio-aspeed-sgpio-Create-llops-to-handle-hardware-ac.patch \
     file://0229-gpio-aspeed-sgpio-Convert-IRQ-functions-to-use-llops.patch \
     file://0230-gpio-aspeed-sgpio-Support-G7-Aspeed-sgpiom-controlle.patch \
-    file://0231-iio-adc-aspeed-Add-AST2700-ADC-support.patch \
-    file://0232-iio-adc-aspeed-Disable-the-last-channel-by-default.patch \
-    file://0233-net-ftgmac100-add-support-for-AST2700.patch \
-    file://0234-aspeed-i2c-add-i2c-clk-high-min-percent-property.patch \
-    file://0235-iio-adc-aspeed-Support-deglitch-feature.patch \
-    file://0236-dt-bindings-iio-adc-ti-ads112c04-Add-binding-for-ADS.patch \
-    file://0237-iio-adc-ti-ads112c04-Add-support-for-TI-ADS112C04.patch \
-    file://0238-ipmi-ssif_bmc-Prevent-pending-response-from-being-lo.patch \
-    file://0239-ipmi-ssif_bmc-add-GPIO-based-alert-mechanism.patch \
-    file://0240-bindings-ipmi-ssif-bmc-Add-property-to-adjust-respon.patch \
-    file://0241-ipmi-ssif_bmc-Add-support-for-adjustable-response-ti.patch \
+    file://0231-iio-adc-aspeed-Disable-the-last-channel-by-default.patch \
+    file://0232-net-ftgmac100-add-support-for-AST2700.patch \
+    file://0233-aspeed-i2c-add-i2c-clk-high-min-percent-property.patch \
+    file://0234-iio-adc-aspeed-Support-deglitch-feature.patch \
+    file://0235-dt-bindings-iio-adc-ti-ads112c04-Add-binding-for-ADS.patch \
+    file://0236-iio-adc-ti-ads112c04-Add-support-for-TI-ADS112C04.patch \
+    file://0237-ipmi-ssif_bmc-Prevent-pending-response-from-being-lo.patch \
+    file://0238-ipmi-ssif_bmc-add-GPIO-based-alert-mechanism.patch \
+    file://0239-bindings-ipmi-ssif-bmc-Add-property-to-adjust-respon.patch \
+    file://0240-ipmi-ssif_bmc-Add-support-for-adjustable-response-ti.patch \
 "
 
 #

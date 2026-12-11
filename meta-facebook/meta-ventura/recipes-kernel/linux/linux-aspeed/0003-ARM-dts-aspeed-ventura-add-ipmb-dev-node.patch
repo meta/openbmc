@@ -1,4 +1,4 @@
-From c18e3e6d3c21268a303e1b4b26307b1bb8b4e686 Mon Sep 17 00:00:00 2001
+From 6a1098431f026f756561dfca99a3ad65b60a00ff Mon Sep 17 00:00:00 2001
 From: PKLee-Quanta <p.k.lee@quantatw.com>
 Date: Tue, 4 Mar 2025 20:25:25 +0800
 Subject: [PATCH] ARM: dts: aspeed: ventura: add ipmb-dev node
@@ -14,10 +14,10 @@ Signed-off-by: PKLee-Quanta <p.k.lee@quantatw.com>
  1 file changed, 10 insertions(+)
 
 diff --git a/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-ventura.dts b/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-ventura.dts
-index c9887839ac3b..4bf54ecb4d9a 100644
+index 316b00511dc4..a4704d7cfcee 100644
 --- a/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-ventura.dts
 +++ b/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-ventura.dts
-@@ -1092,6 +1092,16 @@ rtc@51 {
+@@ -1098,6 +1098,16 @@ rtc@51 {
  
  &i2c7 {
  	status = "okay";
@@ -35,5 +35,5 @@ index c9887839ac3b..4bf54ecb4d9a 100644
  
  &i2c9 {
 -- 
-2.43.0
+2.53.1-Meta
 

@@ -1,4 +1,4 @@
-From 09e076a1ce7a04d2e6e95e087d1d9dd70cd55903 Mon Sep 17 00:00:00 2001
+From f557169f1b644d18fe9fddfc93e93eaf51b46c50 Mon Sep 17 00:00:00 2001
 From: Dirk Chen <dirkchen@amd.com>
 Date: Fri, 28 Aug 2026 16:33:56 +0800
 Subject: [PATCH] ARM: dts: aspeed: anacapa: Add MCTP I2C controller node

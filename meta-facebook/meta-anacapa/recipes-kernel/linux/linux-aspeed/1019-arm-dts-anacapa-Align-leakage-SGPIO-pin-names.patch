@@ -1,4 +1,4 @@
-From af6d751fe50522de14ed82b16d9e15940fb82595 Mon Sep 17 00:00:00 2001
+From fdde494a21258ce405e6b20911055ceb6cf78ac4 Mon Sep 17 00:00:00 2001
 From: Rex Fu <Rex.Fu@amd.com>
 Date: Fri, 26 Jun 2026 17:07:14 +0800
 Subject: [PATCH] arm: dts: anacapa: Align leakage SGPIO pin names

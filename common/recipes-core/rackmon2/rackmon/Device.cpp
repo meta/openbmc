@@ -52,7 +52,7 @@ void Device::closeIfGone(const std::error_code& err) {
 
 void Device::write(const uint8_t* buf, size_t len) {
   int ret = ::write(deviceFd_, buf, len);
-  if (ret != (int)len) {
+  if (ret != static_cast<int>(len)) {
     std::error_code err = sys_error();
     if (ret < 0) {
       closeIfGone(err);
@@ -126,7 +126,7 @@ size_t Device::read(uint8_t* buf, size_t exactLen, int timeoutMs) {
       closeIfGone(sys_error(EIO));
       throw std::system_error(sys_error(EIO), "read hit EOF on " + device_);
     }
-    if (iterReadBytes > (int)remBytes) {
+    if (iterReadBytes > static_cast<int>(remBytes)) {
       throw std::system_error(
           sys_error(E2BIG), "Read more than requested bytes");
     }

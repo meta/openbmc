@@ -28,7 +28,7 @@ new file mode 100644
 index 000000000..93c91817d
 --- /dev/null
 +++ b/arch/arm64/boot/dts/aspeed/aspeed-bmc-facebook-ventura2a7.dts
-@@ -0,0 +1,2988 @@
+@@ -0,0 +1,2968 @@
 +// SPDX-License-Identifier: GPL-2.0+
 +// Copyright (c) 2026 Facebook Inc.
 +
@@ -557,11 +557,6 @@ index 000000000..93c91817d
 +			"PRSNT_RACKMON_MCIO_N", "PRSNT_RIO_RACKMON_N";
 +	};
 +
-+	temp-sensor@4f {
-+		compatible = "ti,tmp75";
-+		reg = <0x4f>;
-+	};
-+
 +	eeprom@54 {
 +		compatible = "atmel,24c128";
 +		reg = <0x54>;
@@ -925,21 +920,6 @@ index 000000000..93c91817d
 +	power-monitor@69 {
 +		compatible = "pmbus";
 +		reg = <0x69>;
-+	};
-+
-+	temp-sensor@4d {
-+		compatible = "ti,tmp75";
-+		reg = <0x4d>;
-+	};
-+
-+	temp-sensor@4c {
-+		compatible = "ti,tmp75";
-+		reg = <0x4c>;
-+	};
-+
-+	temp-sensor@4e {
-+		compatible = "ti,tmp75";
-+		reg = <0x4e>;
 +	};
 +
 +	legacy_prsnt_io_expander0: gpio@11 {

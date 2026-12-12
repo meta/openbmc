@@ -1,0 +1,114 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Carter Chen <carter.chen.wiwynn@gmail.com>
+Date: Fri, 6 Nov 2026 02:38:45 +0000
+Subject: [PATCH] configuration: schema: add CCIDevice
+
+Add the CCIDevice exposes record for a CXL Type 3 device that ccid
+manages over CCI/MCTP. ccid finds the device through the MCTP endpoint
+configured_by association, so the record carries no EID. It holds the
+event settings ccid applies to the device:
+
+- EventMode: Notification has the device send CCI Event
+  Notifications; Polling turns them off and has ccid read the
+  Informational, Warning, Failure and Fatal Event Logs on a timer.
+  Without it, ccid turns the notifications off and does not read the
+  event logs.
+- MCTPEventInterruptPolicy, for Notification: the Event
+  Interrupt Settings sent to the device (CXL r3.1 Table 8-57). Bits
+  0-3 select the Informational, Warning, Failure and Fatal Event Logs.
+  Bit 4 (Dynamic Capacity) is ignored: ccid leaves that log to the
+  host. Bits 15:5 are reserved.
+- PollingIntervalSec: seconds between two polls. Polling requires
+  it. Notification may set it as a fallback: ccid then polls if the
+  device does not take the policy.
+
+ccid checks these rules when it reads the record and turns event
+handling off for a record that breaks them, so the schema only
+describes the properties.
+
+Every property names its D-Bus type with x-dbus-type.
+
+Upstream-Status: Submitted [https://gerrit.openbmc.org/c/openbmc/entity-manager/+/97059]
+Signed-off-by: Carter Chen <carter.chen.wiwynn@gmail.com>
+---
+ schemas/cci.json            | 40 +++++++++++++++++++++++++++++++++++++
+ schemas/exposes_record.json |  3 +++
+ schemas/meson.build         |  1 +
+ 3 files changed, 44 insertions(+)
+ create mode 100644 schemas/cci.json
+
+diff --git a/schemas/cci.json b/schemas/cci.json
+new file mode 100644
+index 0000000..da0d0e6
+--- /dev/null
++++ b/schemas/cci.json
+@@ -0,0 +1,40 @@
++{
++    "$schema": "http://json-schema.org/draft-07/schema#",
++    "$defs": {
++        "CCIDevice": {
++            "title": "CCI Device",
++            "description": "A CXL Type 3 device that ccid manages over CCI/MCTP.",
++            "type": "object",
++            "additionalProperties": false,
++            "properties": {
++                "Name": {
++                    "description": "A recognisable name for the device",
++                    "x-dbus-type": "string",
++                    "type": "string"
++                },
++                "Type": {
++                    "x-dbus-type": "string",
++                    "type": "string",
++                    "enum": ["CCIDevice"]
++                },
++                "EventMode": {
++                    "description": "How ccid gets new event records: Notification or Polling. Not set: off.",
++                    "x-dbus-type": "string",
++                    "type": "string",
++                    "enum": ["Notification", "Polling"]
++                },
++                "MCTPEventInterruptPolicy": {
++                    "description": "Notification only. Event Interrupt Settings to set (CXL r3.1 Table 8-57); bits 0-3 select the Informational, Warning, Failure and Fatal logs.",
++                    "x-dbus-type": "uint64",
++                    "type": "integer"
++                },
++                "PollingIntervalSec": {
++                    "description": "Seconds between polls. Required for Polling; with Notification, used only if the device rejects the policy.",
++                    "x-dbus-type": "uint64",
++                    "type": "integer"
++                }
++            },
++            "required": ["Name", "Type"]
++        }
++    }
++}
+diff --git a/schemas/exposes_record.json b/schemas/exposes_record.json
+index c9e1f63..a30f343 100644
+--- a/schemas/exposes_record.json
++++ b/schemas/exposes_record.json
+@@ -141,6 +141,9 @@
+                 {
+                     "$ref": "legacy.json#/$defs/UCD90XXX"
+                 },
++                {
++                    "$ref": "cci.json#/$defs/CCIDevice"
++                },
+                 {
+                     "$ref": "virtual_sensor.json#/$defs/VirtualSensor"
+                 },
+diff --git a/schemas/meson.build b/schemas/meson.build
+index 82df6d3..5cf77be 100644
+--- a/schemas/meson.build
++++ b/schemas/meson.build
+@@ -1,6 +1,7 @@
+ # This file is auto-generated. Do not edit manually.
+ # File content generated with generate_schema_list.sh
+ schemas = [
++    'cci.json',
+     'cpld.json',
+     'exposes_record.json',
+     'firmware.json',
+-- 
+2.43.0
+

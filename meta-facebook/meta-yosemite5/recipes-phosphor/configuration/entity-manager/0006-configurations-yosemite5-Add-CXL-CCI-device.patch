@@ -1,0 +1,182 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Carter Chen <carter.chen.wiwynn@gmail.com>
+Date: Fri, 6 Nov 2026 02:38:45 +0000
+Subject: [PATCH] configurations: yosemite5: Add CXL CCI device
+
+Expose a CCIDevice from the Yosemite5 CXL board configurations, so that
+ccid manages the CXL device.
+
+The CXL firmware does not send CCI Event Notifications yet, so use the
+Polling event mode and read the Informational, Warning, Failure and
+Fatal event logs every 120 seconds. The Dynamic Capacity log is left
+to the host.
+
+Signed-off-by: Carter Chen <carter.chen.wiwynn@gmail.com>
+---
+ .../meta/yv5/yosemite5_cxl_ddr4_board_vr_mps_mcio3.json     | 6 ++++++
+ .../meta/yv5/yosemite5_cxl_ddr4_board_vr_mps_mcio4.json     | 6 ++++++
+ .../meta/yv5/yosemite5_cxl_ddr4_board_vr_raa_mcio3.json     | 6 ++++++
+ .../meta/yv5/yosemite5_cxl_ddr4_board_vr_raa_mcio4.json     | 6 ++++++
+ .../meta/yv5/yosemite5_cxl_ddr5_board_vr_mps_mcio3.json     | 6 ++++++
+ .../meta/yv5/yosemite5_cxl_ddr5_board_vr_mps_mcio4.json     | 6 ++++++
+ .../meta/yv5/yosemite5_cxl_ddr5_board_vr_raa_mcio3.json     | 6 ++++++
+ .../meta/yv5/yosemite5_cxl_ddr5_board_vr_raa_mcio4.json     | 6 ++++++
+ .../meta/yv5/yosemite5_cxl_ddr5_evt_board_vr_raa.json       | 6 ++++++
+ 9 files changed, 54 insertions(+)
+
+diff --git a/configurations/meta/yv5/yosemite5_cxl_ddr4_board_vr_mps_mcio3.json b/configurations/meta/yv5/yosemite5_cxl_ddr4_board_vr_mps_mcio3.json
+index eaf0b29..267f638 100644
+--- a/configurations/meta/yv5/yosemite5_cxl_ddr4_board_vr_mps_mcio3.json
++++ b/configurations/meta/yv5/yosemite5_cxl_ddr4_board_vr_mps_mcio3.json
+@@ -803,6 +803,12 @@
+             "Zones": [
+                 "Zone 1"
+             ]
++        },
++        {
++            "EventMode": "Polling",
++            "Name": "CXL",
++            "PollingIntervalSec": 120,
++            "Type": "CCIDevice"
+         }
+     ],
+     "Name": "Yosemite5 CXL Maple Falls",
+diff --git a/configurations/meta/yv5/yosemite5_cxl_ddr4_board_vr_mps_mcio4.json b/configurations/meta/yv5/yosemite5_cxl_ddr4_board_vr_mps_mcio4.json
+index 9c71c66..32e5d6f 100644
+--- a/configurations/meta/yv5/yosemite5_cxl_ddr4_board_vr_mps_mcio4.json
++++ b/configurations/meta/yv5/yosemite5_cxl_ddr4_board_vr_mps_mcio4.json
+@@ -803,6 +803,12 @@
+             "Zones": [
+                 "Zone 1"
+             ]
++        },
++        {
++            "EventMode": "Polling",
++            "Name": "CXL",
++            "PollingIntervalSec": 120,
++            "Type": "CCIDevice"
+         }
+     ],
+     "Name": "Yosemite5 CXL Maple Falls",
+diff --git a/configurations/meta/yv5/yosemite5_cxl_ddr4_board_vr_raa_mcio3.json b/configurations/meta/yv5/yosemite5_cxl_ddr4_board_vr_raa_mcio3.json
+index 33aa266..830e9c9 100644
+--- a/configurations/meta/yv5/yosemite5_cxl_ddr4_board_vr_raa_mcio3.json
++++ b/configurations/meta/yv5/yosemite5_cxl_ddr4_board_vr_raa_mcio3.json
+@@ -803,6 +803,12 @@
+             "Zones": [
+                 "Zone 1"
+             ]
++        },
++        {
++            "EventMode": "Polling",
++            "Name": "CXL",
++            "PollingIntervalSec": 120,
++            "Type": "CCIDevice"
+         }
+     ],
+     "Name": "Yosemite5 CXL Maple Falls",
+diff --git a/configurations/meta/yv5/yosemite5_cxl_ddr4_board_vr_raa_mcio4.json b/configurations/meta/yv5/yosemite5_cxl_ddr4_board_vr_raa_mcio4.json
+index 158266e..d5d0f22 100644
+--- a/configurations/meta/yv5/yosemite5_cxl_ddr4_board_vr_raa_mcio4.json
++++ b/configurations/meta/yv5/yosemite5_cxl_ddr4_board_vr_raa_mcio4.json
+@@ -803,6 +803,12 @@
+             "Zones": [
+                 "Zone 1"
+             ]
++        },
++        {
++            "EventMode": "Polling",
++            "Name": "CXL",
++            "PollingIntervalSec": 120,
++            "Type": "CCIDevice"
+         }
+     ],
+     "Name": "Yosemite5 CXL Maple Falls",
+diff --git a/configurations/meta/yv5/yosemite5_cxl_ddr5_board_vr_mps_mcio3.json b/configurations/meta/yv5/yosemite5_cxl_ddr5_board_vr_mps_mcio3.json
+index 4ffabad..cb76575 100644
+--- a/configurations/meta/yv5/yosemite5_cxl_ddr5_board_vr_mps_mcio3.json
++++ b/configurations/meta/yv5/yosemite5_cxl_ddr5_board_vr_mps_mcio3.json
+@@ -627,6 +627,12 @@
+             "Zones": [
+                 "Zone 1"
+             ]
++        },
++        {
++            "EventMode": "Polling",
++            "Name": "CXL",
++            "PollingIntervalSec": 120,
++            "Type": "CCIDevice"
+         }
+     ],
+     "Name": "Yosemite5 CXL Victoria Falls",
+diff --git a/configurations/meta/yv5/yosemite5_cxl_ddr5_board_vr_mps_mcio4.json b/configurations/meta/yv5/yosemite5_cxl_ddr5_board_vr_mps_mcio4.json
+index 7983541..252a112 100644
+--- a/configurations/meta/yv5/yosemite5_cxl_ddr5_board_vr_mps_mcio4.json
++++ b/configurations/meta/yv5/yosemite5_cxl_ddr5_board_vr_mps_mcio4.json
+@@ -627,6 +627,12 @@
+             "Zones": [
+                 "Zone 1"
+             ]
++        },
++        {
++            "EventMode": "Polling",
++            "Name": "CXL",
++            "PollingIntervalSec": 120,
++            "Type": "CCIDevice"
+         }
+     ],
+     "Name": "Yosemite5 CXL Victoria Falls",
+diff --git a/configurations/meta/yv5/yosemite5_cxl_ddr5_board_vr_raa_mcio3.json b/configurations/meta/yv5/yosemite5_cxl_ddr5_board_vr_raa_mcio3.json
+index 6e2f906..eb00006 100644
+--- a/configurations/meta/yv5/yosemite5_cxl_ddr5_board_vr_raa_mcio3.json
++++ b/configurations/meta/yv5/yosemite5_cxl_ddr5_board_vr_raa_mcio3.json
+@@ -627,6 +627,12 @@
+             "Zones": [
+                 "Zone 1"
+             ]
++        },
++        {
++            "EventMode": "Polling",
++            "Name": "CXL",
++            "PollingIntervalSec": 120,
++            "Type": "CCIDevice"
+         }
+     ],
+     "Name": "Yosemite5 CXL Victoria Falls",
+diff --git a/configurations/meta/yv5/yosemite5_cxl_ddr5_board_vr_raa_mcio4.json b/configurations/meta/yv5/yosemite5_cxl_ddr5_board_vr_raa_mcio4.json
+index 164bc54..ae36dc7 100644
+--- a/configurations/meta/yv5/yosemite5_cxl_ddr5_board_vr_raa_mcio4.json
++++ b/configurations/meta/yv5/yosemite5_cxl_ddr5_board_vr_raa_mcio4.json
+@@ -627,6 +627,12 @@
+             "Zones": [
+                 "Zone 1"
+             ]
++        },
++        {
++            "EventMode": "Polling",
++            "Name": "CXL",
++            "PollingIntervalSec": 120,
++            "Type": "CCIDevice"
+         }
+     ],
+     "Name": "Yosemite5 CXL Victoria Falls",
+diff --git a/configurations/meta/yv5/yosemite5_cxl_ddr5_evt_board_vr_raa.json b/configurations/meta/yv5/yosemite5_cxl_ddr5_evt_board_vr_raa.json
+index 3f20669..8d41189 100644
+--- a/configurations/meta/yv5/yosemite5_cxl_ddr5_evt_board_vr_raa.json
++++ b/configurations/meta/yv5/yosemite5_cxl_ddr5_evt_board_vr_raa.json
+@@ -598,6 +598,12 @@
+             "Zones": [
+                 "Zone 1"
+             ]
++        },
++        {
++            "EventMode": "Polling",
++            "Name": "CXL",
++            "PollingIntervalSec": 120,
++            "Type": "CCIDevice"
+         }
+     ],
+     "Name": "Yosemite5 DDR5 CXL Board",
+-- 
+2.43.0
+

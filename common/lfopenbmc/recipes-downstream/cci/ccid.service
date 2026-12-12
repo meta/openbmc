@@ -1,0 +1,12 @@
+[Unit]
+Description=CXL Type 3 CCI over MCTP Daemon
+After=mctp.service xyz.openbmc_project.mctp.service xyz.openbmc_project.EntityManager.service xyz.openbmc_project.MCTPReactor.service
+Wants=mctp.service xyz.openbmc_project.EntityManager.service xyz.openbmc_project.MCTPReactor.service
+
+[Service]
+ExecStart=/usr/sbin/ccid
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

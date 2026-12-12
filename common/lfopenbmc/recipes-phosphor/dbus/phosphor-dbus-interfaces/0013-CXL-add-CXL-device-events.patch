@@ -1,0 +1,335 @@
+From 955a2a38ba15203e4d6560eaf85179fddfee43bf Mon Sep 17 00:00:00 2001
+From: Carter Chen <carter.chen.wiwynn@gmail.com>
+Date: Wed, 21 Oct 2026 05:17:05 +0000
+Subject: [PATCH] CXL: add CXL device events
+
+A CXL memory device reports events in event records, as described in
+CXL r3.1 section 8.2.9.2 [1]. Add the following events:
+
+- MediaError: an error on the memory media, such as a media ECC error.
+- DataPathError: an error on a data path to the memory media.
+- AccessViolation: the device blocked an access that violated its
+  security state, such as a trusted execution state or CKID
+  violation.
+- MediaStatusDegraded and MediaStatusNormal: the media status changed
+  from or returned to normal.
+- DeviceHealthDegraded and DeviceHealthNormal: the device health,
+  including its life used and temperature levels, changed from or
+  returned to normal.
+- ConfigurationDataError: the configuration data of the memory media,
+  such as the SPD, is invalid or unsupported.
+- DeviceInternalError: an error in a component of the device, such as
+  a power management fault.
+- MemorySparingFailed: the device failed to perform memory sparing.
+
+The events are named by what happened, not by the severity or the
+interface the record was read from. The severity is set from the Event
+Record Flags with the overrideLevel argument of lg2::commit().
+
+[1]: https://computeexpresslink.org/wp-content/uploads/2024/02/CXL-3.1-Specification.pdf
+
+Upstream-Status: Submitted [https://gerrit.openbmc.org/c/openbmc/phosphor-dbus-interfaces/+/97061]
+Change-Id: I7d2a6723e94602a701e7c001ba21b74d68fedd07
+Signed-off-by: Carter Chen <carter.chen.wiwynn@gmail.com>
+---
+ gen/xyz/openbmc_project/CXL/meson.build  |  34 +++++
+ gen/xyz/openbmc_project/meson.build      |  49 +++++++
+ yaml/xyz/openbmc_project/CXL.events.yaml | 178 +++++++++++++++++++++++
+ 3 files changed, 261 insertions(+)
+ create mode 100644 gen/xyz/openbmc_project/CXL/meson.build
+ create mode 100644 yaml/xyz/openbmc_project/CXL.events.yaml
+
+diff --git a/gen/xyz/openbmc_project/CXL/meson.build b/gen/xyz/openbmc_project/CXL/meson.build
+new file mode 100644
+index 00000000..72f84628
+--- /dev/null
++++ b/gen/xyz/openbmc_project/CXL/meson.build
+@@ -0,0 +1,34 @@
++# Generated file; do not modify.
++
++sdbusplus_current_path = 'xyz/openbmc_project/CXL'
++
++generated_sources += custom_target(
++    'xyz/openbmc_project/CXL__cpp'.underscorify(),
++    input: [
++        '../../../../yaml/xyz/openbmc_project/CXL.events.yaml',
++    ],
++    output: [
++        'event.cpp',
++        'event.hpp',
++    ],
++    depend_files: sdbusplusplus_depfiles,
++    command: [
++        sdbuspp_gen_meson_prog,
++        '--command',
++        'cpp',
++        '--output',
++        meson.current_build_dir(),
++        '--tool',
++        sdbusplusplus_prog,
++        '--directory',
++        meson.current_source_dir() / '../../../../yaml',
++        'xyz/openbmc_project/CXL',
++    ],
++    install: should_generate_cpp,
++    install_dir: [
++        false,
++        get_option('includedir') / sdbusplus_current_path,
++    ],
++    build_by_default: should_generate_cpp,
++)
++
+diff --git a/gen/xyz/openbmc_project/meson.build b/gen/xyz/openbmc_project/meson.build
+index cfa170cf..86383a25 100644
+--- a/gen/xyz/openbmc_project/meson.build
++++ b/gen/xyz/openbmc_project/meson.build
+@@ -2,6 +2,7 @@
+ subdir('Association')
+ subdir('Attestation')
+ subdir('BIOSConfig')
++subdir('CXL')
+ subdir('Certs')
+ subdir('Channel')
+ subdir('Chassis')
+@@ -63,6 +64,54 @@ generated_markdown += custom_target(
+     build_by_default: should_generate_markdown,
+ )
+ 
++generated_markdown += custom_target(
++    'xyz/openbmc_project/CXL__markdown'.underscorify(),
++    input: [
++        '../../../yaml/xyz/openbmc_project/CXL.events.yaml',
++    ],
++    output: ['CXL.md'],
++    depend_files: sdbusplusplus_depfiles,
++    command: [
++        sdbuspp_gen_meson_prog,
++        '--command',
++        'markdown',
++        '--output',
++        meson.current_build_dir(),
++        '--tool',
++        sdbusplusplus_prog,
++        '--directory',
++        meson.current_source_dir() / '../../../yaml',
++        'xyz/openbmc_project/CXL',
++    ],
++    install: should_generate_markdown,
++    install_dir: [inst_markdown_dir / sdbusplus_current_path],
++    build_by_default: should_generate_markdown,
++)
++
++generated_registry += custom_target(
++    'xyz/openbmc_project/CXL__registry'.underscorify(),
++    input: [
++        '../../../yaml/xyz/openbmc_project/CXL.events.yaml',
++    ],
++    output: ['CXL.json'],
++    depend_files: sdbusplusplus_depfiles,
++    command: [
++        sdbuspp_gen_meson_prog,
++        '--command',
++        'registry',
++        '--output',
++        meson.current_build_dir(),
++        '--tool',
++        sdbusplusplus_prog,
++        '--directory',
++        meson.current_source_dir() / '../../../yaml',
++        'xyz/openbmc_project/CXL',
++    ],
++    install: should_generate_registry,
++    install_dir: [inst_registry_dir / sdbusplus_current_path],
++    build_by_default: should_generate_registry,
++)
++
+ generated_markdown += custom_target(
+     'xyz/openbmc_project/Certs__markdown'.underscorify(),
+     input: [
+diff --git a/yaml/xyz/openbmc_project/CXL.events.yaml b/yaml/xyz/openbmc_project/CXL.events.yaml
+new file mode 100644
+index 00000000..7d98e3ef
+--- /dev/null
++++ b/yaml/xyz/openbmc_project/CXL.events.yaml
+@@ -0,0 +1,178 @@
++version: 1.0.0
++
++description: >
++    Events indicating that a CXL memory device reported an event record (CXL
++    r3.1 section 8.2.9.2).
++
++errors:
++    - name: MediaError
++      severity: error
++      metadata:
++          - name: Device
++            type: object_path
++            primary: true
++            description: The inventory object of the CXL device.
++          - name: ErrorType
++            type: string
++            primary: true
++            description: The type of media error, such as a media ECC error.
++          - name: FailureData
++            type: string
++            description: An [optional] set of additional failure data.
++      en:
++          description: A CXL device reported an error on its memory media.
++          message: "Device {Device} reported a media error: {ErrorType}."
++      errno: EIO
++
++    - name: DataPathError
++      severity: error
++      metadata:
++          - name: Device
++            type: object_path
++            primary: true
++            description: The inventory object of the CXL device.
++          - name: FailureData
++            type: string
++            description: An [optional] set of additional failure data.
++      en:
++          description:
++              A CXL device reported an error on a data path between its
++              controller and its memory media.
++          message: Device {Device} reported a data path error.
++      errno: EIO
++
++    - name: AccessViolation
++      severity: error
++      metadata:
++          - name: Device
++            type: object_path
++            primary: true
++            description: The inventory object of the CXL device.
++          - name: ErrorType
++            type: string
++            primary: true
++            description:
++                The type of access violation, such as a TE state violation.
++          - name: FailureData
++            type: string
++            description: An [optional] set of additional failure data.
++      en:
++          description:
++              A CXL device blocked an access that violated its security state.
++          message: "Device {Device} reported an access violation: {ErrorType}."
++      errno: EACCES
++
++    - name: MediaStatusDegraded
++      severity: error
++      metadata:
++          - name: Device
++            type: object_path
++            primary: true
++            description: The inventory object of the CXL device.
++          - name: Status
++            type: string
++            primary: true
++            description: The media status reported by the device.
++      en:
++          description:
++              A CXL device reported that its media status changed from normal,
++              such as not ready or a loss of write persistency or data.
++          message: "Device {Device} media status is degraded: {Status}."
++      errno: EIO
++
++    - name: DeviceHealthDegraded
++      severity: error
++      metadata:
++          - name: Device
++            type: object_path
++            primary: true
++            description: The inventory object of the CXL device.
++          - name: Status
++            type: string
++            primary: true
++            description:
++                The health status, life used and temperature levels reported by
++                the device that are not normal.
++      en:
++          description:
++              A CXL device reported that its health changed from normal, such as
++              maintenance needed or a life used or temperature level reaching
++              its warning threshold.
++          message: "Device {Device} health is degraded: {Status}."
++      errno: EIO
++
++    - name: ConfigurationDataError
++      severity: error
++      metadata:
++          - name: Device
++            type: object_path
++            primary: true
++            description: The inventory object of the CXL device.
++          - name: FailureData
++            type: string
++            description: An [optional] set of additional failure data.
++      en:
++          description:
++              A CXL device reported that the configuration data of its memory
++              media, such as the SPD, is invalid or unsupported.
++          message: Device {Device} reported a configuration data error.
++      errno: EINVAL
++
++    - name: DeviceInternalError
++      severity: error
++      metadata:
++          - name: Device
++            type: object_path
++            primary: true
++            description: The inventory object of the CXL device.
++          - name: ErrorType
++            type: string
++            primary: true
++            description:
++                The type of internal error, such as a power management fault.
++          - name: FailureData
++            type: string
++            description: An [optional] set of additional failure data.
++      en:
++          description: A CXL device reported an error in one of its components.
++          message: "Device {Device} reported an internal error: {ErrorType}."
++      errno: EIO
++
++    - name: MemorySparingFailed
++      severity: error
++      metadata:
++          - name: Device
++            type: object_path
++            primary: true
++            description: The inventory object of the CXL device.
++          - name: FailureData
++            type: string
++            description:
++                An [optional] set of additional failure data, such as the reason
++                sparing failed.
++      en:
++          description: A CXL device failed to perform memory sparing.
++          message: Device {Device} failed to perform memory sparing.
++      errno: EIO
++
++events:
++    - name: MediaStatusNormal
++      metadata:
++          - name: Device
++            type: object_path
++            primary: true
++            description: The inventory object of the CXL device.
++      en:
++          description:
++              A CXL device reported that its media status returned to normal.
++          message: Device {Device} media status is normal.
++
++    - name: DeviceHealthNormal
++      metadata:
++          - name: Device
++            type: object_path
++            primary: true
++            description: The inventory object of the CXL device.
++      en:
++          description: A CXL device reported that its health returned to normal.
++          message: Device {Device} health is normal.
+-- 
+2.43.0
+

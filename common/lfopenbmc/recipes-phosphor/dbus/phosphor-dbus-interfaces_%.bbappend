@@ -13,6 +13,7 @@ SRC_URI:append = " \
     file://0010-Metric-Value-add-transceiver-optical-metrics.patch \
     file://0011-Metric-Value-add-RDMA-TX-request-counters.patch \
     file://0012-Metric-Value-add-NIC-TX-error-RX-discard-and-PFC-cou.patch \
+    file://0013-CXL-add-CXL-device-events.patch \
 "
 
 do_write_config[depends] = ""

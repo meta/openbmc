@@ -8,6 +8,7 @@ SRC_URI:append = " \
     file://0004-fru-device-fix-redundant-rescans-on-dbus-property-ch.patch \
     file://0005-nvme-device-Add-NVMe-MI-inventory-daemon.patch \
     file://0006-configurations-sandisk-Add-SN861-NVMe-support.patch \
+    file://0007-configuration-schema-add-CCIDevice.patch \
 "
 
 PACKAGECONFIG:append = " nvme-device"

@@ -6,20 +6,29 @@ set -e
 
 ADC0_PATH=""
 ADC1_PATH=""
+ADC1_CH=""
 
 for dev in /sys/bus/iio/devices/iio:device*; do
     if [ -f "$dev/name" ]; then
         dev_name=$(cat "$dev/name")
-        if [ "$dev_name" == "ast2600-adc0" ]; then
-            ADC0_PATH="$dev"
-        elif [ "$dev_name" == "ast2600-adc1" ]; then
-            ADC1_PATH="$dev"
-        fi
+        case "$dev_name" in
+            ast2600-adc0|ast2700-adc0)
+                ADC0_PATH="$dev"
+                ;;
+            ast2600-adc1)
+                ADC1_PATH="$dev"
+                ADC1_CH=2
+                ;;
+            ast2700-adc1)
+                ADC1_PATH="$dev"
+                ADC1_CH=0
+                ;;
+        esac
     fi
 done
 
-if [ -z "$ADC0_PATH" ] || [ -z "$ADC1_PATH" ]; then
-    echo "Error: Cannot find AST2600 ADC devices."
+if [ -z "$ADC0_PATH" ] || [ -z "$ADC1_PATH" ] || [ -z "$ADC1_CH" ]; then
+    echo "Error: Cannot find AST2600/AST2700 ADC devices."
     exit 1
 fi
 
@@ -65,10 +74,9 @@ set_adc_upper_bound()
     # Enable de-glitch for ADC channel 7
     echo 1 > "$ADC0_PATH"/events/in_voltage7_thresh_rising_en
 
-    # Set upper bound 0x1AF for ADC channel 10
-    echo 431 > "$ADC1_PATH"/events/in_voltage2_thresh_rising_value
-    # Enable de-glitch for ADC channel 10
-    echo 1 > "$ADC1_PATH"/events/in_voltage2_thresh_rising_en
+    # Set upper bound 0x1AF for SCM_P1V0 (AST2600: ADC10/ch2, AST2700: ADC8/ch0)
+    echo 431 > "$ADC1_PATH/events/in_voltage${ADC1_CH}_thresh_rising_value"
+    echo 1 > "$ADC1_PATH/events/in_voltage${ADC1_CH}_thresh_rising_en"
 }
 
 set_adc_upper_bound

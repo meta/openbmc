@@ -1,0 +1,121 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Avenash Asai Thambi <aasaitha@amd.com>
+Date: Tue, 1 Dec 2026 16:45:02 +0000
+Subject: [PATCH] spi-flash: do not end the mux list on a transient read error
+
+initDevice() stopped reading HostSPIFlash.MuxOutputs<i> at the first
+read that failed, so a transient D-Bus error looked like the end of the
+list. The BIOS device was then created without its mux GPIO, and every
+BIOS update of that boot logged "No GPIO lines configured for SPI
+muxing, proceeding." and then failed.
+
+Read Name and Polarity with dbusGetPropertyRetry(). An absent Name ends
+the list. A transient error is retried; all the mux reads of the device
+share one 120 s deadline. Polarity is read only after Name was read. A
+Name or Polarity that is still unreadable at the deadline, a Polarity
+that is absent while Name exists, and any other D-Bus error fail the
+device init with the last error. A value of the wrong D-Bus type is read
+as an empty string without an error, as before this change.
+
+This changes behavior on purpose: an entry that cannot be read now
+fails the device init, so the device is not created and is missing from
+the firmware inventory, where before it was created without its mux.
+A device without its mux shows as updatable, but every update of it
+fails, and at update time only an info line says that no mux GPIO is
+configured. A missing device, with the error logged at boot, points at
+the cause.
+
+Log the number of mux outputs configured.
+
+Tested on an Anacapa BMC (one MuxOutputs entry), with the previous
+change: after a normal boot and after each of 5 runs with Entity-Manager
+stopped (SIGSTOP) for 40 s while the SPI flash daemon starts, the daemon
+logged "1 mux output(s) configured", the absent MuxOutputs1 ended the
+list, and the BIOS device was listed in the Redfish firmware inventory.
+An earlier revision of this change also passed a BIOS update over
+Redfish that switched FM_MUX1_SEL after a 40 s stall (10 of 10 runs).
+
+Change-Id: Ie958e05baf9997af8bff24a7df011c6bc7a965a7
+Signed-off-by: Avenash Asai Thambi <aasaitha@amd.com>
+
+Upstream-Status: Submitted [https://gerrit.openbmc.org/c/openbmc/phosphor-bmc-code-mgmt/+/97707]
+---
+ spi-flash/spi_software_manager.cpp | 44 +++++++++++++++++++++++-------
+ 1 file changed, 34 insertions(+), 10 deletions(-)
+
+diff --git a/spi-flash/spi_software_manager.cpp b/spi-flash/spi_software_manager.cpp
+index 8e1709b..9708ffa 100644
+--- a/spi-flash/spi_software_manager.cpp
++++ b/spi-flash/spi_software_manager.cpp
+@@ -6,6 +6,7 @@
+ #include <phosphor-logging/lg2.hpp>
+ #include <sdbusplus/async.hpp>
+ 
++#include <chrono>
+ #include <exception>
+ 
+ PHOSPHOR_LOG2_USING;
+@@ -52,27 +53,50 @@ sdbusplus::async::task<bool> SPISoftwareManager::initDevice(
+     std::vector<std::string> names;
+     std::vector<bool> values;
+ 
++    // A read can fail because Entity-Manager is slow to answer while it
++    // scans; that must not look like the end of the MuxOutputs list, or the
++    // device runs without its mux for the whole boot. All the mux reads of
++    // this device share one deadline.
++    const auto deadline =
++        std::chrono::steady_clock::now() + dbusTransientRetryWindow;
++
+     for (size_t i = 0; true; i++)
+     {
+         const std::string iface = configIfaceMux + std::to_string(i);
+ 
+-        std::optional<std::string> name =
+-            co_await dbusGetRequiredProperty<std::string>(ctx, service, path,
+-                                                          iface, "Name");
+-
+-        std::optional<std::string> polarity =
+-            co_await dbusGetRequiredProperty<std::string>(ctx, service, path,
+-                                                          iface, "Polarity");
++        auto name = co_await dbusGetPropertyRetry<std::string>(
++            ctx, service, path, iface, "Name", deadline);
+ 
+-        if (!name.has_value() || !polarity.has_value())
++        if (name.status == DbusReadStatus::absent)
+         {
++            // No MuxOutputs<i> interface: the end of the list.
+             break;
+         }
+ 
+-        names.push_back(name.value());
+-        values.push_back((polarity == "High") ? 1 : 0);
++        if (!name.value)
++        {
++            error("Incomplete mux configuration {INTF} on {PATH}: {ERROR}",
++                  "INTF", iface, "PATH", path, "ERROR", name.error);
++            co_return false;
++        }
++
++        auto polarity = co_await dbusGetPropertyRetry<std::string>(
++            ctx, service, path, iface, "Polarity", deadline);
++
++        if (!polarity.value)
++        {
++            error("Incomplete mux configuration {INTF} on {PATH}: {ERROR}",
++                  "INTF", iface, "PATH", path, "ERROR", polarity.error);
++            co_return false;
++        }
++
++        names.push_back(*name.value);
++        values.push_back((*polarity.value == "High") ? 1 : 0);
+     }
+ 
++    info("SPI flash {PATH}: {COUNT} mux output(s) configured", "PATH", path,
++         "COUNT", names.size());
++
+     debug("SPI device: {INDEX1}:{INDEX2}", "INDEX1", spiControllerIndex.value(),
+           "INDEX2", spiDeviceIndex.value());
+ 
+-- 
+2.43.0
+

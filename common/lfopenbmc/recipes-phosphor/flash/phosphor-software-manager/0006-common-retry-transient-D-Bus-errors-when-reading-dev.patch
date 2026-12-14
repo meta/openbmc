@@ -1,0 +1,424 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Avenash Asai Thambi <aasaitha@amd.com>
+Date: Wed, 25 Nov 2026 19:07:48 +0000
+Subject: [PATCH] common: retry transient D-Bus errors when reading device
+ config
+
+The code-update daemons build each device once at start from the
+Entity-Manager configuration. getConfig() and dbusGetRequiredProperty()
+returned nothing on any exception, so a D-Bus timeout while
+Entity-Manager is busy (org.freedesktop.DBus.Error.NoReply) dropped the
+device for the whole boot, and the firmware inventory missed that CPLD,
+VR, retimer or BIOS until the daemon restarted.
+
+Add dbusGetPropertyRetry() in dbus_helper.hpp, one place for the policy.
+It sorts a failed read into:
+- absent: UnknownObject, UnknownInterface, UnknownProperty (sd-bus
+  answers a Get for an unknown interface or property with
+  UnknownProperty);
+- transient: NoReply, Timeout, TimedOut, ServiceUnknown, NameHasNoOwner,
+  LimitsExceeded;
+- failed: any other error, such as AccessDenied or UnknownMethod.
+Only transient errors are retried, every 2 s, until a deadline; absent
+and failed reads return at once. A value of the wrong D-Bus type is not
+detected here: sdbusplus reads it as a default value without an error,
+as before this change.
+
+The deadline is only checked before each retry; a call already in flight
+is not cut short. On Anacapa a Get to a stopped Entity-Manager returned
+NoReply only when Entity-Manager resumed (after 40 s and 160 s in the
+tests below), not after the 25 s D-Bus timeout: the sdbusplus async loop
+waits on the bus file descriptor and handles the call timeout only when
+other bus traffic wakes it. So the deadline is not a hard limit while a
+service does not answer.
+
+getConfig() now reads its four properties through this helper with one
+shared 120 s deadline. dbusGetRequiredProperty() uses it with a 120 s
+deadline per property. Its signature is unchanged, but every daemon that
+uses it (cpld, eeprom-device, i2c-vr, spi-flash, tpm) now retries
+transient errors, and each property has its own deadline, so a device
+read during a long Entity-Manager stall takes longer to init. The
+MuxOutputs loops in cpld and eeprom-device still end the list when a
+read gives up; only spi-flash is changed, in the next commit. A warning
+is logged on the first retry, an info line when a read recovers, and
+one error with the attempt count and the last cause when it gives up.
+
+Tested on an Anacapa BMC, with this change and the next one:
+- normal boot: the BIOS device was created with its mux;
+- Entity-Manager stopped (SIGSTOP) for 40 s while the SPI flash daemon
+  starts, 5 runs: the VendorIANA read got NoReply, was retried and read
+  on attempt 2, and the BIOS device was created with its mux and listed
+  in the Redfish firmware inventory (5 of 5);
+- Entity-Manager stopped for 160 s: the read returned NoReply after
+  160 s, the daemon logged one error and did not create the device; a
+  daemon restart created it again.
+An earlier revision of this change, which retried NoReply in the same
+way, also passed a BIOS update over Redfish after a 40 s stall (10 of
+10 runs). The error classification has a unit test
+(test/common/dbus_helper). A permanent error such as AccessDenied was
+not tested on hardware.
+
+Change-Id: I68a2836bc315a6d58e596635767a40e868f0a9c3
+Signed-off-by: Avenash Asai Thambi <aasaitha@amd.com>
+
+Upstream-Status: Submitted [https://gerrit.openbmc.org/c/openbmc/phosphor-bmc-code-mgmt/+/97706]
+---
+ common/include/dbus_helper.hpp          | 143 ++++++++++++++++++++++--
+ common/src/software_manager.cpp         |  75 ++++++-------
+ test/common/dbus_helper/dbus_helper.cpp |  39 +++++++
+ test/common/dbus_helper/meson.build     |  13 +++
+ test/common/meson.build                 |   1 +
+ 5 files changed, 223 insertions(+), 48 deletions(-)
+ create mode 100644 test/common/dbus_helper/dbus_helper.cpp
+ create mode 100644 test/common/dbus_helper/meson.build
+
+diff --git a/common/include/dbus_helper.hpp b/common/include/dbus_helper.hpp
+index e2e620a..1969ba1 100644
+--- a/common/include/dbus_helper.hpp
++++ b/common/include/dbus_helper.hpp
+@@ -4,12 +4,59 @@
+ #include <sdbusplus/async.hpp>
+ #include <sdbusplus/async/context.hpp>
+ 
++#include <chrono>
+ #include <optional>
++#include <string>
++#include <string_view>
++#include <variant>
+ 
+ PHOSPHOR_LOG2_USING;
+ 
++// The errors a service answers while it is too busy to reply or not yet on
++// the bus. Entity-Manager can be too busy to answer for a while during its
++// boot-time scans. Only these are retried; any other error fails at once.
++inline bool isDbusTransientError(std::string_view name)
++{
++    return name == "org.freedesktop.DBus.Error.NoReply" ||
++           name == "org.freedesktop.DBus.Error.Timeout" ||
++           name == "org.freedesktop.DBus.Error.TimedOut" ||
++           name == "org.freedesktop.DBus.Error.ServiceUnknown" ||
++           name == "org.freedesktop.DBus.Error.NameHasNoOwner" ||
++           name == "org.freedesktop.DBus.Error.LimitsExceeded";
++}
++
++// The errors that mean the object, interface or property does not exist.
++// sd-bus answers a Get for an unknown interface or property of an existing
++// object with UnknownProperty.
++inline bool isDbusAbsentError(std::string_view name)
++{
++    return name == "org.freedesktop.DBus.Error.UnknownObject" ||
++           name == "org.freedesktop.DBus.Error.UnknownInterface" ||
++           name == "org.freedesktop.DBus.Error.UnknownProperty";
++}
++
++// How long transient errors are retried.
++constexpr auto dbusTransientRetryWindow = std::chrono::seconds(120);
++constexpr auto dbusTransientRetryDelay = std::chrono::seconds(2);
++
++enum class DbusReadStatus
++{
++    ok,
++    absent,    // the object, interface or property does not exist
++    transient, // the service did not answer in time
++    failed,    // any other error
++};
++
+ template <typename T>
+-sdbusplus::async::task<std::optional<T>> dbusGetRequiredProperty(
++struct DbusRead
++{
++    std::optional<T> value;
++    DbusReadStatus status = DbusReadStatus::failed;
++    std::string error;
++};
++
++template <typename T>
++sdbusplus::async::task<DbusRead<T>> dbusGetPropertyOnce(
+     sdbusplus::async::context& ctx, const std::string& service,
+     const std::string& path, const std::string& intf,
+     const std::string& property)
+@@ -18,18 +65,98 @@ sdbusplus::async::task<std::optional<T>> dbusGetRequiredProperty(
+         sdbusplus::async::proxy().service(service).path(path).interface(
+             "org.freedesktop.DBus.Properties");
+ 
+-    std::optional<T> opt = std::nullopt;
++    DbusRead<T> result;
+     try
+     {
+-        std::variant<T> result =
++        std::variant<T> value =
+             co_await client.call<std::variant<T>>(ctx, "Get", intf, property);
++        result.value = std::get<T>(value);
++        result.status = DbusReadStatus::ok;
++    }
++    catch (const sdbusplus::exception::exception& e)
++    {
++        result.error = e.what();
++        if (isDbusAbsentError(e.name()))
++        {
++            result.status = DbusReadStatus::absent;
++        }
++        else if (isDbusTransientError(e.name()))
++        {
++            result.status = DbusReadStatus::transient;
++        }
++    }
++    catch (const std::exception& e)
++    {
++        result.error = e.what();
++    }
++    co_return result;
++}
+ 
+-        opt = std::get<T>(result);
++// Read a property and retry transient errors until the deadline. The
++// deadline is only checked before each retry; a call already in flight is not
++// cut short. With the sdbusplus async event loop, a call to a service that
++// does not answer can end later than the 25 s D-Bus timeout: the timeout is
++// only handled when other bus traffic wakes the loop. Absent and failed reads
++// are returned at once.
++template <typename T>
++sdbusplus::async::task<DbusRead<T>> dbusGetPropertyRetry(
++    sdbusplus::async::context& ctx, const std::string& service,
++    const std::string& path, const std::string& intf,
++    const std::string& property, std::chrono::steady_clock::time_point deadline)
++{
++    DbusRead<T> result;
++    for (int attempt = 1;; attempt++)
++    {
++        result =
++            co_await dbusGetPropertyOnce<T>(ctx, service, path, intf, property);
++        if (result.status != DbusReadStatus::transient)
++        {
++            if (result.status == DbusReadStatus::ok && attempt > 1)
++            {
++                info("Read {PROPERTY} on path {PATH}, interface {INTF} after "
++                     "{ATTEMPTS} attempts",
++                     "PROPERTY", property, "PATH", path, "INTF", intf,
++                     "ATTEMPTS", attempt);
++            }
++            co_return result;
++        }
++        if (std::chrono::steady_clock::now() + dbusTransientRetryDelay >=
++            deadline)
++        {
++            error("Property {PROPERTY} on path {PATH}, interface {INTF} "
++                  "unreadable after {ATTEMPTS} attempts: {ERROR}",
++                  "PROPERTY", property, "PATH", path, "INTF", intf, "ATTEMPTS",
++                  attempt, "ERROR", result.error);
++            co_return result;
++        }
++        if (attempt == 1)
++        {
++            warning("Reading {PROPERTY} on path {PATH}, interface {INTF} "
++                    "failed, retrying: {ERROR}",
++                    "PROPERTY", property, "PATH", path, "INTF", intf, "ERROR",
++                    result.error);
++        }
++        co_await sdbusplus::async::sleep_for(ctx, dbusTransientRetryDelay);
+     }
+-    catch (std::exception& e)
++}
++
++template <typename T>
++sdbusplus::async::task<std::optional<T>> dbusGetRequiredProperty(
++    sdbusplus::async::context& ctx, const std::string& service,
++    const std::string& path, const std::string& intf,
++    const std::string& property)
++{
++    DbusRead<T> result = co_await dbusGetPropertyRetry<T>(
++        ctx, service, path, intf, property,
++        std::chrono::steady_clock::now() + dbusTransientRetryWindow);
++
++    if (result.status == DbusReadStatus::absent ||
++        result.status == DbusReadStatus::failed)
+     {
+-        error("Missing property {PROPERTY} on path {PATH}, interface {INTF}",
+-              "PROPERTY", property, "PATH", path, "INTF", intf);
++        error("Missing property {PROPERTY} on path {PATH}, interface {INTF}: "
++              "{ERROR}",
++              "PROPERTY", property, "PATH", path, "INTF", intf, "ERROR",
++              result.error);
+     }
+-    co_return opt;
++    co_return result.value;
+ }
+diff --git a/common/src/software_manager.cpp b/common/src/software_manager.cpp
+index 4339133..20bcdbc 100644
+--- a/common/src/software_manager.cpp
++++ b/common/src/software_manager.cpp
+@@ -1,5 +1,7 @@
+ #include "software_manager.hpp"
+ 
++#include "dbus_helper.hpp"
++
+ #include <org/freedesktop/DBus/ObjectManager/common.hpp>
+ #include <phosphor-logging/lg2.hpp>
+ #include <sdbusplus/asio/object_server.hpp>
+@@ -46,56 +48,49 @@ static sdbusplus::async::task<std::optional<SoftwareConfig>> getConfig(
+     sdbusplus::async::context& ctx, const std::string& service,
+     const std::string& objectPath, const std::string& interfacePrefix)
+ {
+-    auto client = sdbusplus::async::proxy()
+-                      .service(service)
+-                      .path(objectPath)
+-                      .interface("org.freedesktop.DBus.Properties");
+-
+-    uint64_t vendorIANA = 0;
+-    std::string compatible{};
+-    std::string configType{};
+-    std::string configName{};
+-
+     const std::string interfaceName = interfacePrefix + ".FirmwareInfo";
+ 
+-    try
+-    {
+-        {
+-            auto propVendorIANA = co_await client.call<std::variant<uint64_t>>(
+-                ctx, "Get", interfaceName, "VendorIANA");
++    // Entity-Manager can be too busy to answer during its boot-time scans; a
++    // timeout here must not drop the device for the whole boot. The four
++    // reads share one deadline.
++    const auto deadline =
++        std::chrono::steady_clock::now() + dbusTransientRetryWindow;
+ 
+-            vendorIANA = std::get<uint64_t>(propVendorIANA);
+-        }
+-        {
+-            auto propCompatible =
+-                co_await client.call<std::variant<std::string>>(
+-                    ctx, "Get", interfaceName, "CompatibleHardware");
+-
+-            compatible = std::get<std::string>(propCompatible);
+-        }
+-        {
+-            auto propConfigType =
+-                co_await client.call<std::variant<std::string>>(
+-                    ctx, "Get", interfacePrefix, "Type");
++    auto vendorIANA = co_await dbusGetPropertyRetry<uint64_t>(
++        ctx, service, objectPath, interfaceName, "VendorIANA", deadline);
++    if (!vendorIANA.value)
++    {
++        error("Failed to get config with {ERROR}", "ERROR", vendorIANA.error);
++        co_return std::nullopt;
++    }
+ 
+-            configType = std::get<std::string>(propConfigType);
+-        }
+-        {
+-            auto propConfigName =
+-                co_await client.call<std::variant<std::string>>(
+-                    ctx, "Get", interfacePrefix, "Name");
++    auto compatible = co_await dbusGetPropertyRetry<std::string>(
++        ctx, service, objectPath, interfaceName, "CompatibleHardware",
++        deadline);
++    if (!compatible.value)
++    {
++        error("Failed to get config with {ERROR}", "ERROR", compatible.error);
++        co_return std::nullopt;
++    }
+ 
+-            configName = std::get<std::string>(propConfigName);
+-        }
++    auto configType = co_await dbusGetPropertyRetry<std::string>(
++        ctx, service, objectPath, interfacePrefix, "Type", deadline);
++    if (!configType.value)
++    {
++        error("Failed to get config with {ERROR}", "ERROR", configType.error);
++        co_return std::nullopt;
+     }
+-    catch (std::exception& e)
++
++    auto configName = co_await dbusGetPropertyRetry<std::string>(
++        ctx, service, objectPath, interfacePrefix, "Name", deadline);
++    if (!configName.value)
+     {
+-        error("Failed to get config with {ERROR}", "ERROR", e);
++        error("Failed to get config with {ERROR}", "ERROR", configName.error);
+         co_return std::nullopt;
+     }
+ 
+-    co_return SoftwareConfig(objectPath, vendorIANA, compatible, configType,
+-                             configName);
++    co_return SoftwareConfig(objectPath, *vendorIANA.value, *compatible.value,
++                             *configType.value, *configName.value);
+ }
+ 
+ sdbusplus::async::task<> SoftwareManager::initDevices(
+diff --git a/test/common/dbus_helper/dbus_helper.cpp b/test/common/dbus_helper/dbus_helper.cpp
+new file mode 100644
+index 0000000..e23865e
+--- /dev/null
++++ b/test/common/dbus_helper/dbus_helper.cpp
+@@ -0,0 +1,39 @@
++#include "common/include/dbus_helper.hpp"
++
++#include <gtest/gtest.h>
++
++TEST(DbusHelper, TransientErrorsAreRetried)
++{
++    EXPECT_TRUE(isDbusTransientError("org.freedesktop.DBus.Error.NoReply"));
++    EXPECT_TRUE(isDbusTransientError("org.freedesktop.DBus.Error.Timeout"));
++    EXPECT_TRUE(isDbusTransientError("org.freedesktop.DBus.Error.TimedOut"));
++    EXPECT_TRUE(
++        isDbusTransientError("org.freedesktop.DBus.Error.ServiceUnknown"));
++    EXPECT_TRUE(
++        isDbusTransientError("org.freedesktop.DBus.Error.NameHasNoOwner"));
++    EXPECT_TRUE(
++        isDbusTransientError("org.freedesktop.DBus.Error.LimitsExceeded"));
++}
++
++TEST(DbusHelper, AbsentErrorsAreNotRetried)
++{
++    for (const auto* name : {"org.freedesktop.DBus.Error.UnknownObject",
++                             "org.freedesktop.DBus.Error.UnknownInterface",
++                             "org.freedesktop.DBus.Error.UnknownProperty"})
++    {
++        EXPECT_TRUE(isDbusAbsentError(name)) << name;
++        EXPECT_FALSE(isDbusTransientError(name)) << name;
++    }
++}
++
++TEST(DbusHelper, PermanentErrorsAreNeitherAbsentNorTransient)
++{
++    for (const auto* name : {"org.freedesktop.DBus.Error.AccessDenied",
++                             "org.freedesktop.DBus.Error.UnknownMethod",
++                             "org.freedesktop.DBus.Error.NotSupported",
++                             "org.freedesktop.DBus.Error.InvalidArgs"})
++    {
++        EXPECT_FALSE(isDbusAbsentError(name)) << name;
++        EXPECT_FALSE(isDbusTransientError(name)) << name;
++    }
++}
+diff --git a/test/common/dbus_helper/meson.build b/test/common/dbus_helper/meson.build
+new file mode 100644
+index 0000000..7fbbe5e
+--- /dev/null
++++ b/test/common/dbus_helper/meson.build
+@@ -0,0 +1,13 @@
++test(
++    'dbus_helper',
++    executable(
++        'dbus_helper',
++        'dbus_helper.cpp',
++        include_directories: [common_include],
++        dependencies: [
++            sdbusplus_dep,
++            phosphor_logging_dep,
++            gtest,
++        ],
++    ),
++)
+diff --git a/test/common/meson.build b/test/common/meson.build
+index e45a200..48209b4 100644
+--- a/test/common/meson.build
++++ b/test/common/meson.build
+@@ -1,4 +1,5 @@
+ subdir('exampledevice')
++subdir('dbus_helper')
+ subdir('device')
+ subdir('events')
+ subdir('notify')
+-- 
+2.43.0
+

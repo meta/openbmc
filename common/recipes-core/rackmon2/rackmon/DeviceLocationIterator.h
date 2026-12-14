@@ -51,9 +51,12 @@ class DeviceLocationIterator {
   DeviceLocationIterator(
       const RegisterMapDatabase& registerMapDb,
       std::shared_ptr<Modbus> interface)
-      : regmaps(registerMapDb.regmaps), interface(interface) {
+      : regmaps(registerMapDb.regmaps), interface(std::move(interface)) {
     if (regmaps.empty()) {
       throw std::runtime_error("Empty register map is not allowed");
+    }
+    if (!this->interface) {
+      throw std::runtime_error("Null interface is not allowed");
     }
   }
 

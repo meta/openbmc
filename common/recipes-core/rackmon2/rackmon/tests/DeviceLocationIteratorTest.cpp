@@ -39,6 +39,8 @@ TEST(DeviceLocationIteratorTest, Basic) {
   RegisterMapDatabase db;
   db.load(nlohmann::json::parse(json1));
 
+  EXPECT_THROW(DeviceLocationIterator nullIterator(db, nullptr), runtime_error);
+
   json exp = R"({
     "device_path": "/tmp/blah",
     "baudrate": 19200,

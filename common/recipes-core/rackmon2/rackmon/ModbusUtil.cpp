@@ -625,7 +625,8 @@ int main(int argc, char* argv[]) {
   CLI11_PARSE(app, argc, argv);
 
   try {
-    // Release the UART lock after ServiceExclusion attempts to restore monitoring.
+    // Release the UART lock after ServiceExclusion attempts to restore
+    // monitoring.
     ModbusUtilLock portLock(tty);
     // Scoped to the try so that any failure destroys it, resuming
     // monitoring, before we report the error and exit.

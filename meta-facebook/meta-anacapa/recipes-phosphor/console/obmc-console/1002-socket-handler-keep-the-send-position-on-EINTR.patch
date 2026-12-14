@@ -1,0 +1,52 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Avenash Asai Thambi <aasaitha@amd.com>
+Date: Wed, 4 Nov 2026 04:18:17 +0000
+Subject: [PATCH] socket-handler: keep the send position on EINTR
+
+send_all() retries send() on EINTR with "continue", but the for loop
+then runs "pos += rc" with rc == -1. With pos == 0 the position wraps,
+and with pos > 0 one byte is sent twice.
+
+A blocking send() on a socket with a send timeout is not restarted
+after a signal handler (signal(7)); it fails with EINTR. Advance pos
+only after a send() that made progress, so a retried send() leaves it
+unchanged.
+
+Tested: "meson test" passes (23/23). Built and run on an AST2600 BMC
+together with the previous change (SO_SNDTIMEO on client sockets): the
+console stayed interactive and every reading client got the full
+output.
+
+Suggested-by: Jeremy Kerr <jk@ozlabs.org>
+Change-Id: I6928ddb9619f3fc9854af029ec006fce99cc041b
+Signed-off-by: Avenash Asai Thambi <aasaitha@amd.com>
+
+Upstream-Status: Submitted [https://gerrit.openbmc.org/c/openbmc/obmc-console/+/96713]
+---
+ socket-handler.c | 3 ++-
+ 1 file changed, 2 insertions(+), 1 deletion(-)
+
+diff --git a/socket-handler.c b/socket-handler.c
+index 4f4c13f..2f7a93b 100644
+--- a/socket-handler.c
++++ b/socket-handler.c
+@@ -163,7 +163,7 @@ static ssize_t send_all(struct client *client, void *buf, size_t len,
+ 		flags |= MSG_DONTWAIT;
+ 	}
+ 
+-	for (pos = 0; pos < len; pos += rc) {
++	for (pos = 0; pos < len;) {
+ 		rc = send(fd, (char *)buf + pos, len - pos, flags);
+ 		if (rc < 0) {
+ 			if (!block &&
+@@ -181,6 +181,7 @@ static ssize_t send_all(struct client *client, void *buf, size_t len,
+ 		if (rc == 0) {
+ 			return -1;
+ 		}
++		pos += rc;
+ 	}
+ 
+ 	return (ssize_t)pos;
+-- 
+2.43.0
+

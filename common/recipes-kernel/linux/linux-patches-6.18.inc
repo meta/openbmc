@@ -94,6 +94,7 @@ SRC_URI:append = " \
     file://0501-net-ncsi-specify-maximum-package-to-probe.patch \
     file://0502-net-usb-cdc_ether-add-NCSI-passthrough-support.patch \
     file://0503-net-ncsi-fix-use-after-free-in-ncsi_unregister_dev.patch \
+    file://0504-Add-RTL8211F-RMII-to-SGMII-bridge-support.patch \
 "
 
 #

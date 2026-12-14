@@ -2,10 +2,9 @@ FILESEXTRAPATHS:prepend := "${THISDIR}/linux-aspeed:"
 
 SRC_URI:append = " \
     file://sanmiguel-local.cfg \
-    file://1001-Add-RTL8211F-RMII-to-SGMII-bridge-support.patch \
-    file://1002-i2c-muxes-introduce-virtual-mux-host.patch \
-    file://1003-Squash-of-the-work-in-progress-series-on-this-branch.patch \
-    file://1004-virtual-mux-fail-fast-when-downstream-device-is-abse.patch \
+    file://1001-i2c-muxes-introduce-virtual-mux-host.patch \
+    file://1002-Squash-of-the-work-in-progress-series-on-this-branch.patch \
+    file://1003-virtual-mux-fail-fast-when-downstream-device-is-abse.patch \
 "
 
 

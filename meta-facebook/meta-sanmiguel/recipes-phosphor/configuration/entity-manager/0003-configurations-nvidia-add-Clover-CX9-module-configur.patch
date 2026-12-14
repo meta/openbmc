@@ -1,4 +1,4 @@
-From 2d5b4951bc74a2977ea23de409f9626b4dfca3f4 Mon Sep 17 00:00:00 2001
+From bfc65c15656e5b8a65e75f0237d97a44a255edb9 Mon Sep 17 00:00:00 2001
 From: Potin Lai <potin.lai@quantatw.com>
 Date: Thu, 5 Mar 2026 19:07:57 +0800
 Subject: [PATCH] configurations: nvidia: add Clover CX9 module configuration
@@ -27,7 +27,7 @@ Signed-off-by: Potin Lai <potin.lai@quantatw.com>
  create mode 100644 configurations/nvidia/clover_cx9.json
 
 diff --git a/configurations/meson.build b/configurations/meson.build
-index b393109..c5305e0 100644
+index d034fb0..7c68452 100644
 --- a/configurations/meson.build
 +++ b/configurations/meson.build
 @@ -373,6 +373,7 @@ configs = [
@@ -37,7 +37,7 @@ index b393109..c5305e0 100644
 +    'nvidia/clover_cx9.json',
      'nvidia/cx7_mezzanine_module.json',
      'nvidia/cx8_mezzanine_module.json',
-     'nvidia/cx9_mezzanine_module.json',
+     'nvidia/cx8_pcie_module.json',
 diff --git a/configurations/nvidia/clover_cx9.json b/configurations/nvidia/clover_cx9.json
 new file mode 100644
 index 0000000..1129750

@@ -1,4 +1,4 @@
-From fe67d060a1c7fae4cf3ab10138460d221e257c47 Mon Sep 17 00:00:00 2001
+From 9ca4f20bbca7b10e511f0d9a295fdd78276aa0c0 Mon Sep 17 00:00:00 2001
 From: Colin Huang <colin.huang2@amd.com>
 Date: Wed, 25 Nov 2026 19:00:37 +0800
 Subject: [PATCH] nvme-device: Add NVMe-MI inventory daemon
@@ -203,7 +203,7 @@ index 0000000..a9fd31e
 +Each entry must have a unique `Index`, `BusID`, and resulting name. The platform
 +supplies the file; these bus numbers are examples and are not defaults.
 diff --git a/meson.build b/meson.build
-index a45e316..bcca9ef 100644
+index a51302f..aaa3a1d 100644
 --- a/meson.build
 +++ b/meson.build
 @@ -27,7 +27,7 @@ if not boost.found()
@@ -1350,10 +1350,10 @@ index 0000000..8b3b91c
 +
 +} // namespace nvme
 diff --git a/test/meson.build b/test/meson.build
-index 94aea35..e1c2aa4 100644
+index de7c4a1..2544ffa 100644
 --- a/test/meson.build
 +++ b/test/meson.build
-@@ -99,3 +99,17 @@ test(
+@@ -106,3 +106,17 @@ test(
          link_with: gpio_presence_lib,
      ),
  )

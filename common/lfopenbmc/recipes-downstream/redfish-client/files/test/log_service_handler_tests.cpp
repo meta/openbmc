@@ -19,6 +19,7 @@
 #include <xyz/openbmc_project/Logging/Create/server.hpp>
 #include <xyz/openbmc_project/Logging/event.hpp>
 
+#include <atomic>
 #include <chrono>
 #include <condition_variable>
 #include <filesystem>
@@ -175,6 +176,219 @@ TEST_F(LogServiceHandlerTest, LoadFetchesParsesAndCommits)
 
     // load() drives the full path: fetch the collection over HTTP, parse it,
     // and commit its entries.
+    runAsync(ctx, [&]() -> sdbusplus::async::task<> {
+        co_await logServiceHandler->load();
+    }());
+
+    EXPECT_EQ(2, logManager.logs->size());
+}
+
+TEST_F(LogServiceHandlerTest, LoadFollowsNextLinkPagination)
+{
+    sdbusplus::async::context ctx;
+
+    SimpleTestHttpServer server(
+        [](const SimpleTestHttpServer::ReceivedHttpRequest& request) {
+            auto makePage = [](const std::string& id,
+                               const std::string& nextLink) {
+                nlohmann::json collection = {
+                    {"@odata.id",
+                     "/redfish/v1/Systems/System0/LogServices/EventLog/Entries"},
+                    {"@odata.type", "#LogEntryCollection.LogEntryCollection"},
+                    {"Members@odata.count", 1},
+                    {"Members", nlohmann::json::array({{
+                        {"@odata.id",
+                         "/redfish/v1/Systems/System0/LogServices/EventLog/Entries/" +
+                             id},
+                        {"@odata.type", "#LogEntry.v1_15_0.LogEntry"},
+                        {"Created", "2025-01-01T12:00:00+00:00"},
+                        {"EntryType", "Event"},
+                        {"Id", id},
+                        {"Message", "Test message"},
+                        {"MessageArgs", nlohmann::json::array()},
+                        {"MessageId", "OpenBMC.0.4.TestMessage"},
+                        {"Name", "System Event Log Entry"},
+                        {"Severity", "Warning"},
+                    }})},
+                };
+                if (!nextLink.empty())
+                {
+                    collection["Members@odata.nextLink"] = nextLink;
+                }
+                return collection.dump();
+            };
+
+            if (request.path.find("$skip") != std::string::npos)
+            {
+                return makePage("302", "");
+            }
+            return makePage("301", "/logs?$skip=1");
+        },
+        {});
+    auto logServiceHandler = std::make_shared<LogServiceHandler>(
+        ctx, std::format("http://localhost:{}/logs", server.getPort()),
+        std::nullopt);
+
+    runAsync(ctx, [&]() -> sdbusplus::async::task<> {
+        co_await logServiceHandler->load();
+    }());
+
+    EXPECT_EQ(2, logManager.logs->size());
+
+    auto requests = server.getReceivedRequests();
+    ASSERT_EQ(2, requests.size());
+    EXPECT_EQ("/logs", requests[0].path);
+    EXPECT_EQ("/logs?$skip=1", requests[1].path);
+}
+
+TEST_F(LogServiceHandlerTest, LoadStopsAtMaxNextLinkPages)
+{
+    sdbusplus::async::context ctx;
+
+    SimpleTestHttpServer server(
+        [](const SimpleTestHttpServer::ReceivedHttpRequest& request) {
+            auto pos = request.path.find("$skip=");
+            size_t skip = pos == std::string::npos
+                              ? 0
+                              : std::stoul(request.path.substr(pos + 6));
+            auto page = nlohmann::json::parse(kEventlogEntryCollectionJson);
+            if (skip > 0)
+            {
+                page["Members"] = nlohmann::json::array();
+            }
+            page["Members@odata.nextLink"] =
+                std::format("/logs?$skip={}", skip + 1);
+            return page.dump();
+        },
+        {});
+    auto logServiceHandler = std::make_shared<LogServiceHandler>(
+        ctx, std::format("http://localhost:{}/logs", server.getPort()),
+        std::nullopt);
+
+    runAsync(ctx, [&]() -> sdbusplus::async::task<> {
+        co_await logServiceHandler->load();
+    }());
+
+    EXPECT_EQ(20, server.getReceivedRequests().size());
+    EXPECT_EQ(2, logManager.logs->size());
+}
+
+TEST_F(LogServiceHandlerTest, LoadStopsOnCyclicNextLink)
+{
+    sdbusplus::async::context ctx;
+
+    SimpleTestHttpServer server(
+        [](const SimpleTestHttpServer::ReceivedHttpRequest& request) {
+            auto page = nlohmann::json::parse(kEventlogEntryCollectionJson);
+            if (request.path.find("$skip") == std::string::npos)
+            {
+                page["Members@odata.nextLink"] = "/logs?$skip=1";
+            }
+            else
+            {
+                page["Members"] = nlohmann::json::array();
+                page["Members@odata.nextLink"] = "/logs";
+            }
+            return page.dump();
+        },
+        {});
+    auto logServiceHandler = std::make_shared<LogServiceHandler>(
+        ctx, std::format("http://localhost:{}/logs", server.getPort()),
+        std::nullopt);
+
+    runAsync(ctx, [&]() -> sdbusplus::async::task<> {
+        co_await logServiceHandler->load();
+    }());
+
+    EXPECT_EQ(2, server.getReceivedRequests().size());
+    EXPECT_EQ(2, logManager.logs->size());
+}
+
+TEST_F(LogServiceHandlerTest, LoadFollowsNextLinkOnlyOnSameServer)
+{
+    sdbusplus::async::context ctx;
+
+    SimpleTestHttpServer otherServer(
+        [](const SimpleTestHttpServer::ReceivedHttpRequest&) {
+            return std::string(kEventlogEntryCollectionJson);
+        },
+        {});
+    std::atomic<unsigned short> port{0};
+    SimpleTestHttpServer server(
+        [&](const SimpleTestHttpServer::ReceivedHttpRequest& request) {
+            auto page = nlohmann::json::parse(kEventlogEntryCollectionJson);
+            if (request.path.find("$skip") == std::string::npos)
+            {
+                page["Members@odata.nextLink"] = std::format(
+                    "http://localhost:{}/logs?$skip=1", port.load());
+            }
+            else
+            {
+                page["Members"] = nlohmann::json::array();
+                page["Members@odata.nextLink"] = std::format(
+                    "http://localhost:{}/logs?$skip=2", otherServer.getPort());
+            }
+            return page.dump();
+        },
+        {});
+    port = server.getPort();
+    auto logServiceHandler = std::make_shared<LogServiceHandler>(
+        ctx, std::format("http://localhost:{}/logs", port.load()),
+        std::nullopt);
+
+    runAsync(ctx, [&]() -> sdbusplus::async::task<> {
+        co_await logServiceHandler->load();
+    }());
+
+    auto requests = server.getReceivedRequests();
+    ASSERT_EQ(2, requests.size());
+    EXPECT_EQ("/logs?$skip=1", requests[1].path);
+    EXPECT_TRUE(otherServer.getReceivedRequests().empty());
+    EXPECT_EQ(2, logManager.logs->size());
+}
+
+TEST_F(LogServiceHandlerTest, LoadDoesNotFollowRelativeNextLink)
+{
+    sdbusplus::async::context ctx;
+
+    SimpleTestHttpServer server(
+        [](const SimpleTestHttpServer::ReceivedHttpRequest&) {
+            auto page = nlohmann::json::parse(kEventlogEntryCollectionJson);
+            page["Members@odata.nextLink"] = "logs?$skip=1";
+            return page.dump();
+        },
+        {});
+    auto logServiceHandler = std::make_shared<LogServiceHandler>(
+        ctx, std::format("http://localhost:{}/logs", server.getPort()),
+        std::nullopt);
+
+    runAsync(ctx, [&]() -> sdbusplus::async::task<> {
+        co_await logServiceHandler->load();
+    }());
+
+    EXPECT_EQ(1, server.getReceivedRequests().size());
+    EXPECT_EQ(2, logManager.logs->size());
+}
+
+TEST_F(LogServiceHandlerTest, LoadMergesNextLinkPageWhenFirstPageHasNoMembers)
+{
+    sdbusplus::async::context ctx;
+
+    SimpleTestHttpServer server(
+        [](const SimpleTestHttpServer::ReceivedHttpRequest& request) {
+            auto page = nlohmann::json::parse(kEventlogEntryCollectionJson);
+            if (request.path.find("$skip") == std::string::npos)
+            {
+                page.erase("Members");
+                page["Members@odata.nextLink"] = "/logs?$skip=1";
+            }
+            return page.dump();
+        },
+        {});
+    auto logServiceHandler = std::make_shared<LogServiceHandler>(
+        ctx, std::format("http://localhost:{}/logs", server.getPort()),
+        std::nullopt);
+
     runAsync(ctx, [&]() -> sdbusplus::async::task<> {
         co_await logServiceHandler->load();
     }());
@@ -488,6 +702,46 @@ TEST_F(LogServiceHandlerTest, MixedOldAndRecentEntriesTest)
 
     // Only the recent entry (202) should be committed; old entries skipped
     EXPECT_EQ(1, numAfterCommit);
+}
+
+TEST_F(LogServiceHandlerTest, SkipHistoricalEntriesAfterFailedPageTest)
+{
+    sdbusplus::async::context ctx;
+    auto oldTimestamp =
+        std::format("{:%FT%T%Ez}", std::chrono::system_clock::now() -
+                                       std::chrono::seconds(120));
+    auto recentTimestamp =
+        std::format("{:%FT%T%Ez}", std::chrono::system_clock::now() -
+                                       std::chrono::seconds(10));
+    std::atomic<bool> failSecondPage{true};
+    SimpleTestHttpServer server(
+        [&](const SimpleTestHttpServer::ReceivedHttpRequest& request) {
+            if (request.path.find("$skip") == std::string::npos)
+            {
+                auto page = nlohmann::json::parse(
+                    makeLogEntryCollectionJson({{"201", oldTimestamp}}));
+                page["Members@odata.nextLink"] = "/logs?$skip=1";
+                return page.dump();
+            }
+            if (failSecondPage)
+            {
+                return std::string("{not json");
+            }
+            return makeLogEntryCollectionJson(
+                {{"202", oldTimestamp}, {"203", recentTimestamp}});
+        },
+        {});
+    auto logServiceHandler = std::make_shared<LogServiceHandler>(
+        ctx, std::format("http://localhost:{}/logs", server.getPort()), 60,
+        tmpdir);
+
+    runAsync(ctx, [&]() -> sdbusplus::async::task<> {
+        co_await logServiceHandler->load();
+        failSecondPage = false;
+        co_await logServiceHandler->load();
+    }());
+
+    EXPECT_EQ(1, logManager.logs->size());
 }
 
 static constexpr const char* kPsRunPwrFaultEntryCollectionJson = R"(

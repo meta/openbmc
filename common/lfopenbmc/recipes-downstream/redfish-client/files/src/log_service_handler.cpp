@@ -2,6 +2,7 @@
 #include <redfish_client/core/log_entry_mapper_registry.hpp>
 
 
+#include <nlohmann/json.hpp>
 #include <phosphor-logging/commit.hpp>
 #include <phosphor-logging/lg2.hpp>
 #include <sdbusplus/async/timer.hpp>
@@ -11,10 +12,12 @@
 #include <exception>
 #include <filesystem>
 #include <format>
+#include <iterator>
 #include <memory>
 #include <optional>
 #include <regex>
 #include <sstream>
+#include <unordered_set>
 #include <vector>
 
 PHOSPHOR_LOG2_USING;
@@ -85,6 +88,11 @@ auto LogServiceHandler::load() -> sdbusplus::async::task<>
         auto logEntryCollection =
             redfish_binding::LogEntryCollection::parseLogEntryCollection(
                 logEntryJson);
+        bool pageFailed = !co_await loadNextLink(logEntryCollection);
+        if (pageFailed && !committedEntries.isLoaded())
+        {
+            co_return;
+        }
         co_await commit(logEntryCollection);
     }
     catch (const std::exception& exn)
@@ -93,6 +101,86 @@ auto LogServiceHandler::load() -> sdbusplus::async::task<>
         debug("Exception while parsing url response: {URL}", "URL",
               url.c_str());
     };
+}
+
+auto LogServiceHandler::loadNextLink(
+    redfish_binding::LogEntryCollection::LogEntryCollection& collection)
+    -> sdbusplus::async::task<bool>
+{
+    constexpr size_t maxPages = 20;
+
+    std::unordered_set<std::string> visitedUrls{url};
+
+    auto& firstNextLink = collection.getMembersOdataNextLink();
+    std::string nextPageUrl =
+        firstNextLink.hasValue() && !firstNextLink.value().empty()
+            ? buildNextPageUrl(url, firstNextLink.value())
+            : std::string{};
+
+    while (!nextPageUrl.empty() && visitedUrls.insert(nextPageUrl).second)
+    {
+        if (visitedUrls.size() > maxPages)
+        {
+            warning(
+                "Stopped following Members@odata.nextLink of {URL} after {PAGES} pages",
+                "URL", url, "PAGES", maxPages);
+            co_return true;
+        }
+
+        std::string logEntryJson;
+
+        try
+        {
+            AsyncHttpHandle pageHandle(nextPageUrl);
+            auto response = co_await pageHandle.get(ctx);
+            if (response.code != 200)
+            {
+                throw std::runtime_error(
+                    std::format("Http response error code: {}", response.code));
+            }
+            logEntryJson = response.body;
+        }
+        catch (const std::exception& exn)
+        {
+            info("Exception while querying url {URL}: {EXC}", "URL",
+                 nextPageUrl, "EXC", exn.what());
+            co_return false;
+        };
+
+        try
+        {
+            auto pageCollection =
+                redfish_binding::LogEntryCollection::parseLogEntryCollection(
+                    logEntryJson);
+
+            auto& dstMembers = collection.getMembers();
+            auto& srcMembers = pageCollection.getMembers();
+            if (srcMembers.hasValue())
+            {
+                if (!dstMembers.hasValue())
+                {
+                    dstMembers.setValue(nlohmann::json::array());
+                }
+                auto& dstVec = dstMembers.value();
+                auto& srcVec = srcMembers.value();
+                dstVec.insert(dstVec.end(),
+                              std::make_move_iterator(srcVec.begin()),
+                              std::make_move_iterator(srcVec.end()));
+            }
+
+            auto& nextLink = pageCollection.getMembersOdataNextLink();
+            nextPageUrl = nextLink.hasValue() && !nextLink.value().empty()
+                              ? buildNextPageUrl(url, nextLink.value())
+                              : std::string{};
+        }
+        catch (const std::exception& exn)
+        {
+            info("Exception while parsing url response {URL}: {EXC}", "URL",
+                 nextPageUrl, "EXC", exn.what());
+            co_return false;
+        };
+    }
+    co_return true;
 }
 
 auto LogServiceHandler::commit(
@@ -180,6 +268,30 @@ std::string LogServiceHandler::getPersistPath(const std::string& url,
                : std::filesystem::path(persistDir) /
                      std::filesystem::path(std::regex_replace(
                          url, std::regex("[^a-zA-Z0-9]"), "_"));
+}
+
+std::string LogServiceHandler::buildNextPageUrl(const std::string& baseUrl,
+                                                const std::string& nextLink)
+{
+    auto schemeEnd = baseUrl.find("://");
+    if (schemeEnd != std::string::npos)
+    {
+        std::string origin =
+            baseUrl.substr(0, baseUrl.find('/', schemeEnd + 3));
+        if (nextLink.starts_with('/') && !nextLink.starts_with("//"))
+        {
+            return origin + nextLink;
+        }
+        if (nextLink.starts_with(origin) &&
+            (nextLink.size() == origin.size() ||
+             nextLink[origin.size()] == '/' || nextLink[origin.size()] == '?'))
+        {
+            return nextLink;
+        }
+    }
+    warning("Not following Members@odata.nextLink {LINK} of {URL}", "LINK",
+            nextLink, "URL", baseUrl);
+    return {};
 }
 
 } // namespace redfish_client::core

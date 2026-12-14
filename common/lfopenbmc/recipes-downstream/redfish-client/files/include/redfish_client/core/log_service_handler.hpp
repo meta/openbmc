@@ -53,11 +53,18 @@ class LogServiceHandler : private sdbusplus::async::context_ref,
     PersistMap committedEntries;
     std::unique_ptr<AsyncHttpHandle> httpHandle;
 
+    auto loadNextLink(
+        redfish_binding::LogEntryCollection::LogEntryCollection& collection)
+        -> sdbusplus::async::task<bool>;
+
     void commit(redfish_binding::LogEntry::LogEntry& entry,
                 std::optional<size_t> historicalThresholdSeconds);
 
     static std::string getPersistPath(const std::string& url,
                                       const std::string& persistDir);
+
+    static std::string buildNextPageUrl(const std::string& baseUrl,
+                                        const std::string& nextLink);
 };
 
 } // namespace redfish_client::core

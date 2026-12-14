@@ -1,0 +1,58 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Sean Lee <Sean.Lee@amd.com>
+Date: Thu, 26 Nov 2026 18:47:14 +0800
+Subject: [PATCH] oemcommands: pack BtpprData to match BIOS layout
+
+The response of Get BootTime PPR Information (NetFn 0x30, Cmd 0x91,
+Function Select 01h) is built by copying BtpprData entries directly
+into the response buffer. Without packing, the compiler inserts
+padding after 'index' and 'dataLen' so that the uint16_t members are
+aligned, which makes the response 28 bytes instead of the 26 bytes
+defined in the OEM command specification.
+
+BIOS parses the response with a packed structure, so all fields after
+the ROW index are shifted: RepairType, SoC number, length and payload
+are decoded incorrectly. As a result BIOS never performs the repair
+and never reports the result via Set BootTime PPR Result (Cmd 0x90).
+
+Pack BtpprData so the response layout matches the specification:
+  CC | index | repairType (LE) | socNum | entryNum | len | data[10]
+
+Tested:
+Inject a DRAM UCE non-fatal error from the host and verify that
+bmc-ras generates *_btppr.json, then DC cycle the host and wait for
+*_btppr_status.json to be created when BTPPR is finished:
+  {"pprStatusOut":[{"RepairEntryNum":0,"RepairResult":1,
+    "RepairResultStr":"PASS","RepairType":32768,"SocNum":0}]}
+
+Change-Id: I11b88cf9798157cbd6dc4409808980942936c840
+Signed-off-by: Sean Lee <Sean.Lee@amd.com>
+
+Upstream-Status: Submitted [https://gerrit.openbmc.org/c/openbmc/fb-ipmi-oem/+/97730]
+---
+ include/oemcommands.hpp | 2 ++
+ 1 file changed, 2 insertions(+)
+
+diff --git a/include/oemcommands.hpp b/include/oemcommands.hpp
+index 8fd52b9..a727723 100644
+--- a/include/oemcommands.hpp
++++ b/include/oemcommands.hpp
+@@ -190,6 +190,7 @@ struct BtpprEntry
+     std::filesystem::path path;
+ };
+ 
++#pragma pack(push, 1)
+ struct BtpprData
+ {
+     uint8_t index;
+@@ -199,6 +200,7 @@ struct BtpprData
+     uint8_t dataLen;
+     uint16_t data[BTPPR_PAYLOAD_SIZE];
+ };
++#pragma pack(pop)
+ 
+ typedef struct
+ {
+-- 
+2.43.0
+

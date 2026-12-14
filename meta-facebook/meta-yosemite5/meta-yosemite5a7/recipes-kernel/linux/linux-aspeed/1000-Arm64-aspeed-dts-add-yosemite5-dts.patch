@@ -25,7 +25,7 @@ new file mode 100644
 index 000000000..38ac86dbc
 --- /dev/null
 +++ b/arch/arm64/boot/dts/aspeed/aspeed-bmc-facebook-yosemite5a7.dts
-@@ -0,0 +1,1387 @@
+@@ -0,0 +1,1389 @@
 +// SPDX-License-Identifier: GPL-2.0+
 +// Copyright (c) 2025 Facebook Inc.
 +
@@ -1012,6 +1012,8 @@ index 000000000..38ac86dbc
 +};
 +
 +&i2c9 {
++	debounce-level = <15>;
++	manual-data-hold = <1>;
 +	status = "okay";
 +
 +	power-sensor@40 {

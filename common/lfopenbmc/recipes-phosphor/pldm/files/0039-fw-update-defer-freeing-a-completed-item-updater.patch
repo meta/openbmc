@@ -1,0 +1,131 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: P Arun Kumar Reddy <arunpapannagari23@gmail.com>
+Date: Sun, 22 Nov 2026 14:36:31 +0530
+Subject: [PATCH 1/7] fw-update: defer freeing a completed item updater
+
+ItemUpdateManager destroys the DeviceUpdater as soon as an update
+completes, but the updater reports completion from inside its own
+callbacks. When the firmware device reports a failed transfer,
+verification or apply, the updater then cancels the component from
+freed memory, sending CancelUpdateComponent to an EID read from it.
+When the RequestFirmwareData timeout fails the update, the expiring
+timer is freed while its handler is still running.
+
+Destroy the updater from a deferred event instead, once the callback
+that completed the update has returned. The response to that cancel
+arrives after the updater is gone and is dropped.
+
+Tested: The new test fails under valgrind on master, with an invalid
+read in sendCancelUpdateComponentRequest() of memory freed by
+teardownUpdate(), and passes with this change. CI passes.
+
+Change-Id: Ia6dfdcdb2de4616738b58994d73e3dfbccbede68
+Signed-off-by: P Arun Kumar Reddy <arunpapannagari23@gmail.com>
+
+Upstream-Status: Submitted [https://gerrit.openbmc.org/c/openbmc/pldm/+/97605]
+---
+ fw-update/item_update_manager.cpp           | 10 ++++++-
+ fw-update/item_update_manager.hpp           | 10 ++++---
+ fw-update/test/item_update_manager_test.cpp | 29 +++++++++++++++++++--
+ 3 files changed, 43 insertions(+), 6 deletions(-)
+
+diff --git a/fw-update/item_update_manager.cpp b/fw-update/item_update_manager.cpp
+index ffb358c..6cf2b30 100644
+--- a/fw-update/item_update_manager.cpp
++++ b/fw-update/item_update_manager.cpp
+@@ -278,7 +278,15 @@ void ItemUpdateManager::completeUpdate(bool status)
+ 
+ void ItemUpdateManager::teardownUpdate()
+ {
+-    deviceUpdater.reset();
++    if (deviceUpdater)
++    {
++        // The updater can be running the callback that completed the update
++        releasedUpdater = std::move(deviceUpdater);
++        releaseUpdaterEvent = std::make_unique<sdeventplus::source::Defer>(
++            event, [this](sdeventplus::source::EventBase&) {
++                releasedUpdater.reset();
++            });
++    }
+     packageDataStream.reset();
+     parser.reset();
+     packageMap.reset();
+diff --git a/fw-update/item_update_manager.hpp b/fw-update/item_update_manager.hpp
+index 115e356..3196069 100644
+--- a/fw-update/item_update_manager.hpp
++++ b/fw-update/item_update_manager.hpp
+@@ -230,9 +230,10 @@ class ItemUpdateManager : public UpdateManagerBase, public ItemUpdateIntf
+     /**
+      * @brief Common teardown path for cleaning up update resources
+      *
+-     * Resets deviceUpdater, packageDataStream, packageMap, dupFd and
+-     * marks updateInProgress as false. Should be called from all cleanup
+-     * paths to ensure consistent resource management.
++     * Releases deviceUpdater once the event loop runs again, resets
++     * packageDataStream, packageMap, dupFd and marks updateInProgress as
++     * false. Should be called from all cleanup paths to ensure consistent
++     * resource management.
+      */
+     void teardownUpdate();
+ 
+@@ -240,6 +241,9 @@ class ItemUpdateManager : public UpdateManagerBase, public ItemUpdateIntf
+     std::unique_ptr<ActivationProgress> activationProgress;
+     std::unique_ptr<pkg::PackageParser> parser;
+     std::unique_ptr<DeviceUpdater> deviceUpdater;
++    /** @brief The updater of the last update until the event loop runs again */
++    std::unique_ptr<DeviceUpdater> releasedUpdater;
++    std::unique_ptr<sdeventplus::source::Defer> releaseUpdaterEvent;
+     /**
+      * @brief Start time of the firmware update flow
+      *
+diff --git a/fw-update/test/item_update_manager_test.cpp b/fw-update/test/item_update_manager_test.cpp
+index adfb60e..465ce8b 100644
+--- a/fw-update/test/item_update_manager_test.cpp
++++ b/fw-update/test/item_update_manager_test.cpp
+@@ -45,12 +45,20 @@ class ItemUpdateManagerTest : public testing::Test
+         return manager.activationProgress.get();
+     }
+ 
+-    // StartUpdate defers the package processing to the event loop
++    static software::Activation::Activations activationOf(
++        ItemUpdateManager& manager)
++    {
++        return manager.inProgressActivation->activation();
++    }
++
++    // StartUpdate defers the package processing to the event loop, after the
++    // release of the previous update's updater
+     void startUpdate(ItemUpdateManager& manager)
+     {
+         ASSERT_NE(packageFd, -1);
+         manager.startUpdate(sdbusplus::message::unix_fd{packageFd});
+-        event.run(std::nullopt);
++        while (sd_event_run(event.get(), 0) > 0)
++        {}
+     }
+ 
+     // RequestFirmwareData for a 512-byte chunk at the given offset
+@@ -131,3 +139,20 @@ TEST_F(ItemUpdateManagerTest, activationProgressRestartsAfterTeardown)
+     EXPECT_EQ(response[sizeof(pldm_msg_hdr)], PLDM_SUCCESS);
+     EXPECT_EQ(progressOf(manager)->progress(), 48);
+ }
++
++TEST_F(ItemUpdateManagerTest, failedTransferFailsUpdate)
++{
++    ItemUpdateManager manager(eid, event, handler, instanceIdDb, objPath, "sw",
++                              descriptors, componentInfo);
++    startUpdate(manager);
++
++    // The updater cancels the component after the failure completed the update
++    std::array<uint8_t, sizeof(pldm_msg_hdr) + 1> transferCompleteReq{
++        0x8A, 0x05, PLDM_TRANSFER_COMPLETE, PLDM_FWUP_FD_ABORTED_TRANSFER};
++    auto response = manager.handleRequest(
++        eid, PLDM_TRANSFER_COMPLETE,
++        reinterpret_cast<const pldm_msg*>(transferCompleteReq.data()), 1);
++    ASSERT_GT(response.size(), sizeof(pldm_msg_hdr));
++    EXPECT_EQ(response[sizeof(pldm_msg_hdr)], PLDM_SUCCESS);
++    EXPECT_EQ(activationOf(manager), software::Activation::Activations::Failed);
++}
+-- 
+2.43.0
+

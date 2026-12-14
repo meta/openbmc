@@ -92,6 +92,25 @@ SRC_URI:append:openbmc-fb-lf = " \
     file://0038-Mark-variables-only-read-by-assert-maybe_unused.patch \
 "
 
+# Firmware update fixes for devices that reset or are rediscovered while an
+# update runs (seen with the AMD BE-NIC on Anacapa). Upstream, unmerged:
+# 0039 https://gerrit.openbmc.org/c/openbmc/pldm/+/97605
+# 0040 https://gerrit.openbmc.org/c/openbmc/pldm/+/98111
+# 0041 https://gerrit.openbmc.org/c/openbmc/pldm/+/98113
+# 0042 https://gerrit.openbmc.org/c/openbmc/pldm/+/98112
+# 0043 https://gerrit.openbmc.org/c/openbmc/pldm/+/98114
+# 0044 https://gerrit.openbmc.org/c/openbmc/pldm/+/98115
+# 0045 https://gerrit.openbmc.org/c/openbmc/pldm/+/98116
+SRC_URI:append:openbmc-fb-lf = " \
+    file://0039-fw-update-defer-freeing-a-completed-item-updater.patch \
+    file://0040-fw-update-answer-a-retried-Transfer-Verify-ApplyComp.patch \
+    file://0041-fw-update-report-a-failed-component-after-canceling-.patch \
+    file://0042-fw-update-time-the-wait-for-the-first-RequestFirmwar.patch \
+    file://0043-fw-update-fail-the-update-when-a-request-cannot-be-s.patch \
+    file://0044-fw-update-fail-an-update-whose-device-goes-away-or-i.patch \
+    file://0045-fw-update-time-the-waits-for-VerifyComplete-and-Appl.patch \
+"
+
 # Build pldm with NDEBUG so assert() compiles out. stdexec's
 # __polymorphic_downcast asserts a dynamic_cast on every exec::task step, which
 # nearly doubled pldmd's CPU per sensor read. meson still adds

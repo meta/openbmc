@@ -1,0 +1,417 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Avenash Asai Thambi <aasaitha@amd.com>
+Date: Sun, 6 Dec 2026 05:52:16 +0000
+Subject: [PATCH 3/7] fw-update: report a failed component after canceling it
+
+When a component's transfer, verification or apply fails, or the
+firmware device stops requesting firmware data (UA_T2), DeviceUpdater
+reports the device update as failed and then sends
+CancelUpdateComponent. Reporting the failure ends the item update and
+releases the DeviceUpdater, so the CancelUpdateComponent response is
+dropped: the update does not go on with the next component as
+cancelUpdateComponent() intends, and nothing takes the device out of
+update mode. The device stays in update mode until its FD_T1 timeout,
+and an update of it retried in the meantime is refused with
+ALREADY_IN_UPDATE_MODE. CancelUpdateComponent is also sent before the
+response to the device's own TransferComplete, VerifyComplete or
+ApplyComplete.
+
+Mark the component failed and send CancelUpdateComponent (DSP0267
+v1.3.0 section 12.13, and Table 2 for the UA_T2 timeout) after the
+response to the device's request, and leave the outcome to its
+response, as cancelUpdateComponent() already handles it: go on with
+the next component, activate the components that were updated, or
+abandon the update with CancelUpdate when none was. When
+CancelUpdateComponent cannot be sent, gets no response or is refused,
+abandon the update with CancelUpdate (section 12.14) instead of
+leaving it in progress.
+
+A component that failed is remembered: when the other components are
+activated, the update is still reported as failed. The
+RequestFirmwareData timer is stopped when a component is canceled or
+the update abandoned, so it cannot fire later for another component.
+A CancelUpdateComponent answered with BUSY_IN_BACKGROUND, which the
+specification asks to retry after UA_T1, is treated as refused and the
+update is abandoned with CancelUpdate.
+
+The failure is now reported from the event loop, so
+ItemUpdateManagerTest failedTransferFailsUpdate runs it before
+checking the Activation.
+
+Related: https://gerrit.openbmc.org/c/openbmc/pldm/+/93531 tracks the
+status of each component until activation.
+
+Tested: DeviceUpdater unit tests. ComponentFailureTest (transfer,
+verify and apply failure) and the test for a refused
+CancelUpdateComponent fail without this change and pass with it; the
+test for a canceled component moving on passes with it, and
+CanceledComponentFailsTheUpdateAfterActivation (a canceled first
+component, the second one activated) checks that the update is
+reported as failed.
+
+Change-Id: Ic94088a10a4d110419f6bd5dccc079353aa99f03
+Signed-off-by: Avenash Asai Thambi <aasaitha@amd.com>
+
+Upstream-Status: Submitted [https://gerrit.openbmc.org/c/openbmc/pldm/+/98113]
+---
+ fw-update/device_updater.cpp                |  60 ++++++--
+ fw-update/device_updater.hpp                |   9 ++
+ fw-update/test/device_updater_test.cpp      | 147 ++++++++++++++++++++
+ fw-update/test/item_update_manager_test.cpp |   4 +-
+ 4 files changed, 206 insertions(+), 14 deletions(-)
+
+diff --git a/fw-update/device_updater.cpp b/fw-update/device_updater.cpp
+index 91641f7..ad1d293 100644
+--- a/fw-update/device_updater.cpp
++++ b/fw-update/device_updater.cpp
+@@ -572,10 +572,11 @@ bool DeviceUpdater::updateComponent(mctp_eid_t eid, const pldm_msg* response,
+ void DeviceUpdater::createRequestFwDataTimer()
+ {
+     reqFwDataTimer = std::make_unique<sdbusplus::Timer>([this]() -> void {
+-        componentUpdateStatus[componentIndex] = ComponentUpdateStatus::Failed;
+-        sendCancelUpdateComponentRequest();
++        error(
++            "No firmware data request from endpoint ID '{EID}' at component index '{COMPONENT_INDEX}' in time",
++            "EID", eid, "COMPONENT_INDEX", componentIndex);
+         events::generateTransferFailed(targetPath, pkgVersion);
+-        updateManager->updateDeviceCompletion(eid, false);
++        cancelComponentUpdate();
+     });
+ }
+ 
+@@ -814,9 +815,7 @@ Response DeviceUpdater::transferComplete(const pldm_msg* request,
+             "EID", eid, "COMPONENT_VERSION", componentVersion, "RESULT",
+             transferResult);
+         events::generateTransferFailed(targetPath, pkgVersion);
+-        updateManager->updateDeviceCompletion(eid, false);
+-        componentUpdateStatus[componentIndex] = ComponentUpdateStatus::Failed;
+-        sendCancelUpdateComponentRequest();
++        cancelComponentUpdate();
+     }
+ 
+     rc = encode_transfer_complete_resp(request->hdr.instance_id, completionCode,
+@@ -880,9 +879,7 @@ Response DeviceUpdater::verifyComplete(const pldm_msg* request,
+             "EID", eid, "COMPONENT_VERSION", componentVersion, "RESULT",
+             verifyResult);
+         events::generateVerificationFailed(targetPath, pkgVersion);
+-        updateManager->updateDeviceCompletion(eid, false);
+-        componentUpdateStatus[componentIndex] = ComponentUpdateStatus::Failed;
+-        sendCancelUpdateComponentRequest();
++        cancelComponentUpdate();
+     }
+ 
+     rc = encode_verify_complete_resp(request->hdr.instance_id, completionCode,
+@@ -969,9 +966,7 @@ Response DeviceUpdater::applyComplete(const pldm_msg* request,
+             "EID", eid, "COMPONENT_VERSION", componentVersion, "ERROR",
+             applyResult);
+         events::generateActivateFailed(targetPath, pkgVersion);
+-        updateManager->updateDeviceCompletion(eid, false);
+-        componentUpdateStatus[componentIndex] = ComponentUpdateStatus::Failed;
+-        sendCancelUpdateComponentRequest();
++        cancelComponentUpdate();
+     }
+ 
+     rc = encode_apply_complete_resp(request->hdr.instance_id, completionCode,
+@@ -1072,7 +1067,15 @@ void DeviceUpdater::activateFirmware(mctp_eid_t eid, const pldm_msg* response,
+ 
+     activationComplete = true;
+     updateManager->updateActivationProgress();
+-    updateManager->updateDeviceCompletion(eid, true);
++    if (componentFailed)
++    {
++        // The components that were updated are activated, but a component of
++        // this device failed and was canceled: the update did not succeed
++        error(
++            "Firmware update of endpoint ID '{EID}' activated, but a component failed and was canceled",
++            "EID", eid);
++    }
++    updateManager->updateDeviceCompletion(eid, !componentFailed);
+ }
+ 
+ void DeviceUpdater::sendCancelUpdateComponentRequest()
+@@ -1095,6 +1098,7 @@ void DeviceUpdater::sendCancelUpdateComponentRequest()
+         error(
+             "Failed to encode cancel update component request for endpoint ID '{EID}', component index '{COMPONENT_INDEX}', response code '{RC}'",
+             "EID", eid, "COMPONENT_INDEX", componentIndex, "RC", rc);
++        failAndCancelUpdate();
+         return;
+     }
+ 
+@@ -1106,6 +1110,7 @@ void DeviceUpdater::sendCancelUpdateComponentRequest()
+         error(
+             "Failed to send cancel update component request for endpoint ID '{EID}', component index '{COMPONENT_INDEX}', response code '{RC}'",
+             "EID", eid, "COMPONENT_INDEX", componentIndex, "RC", rc);
++        failAndCancelUpdate();
+     }
+ }
+ 
+@@ -1118,6 +1123,7 @@ void DeviceUpdater::cancelUpdateComponent(
+         error(
+             "No response received for cancel update component for endpoint ID '{EID}'",
+             "EID", eid);
++        failAndCancelUpdate();
+         return;
+     }
+ 
+@@ -1130,6 +1136,7 @@ void DeviceUpdater::cancelUpdateComponent(
+             "Failed to decode cancel update component response for endpoint ID '{EID}', component index '{COMPONENT_INDEX}', completion code '{CC}'",
+             "EID", eid, "COMPONENT_INDEX", componentIndex, "CC",
+             completionCode);
++        failAndCancelUpdate();
+         return;
+     }
+     if (completionCode)
+@@ -1138,6 +1145,7 @@ void DeviceUpdater::cancelUpdateComponent(
+             "Failed to cancel update component for endpoint ID '{EID}', component index '{COMPONENT_INDEX}', completion code '{CC}'",
+             "EID", eid, "COMPONENT_INDEX", componentIndex, "CC",
+             completionCode);
++        failAndCancelUpdate();
+         return;
+     }
+ 
+@@ -1174,6 +1182,27 @@ void DeviceUpdater::cancelUpdateComponent(
+     }
+ }
+ 
++void DeviceUpdater::cancelComponentUpdate()
++{
++    // DSP0267 12.13: cancel the current component with CancelUpdateComponent;
++    // its response moves on to the next component, activates the components
++    // that were updated, or abandons the update. The update is not reported
++    // as failed here: that would release this updater and drop the response.
++    // The request is sent after the response to the device's own request.
++    // The failure is remembered: if other components are activated, the
++    // update is still reported as failed.
++    componentUpdateStatus[componentIndex] = ComponentUpdateStatus::Failed;
++    componentFailed = true;
++    if (reqFwDataTimer)
++    {
++        // Stopped, not freed: this can run from the timer's own callback
++        reqFwDataTimer->stop();
++    }
++    pldmRequest = std::make_unique<sdeventplus::source::Defer>(
++        updateManager->event,
++        std::bind(&DeviceUpdater::sendCancelUpdateComponentRequest, this));
++}
++
+ void DeviceUpdater::failAndCancelUpdate()
+ {
+     // The update is abandoned after the firmware device has entered update
+@@ -1182,6 +1211,11 @@ void DeviceUpdater::failAndCancelUpdate()
+     // CancelUpdate; the device completion is reported when the CancelUpdate
+     // response is received.
+     componentUpdateStatus[componentIndex] = ComponentUpdateStatus::Failed;
++    if (reqFwDataTimer)
++    {
++        // Stopped, not freed: this can run from the timer's own callback
++        reqFwDataTimer->stop();
++    }
+     pldmRequest = std::make_unique<sdeventplus::source::Defer>(
+         updateManager->event,
+         std::bind(&DeviceUpdater::sendCancelUpdateRequest, this));
+diff --git a/fw-update/device_updater.hpp b/fw-update/device_updater.hpp
+index ad8354b..f91dbe6 100644
+--- a/fw-update/device_updater.hpp
++++ b/fw-update/device_updater.hpp
+@@ -353,6 +353,12 @@ class DeviceUpdater
+      */
+     void failAndCancelUpdate();
+ 
++    /**
++     * @brief Cancel the current component after it failed or its firmware
++     *        device stopped responding, with CancelUpdateComponent
++     */
++    void cancelComponentUpdate();
++
+     /**
+      * @brief Create a timer to handle RequestFirmwareData timeout (UA_T2)
+      */
+@@ -509,6 +515,9 @@ class DeviceUpdater
+      *        the device level
+      */
+     bool activationComplete;
++
++    /** @brief A component of this device failed and was canceled */
++    bool componentFailed = false;
+ };
+ 
+ } // namespace fw_update
+diff --git a/fw-update/test/device_updater_test.cpp b/fw-update/test/device_updater_test.cpp
+index 86d1cf4..d7807e5 100644
+--- a/fw-update/test/device_updater_test.cpp
++++ b/fw-update/test/device_updater_test.cpp
+@@ -643,3 +643,150 @@ TEST_F(DeviceUpdaterTest, RequestThatFailedIsHandledAgain)
+               PLDM_SUCCESS);
+     EXPECT_EQ(componentIndexOf(deviceUpdater), 1);
+ }
++
++class ComponentFailureTest :
++    public DeviceUpdaterTest,
++    public testing::WithParamInterface<std::tuple<uint8_t, uint8_t>>
++{};
++
++TEST_P(ComponentFailureTest, CancelsTheComponentBeforeReportingTheFailure)
++{
++    const auto [command, result] = GetParam();
++    auto event = sdeventplus::Event::get_new();
++    TestInstanceIdDb instanceIdDb;
++    requester::Handler<requester::Request> reqHandler(
++        nullptr, event, instanceIdDb, false, std::chrono::seconds(1), 2,
++        std::chrono::milliseconds(100));
++    testing::StrictMock<TestUpdateManager> updateManager(event, reqHandler,
++                                                         instanceIdDb);
++    DeviceUpdater deviceUpdater(0, package, fwDeviceIDRecord, compImageInfos,
++                                compInfo, 512, &updateManager);
++
++    // The failure is not reported while the device's request is answered
++    std::vector<uint8_t> payload{result};
++    if (command == PLDM_APPLY_COMPLETE)
++    {
++        payload.insert(payload.end(), {0x00, 0x00});
++    }
++    EXPECT_EQ(sendRequest(deviceUpdater, command, 1, payload), PLDM_SUCCESS);
++
++    // CancelUpdateComponent, then CancelUpdate, cannot be sent without a
++    // transport: the update is abandoned and reported failed once
++    testing::Mock::VerifyAndClearExpectations(&updateManager);
++    EXPECT_CALL(updateManager, updateDeviceCompletion(0, false)).Times(1);
++    while (sd_event_run(event.get(), 0) > 0)
++    {}
++}
++
++INSTANTIATE_TEST_SUITE_P(
++    DeviceUpdaterTest, ComponentFailureTest,
++    testing::Values(
++        std::make_tuple(PLDM_TRANSFER_COMPLETE,
++                        PLDM_FWUP_TRANSFER_ERROR_IMAGE_CORRUPT),
++        std::make_tuple(PLDM_VERIFY_COMPLETE,
++                        PLDM_FWUP_VERIFY_ERROR_VERIFICATION_FAILURE),
++        std::make_tuple(PLDM_APPLY_COMPLETE,
++                        PLDM_FWUP_APPLY_FAILURE_MEMORY_ISSUE)));
++
++TEST_F(DeviceUpdaterTest, CancelledComponentMovesOnToTheNextComponent)
++{
++    compImageInfos.push_back(compImageInfos.front());
++    std::get<pkg::ApplicableComponents>(fwDeviceIDRecord) = {0, 1};
++    auto event = sdeventplus::Event::get_new();
++    TestInstanceIdDb instanceIdDb;
++    requester::Handler<requester::Request> reqHandler(
++        nullptr, event, instanceIdDb, false, std::chrono::seconds(1), 2,
++        std::chrono::milliseconds(100));
++    testing::StrictMock<TestUpdateManager> updateManager(event, reqHandler,
++                                                         instanceIdDb);
++    DeviceUpdater deviceUpdater(0, package, fwDeviceIDRecord, compImageInfos,
++                                compInfo, 512, &updateManager);
++
++    EXPECT_EQ(sendRequest(deviceUpdater, PLDM_TRANSFER_COMPLETE, 1,
++                          {PLDM_FWUP_TRANSFER_ERROR_IMAGE_CORRUPT}),
++              PLDM_SUCCESS);
++
++    // The device accepts CancelUpdateComponent: the update goes on with the
++    // next component and is not reported as failed
++    constexpr std::array<uint8_t, sizeof(pldm_msg_hdr) + 1> cancelResp{
++        0x01, 0x05, PLDM_CANCEL_UPDATE_COMPONENT, PLDM_SUCCESS};
++    outstandingCancelComponentResponse(
++        deviceUpdater)(0, reinterpret_cast<const pldm_msg*>(cancelResp.data()),
++                       cancelResp.size() - sizeof(pldm_msg_hdr));
++    EXPECT_EQ(componentIndexOf(deviceUpdater), 1);
++}
++
++TEST_F(DeviceUpdaterTest, CanceledComponentFailsTheUpdateAfterActivation)
++{
++    compImageInfos.push_back(compImageInfos.front());
++    std::get<pkg::ApplicableComponents>(fwDeviceIDRecord) = {0, 1};
++    auto event = sdeventplus::Event::get_new();
++    TestInstanceIdDb instanceIdDb;
++    requester::Handler<requester::Request> reqHandler(
++        nullptr, event, instanceIdDb, false, std::chrono::seconds(1), 2,
++        std::chrono::milliseconds(100));
++    testing::StrictMock<TestUpdateManager> updateManager(event, reqHandler,
++                                                         instanceIdDb);
++    DeviceUpdater deviceUpdater(0, package, fwDeviceIDRecord, compImageInfos,
++                                compInfo, 512, &updateManager);
++
++    // The first component fails and the device accepts CancelUpdateComponent
++    EXPECT_EQ(sendRequest(deviceUpdater, PLDM_TRANSFER_COMPLETE, 1,
++                          {PLDM_FWUP_TRANSFER_ERROR_IMAGE_CORRUPT}),
++              PLDM_SUCCESS);
++    constexpr std::array<uint8_t, sizeof(pldm_msg_hdr) + 1> cancelResp{
++        0x01, 0x05, PLDM_CANCEL_UPDATE_COMPONENT, PLDM_SUCCESS};
++    outstandingCancelComponentResponse(
++        deviceUpdater)(0, reinterpret_cast<const pldm_msg*>(cancelResp.data()),
++                       cancelResp.size() - sizeof(pldm_msg_hdr));
++    ASSERT_EQ(componentIndexOf(deviceUpdater), 1);
++
++    // The second component is transferred, verified and applied
++    EXPECT_EQ(sendRequest(deviceUpdater, PLDM_TRANSFER_COMPLETE, 2,
++                          {PLDM_FWUP_TRANSFER_SUCCESS}),
++              PLDM_SUCCESS);
++    EXPECT_EQ(sendRequest(deviceUpdater, PLDM_VERIFY_COMPLETE, 3,
++                          {PLDM_FWUP_VERIFY_SUCCESS}),
++              PLDM_SUCCESS);
++    EXPECT_EQ(sendRequest(deviceUpdater, PLDM_APPLY_COMPLETE, 4,
++                          {PLDM_FWUP_APPLY_SUCCESS, 0x00, 0x00}),
++              PLDM_SUCCESS);
++
++    // It is activated, but the update is reported as failed
++    EXPECT_CALL(updateManager, updateDeviceCompletion(0, false)).Times(1);
++    constexpr std::array<uint8_t, sizeof(pldm_msg_hdr) + 3>
++        activateFirmwareResp{0x0E, 0x05, 0x1A, 0x00, 0x00, 0x00};
++    deviceUpdater.activateFirmware(
++        0, reinterpret_cast<const pldm_msg*>(activateFirmwareResp.data()), 3);
++}
++
++TEST_F(DeviceUpdaterTest, RefusedCancelUpdateComponentAbandonsTheUpdate)
++{
++    compImageInfos.push_back(compImageInfos.front());
++    std::get<pkg::ApplicableComponents>(fwDeviceIDRecord) = {0, 1};
++    auto event = sdeventplus::Event::get_new();
++    TestInstanceIdDb instanceIdDb;
++    requester::Handler<requester::Request> reqHandler(
++        nullptr, event, instanceIdDb, false, std::chrono::seconds(1), 2,
++        std::chrono::milliseconds(100));
++    testing::StrictMock<TestUpdateManager> updateManager(event, reqHandler,
++                                                         instanceIdDb);
++    DeviceUpdater deviceUpdater(0, package, fwDeviceIDRecord, compImageInfos,
++                                compInfo, 512, &updateManager);
++
++    EXPECT_EQ(sendRequest(deviceUpdater, PLDM_TRANSFER_COMPLETE, 1,
++                          {PLDM_FWUP_TRANSFER_ERROR_IMAGE_CORRUPT}),
++              PLDM_SUCCESS);
++
++    // The device refuses CancelUpdateComponent: the update is abandoned with
++    // CancelUpdate instead of waiting forever
++    constexpr std::array<uint8_t, sizeof(pldm_msg_hdr) + 1> cancelResp{
++        0x01, 0x05, PLDM_CANCEL_UPDATE_COMPONENT,
++        PLDM_FWUP_COMMAND_NOT_EXPECTED};
++    outstandingCancelComponentResponse(
++        deviceUpdater)(0, reinterpret_cast<const pldm_msg*>(cancelResp.data()),
++                       cancelResp.size() - sizeof(pldm_msg_hdr));
++    EXPECT_CALL(updateManager, updateDeviceCompletion(0, false)).Times(1);
++    while (sd_event_run(event.get(), 0) > 0)
++    {}
++}
+diff --git a/fw-update/test/item_update_manager_test.cpp b/fw-update/test/item_update_manager_test.cpp
+index 465ce8b..55ade32 100644
+--- a/fw-update/test/item_update_manager_test.cpp
++++ b/fw-update/test/item_update_manager_test.cpp
+@@ -146,7 +146,7 @@ TEST_F(ItemUpdateManagerTest, failedTransferFailsUpdate)
+                               descriptors, componentInfo);
+     startUpdate(manager);
+ 
+-    // The updater cancels the component after the failure completed the update
++    // The component is cancelled, then the update abandoned and reported failed
+     std::array<uint8_t, sizeof(pldm_msg_hdr) + 1> transferCompleteReq{
+         0x8A, 0x05, PLDM_TRANSFER_COMPLETE, PLDM_FWUP_FD_ABORTED_TRANSFER};
+     auto response = manager.handleRequest(
+@@ -154,5 +154,7 @@ TEST_F(ItemUpdateManagerTest, failedTransferFailsUpdate)
+         reinterpret_cast<const pldm_msg*>(transferCompleteReq.data()), 1);
+     ASSERT_GT(response.size(), sizeof(pldm_msg_hdr));
+     EXPECT_EQ(response[sizeof(pldm_msg_hdr)], PLDM_SUCCESS);
++    while (sd_event_run(event.get(), 0) > 0)
++    {}
+     EXPECT_EQ(activationOf(manager), software::Activation::Activations::Failed);
+ }
+-- 
+2.43.0
+

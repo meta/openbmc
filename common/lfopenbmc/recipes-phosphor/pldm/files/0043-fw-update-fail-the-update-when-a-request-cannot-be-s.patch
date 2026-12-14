@@ -1,0 +1,101 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Avenash Asai Thambi <aasaitha@amd.com>
+Date: Mon, 7 Dec 2026 04:57:56 +0000
+Subject: [PATCH 5/7] fw-update: fail the update when a request cannot be sent
+
+The requester reports a request it could not send, for example while
+the firmware device's MCTP route is gone, only through the return code
+of registerRequest; the response handler is never called. When
+PassComponentTable, UpdateComponent or ActivateFirmware cannot be sent,
+DeviceUpdater logs the error and returns, so the update neither goes
+on nor ends: the item update stays in progress, its Activation stays
+Activating, and every later StartUpdate of that target is refused as
+Unavailable (HTTP 500 from bmcweb) until pldmd restarts.
+
+The firmware device is in update mode at that point. Abandon the update
+with CancelUpdate (failAndCancelUpdate), which reports the failure from
+its response, or at once when CancelUpdate cannot be sent either.
+
+Tested: DeviceUpdater unit test UpdateComponentNotSentCancelsTheUpdate
+fails without this change and passes with it.
+
+Change-Id: I6c7a208843013937d76c6353513c73dac677dcf4
+Signed-off-by: Avenash Asai Thambi <aasaitha@amd.com>
+
+Upstream-Status: Submitted [https://gerrit.openbmc.org/c/openbmc/pldm/+/98114]
+---
+ fw-update/device_updater.cpp           |  4 ++++
+ fw-update/test/device_updater_test.cpp | 24 ++++++++++++++++++++++++
+ 2 files changed, 28 insertions(+)
+
+diff --git a/fw-update/device_updater.cpp b/fw-update/device_updater.cpp
+index 4d08118..efb0bd7 100644
+--- a/fw-update/device_updater.cpp
++++ b/fw-update/device_updater.cpp
+@@ -323,6 +323,7 @@ void DeviceUpdater::sendPassCompTableRequest(size_t offset)
+         error(
+             "Failed to send pass component table request for endpoint ID '{EID}', response code '{RC}'",
+             "EID", eid, "RC", rc);
++        failAndCancelUpdate();
+     }
+ }
+ 
+@@ -465,6 +466,7 @@ void DeviceUpdater::sendUpdateComponentRequest(size_t offset)
+         error(
+             "Failed to send update request for endpoint ID '{EID}', response code '{RC}'",
+             "EID", eid, "RC", rc);
++        failAndCancelUpdate();
+     }
+ }
+ 
+@@ -1027,6 +1029,8 @@ void DeviceUpdater::sendActivateFirmwareRequest()
+         error(
+             "Failed to send activate firmware request for endpoint ID '{EID}', response code '{RC}'",
+             "EID", eid, "RC", rc);
++        events::generateActivateFailed(targetPath, pkgVersion);
++        failAndCancelUpdate();
+     }
+ }
+ 
+diff --git a/fw-update/test/device_updater_test.cpp b/fw-update/test/device_updater_test.cpp
+index 2696ea8..1238bf6 100644
+--- a/fw-update/test/device_updater_test.cpp
++++ b/fw-update/test/device_updater_test.cpp
+@@ -90,6 +90,11 @@ class DeviceUpdaterTest : public testing::Test
+         return deviceUpdater.componentIndex;
+     }
+ 
++    static void sendUpdateComponent(DeviceUpdater& deviceUpdater)
++    {
++        deviceUpdater.sendUpdateComponentRequest(0);
++    }
++
+     static bool fwDataTimerRunning(const DeviceUpdater& deviceUpdater)
+     {
+         return deviceUpdater.reqFwDataTimer &&
+@@ -920,3 +925,22 @@ TEST_F(DeviceUpdaterTest, NoFirstRequestFwDataEndsTheUpdateOnce)
+     while (sd_event_run(event.get(), 0) > 0)
+     {}
+ }
++
++TEST_F(DeviceUpdaterTest, UpdateComponentNotSentCancelsTheUpdate)
++{
++    auto event = sdeventplus::Event::get_new();
++    TestInstanceIdDb instanceIdDb;
++    requester::Handler<requester::Request> reqHandler(
++        nullptr, event, instanceIdDb, false, std::chrono::seconds(1), 2,
++        std::chrono::milliseconds(100));
++    testing::StrictMock<TestUpdateManager> updateManager(event, reqHandler,
++                                                         instanceIdDb);
++    DeviceUpdater deviceUpdater(0, package, fwDeviceIDRecord, compImageInfos,
++                                compInfo, 512, &updateManager);
++
++    sendUpdateComponent(deviceUpdater);
++    // CancelUpdate is deferred; with no transport, its send reports failure
++    testing::Mock::VerifyAndClearExpectations(&updateManager);
++    EXPECT_CALL(updateManager, updateDeviceCompletion(0, false));
++    EXPECT_GT(sd_event_run(event.get(), 0), 0);
++}
+-- 
+2.43.0
+

@@ -1,0 +1,297 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Avenash Asai Thambi <aasaitha@amd.com>
+Date: Sun, 6 Dec 2026 04:27:52 +0000
+Subject: [PATCH 2/7] fw-update: answer a retried Transfer/Verify/ApplyComplete
+ without effect
+
+A firmware device retries TransferComplete, VerifyComplete or
+ApplyComplete with the same instance ID when the response does not
+reach it in time. DeviceUpdater handles each copy as a new request.
+These requests are not idempotent: a second ApplyComplete marks the
+next component as applied and moves on to the component after it, or
+sends ActivateFirmware, and a second TransferComplete stops the
+RequestFirmwareData timer of the next component. The update agent then
+sends UpdateComponent or ActivateFirmware for a stage the device is not
+in, the device refuses it and the update fails.
+
+This was seen with four concurrent NIC updates over MCTP: the devices
+retried these requests often (VerifyComplete three times for one
+component), and one card's update failed at the start of its fourth
+component while the other cards completed.
+
+DSP0240 v1.2.0 section 8.3.1 requires a responder to track the last
+request by transport address, PLDM type, command and instance ID, and
+to answer a retry of a request that was acted upon with SUCCESS. Track
+the last request of the firmware device in its DeviceUpdater, which
+fixes the transport address and the PLDM type, and answer a retried
+TransferComplete, VerifyComplete or ApplyComplete that was answered
+with SUCCESS without handling it again. A request with the same
+command and instance ID more than PT3 (6 seconds) later is a new
+request. RequestFirmwareData is idempotent and is still handled when
+retried.
+
+Related: https://gerrit.openbmc.org/c/openbmc/pldm/+/89879 rejects
+requests that are out of the update sequence with
+COMMAND_NOT_EXPECTED; a retry of the request just handled is in
+sequence from the device's view and is answered here.
+
+Tested: DeviceUpdater unit tests. The test for a retried request fails
+without this change and passes with it; the tests for a new instance
+ID and for a request that failed pass with and without it.
+
+Change-Id: I4b2ac27e0e986a28bfdaefcd5ea7d6a48b5d27e1
+Signed-off-by: Avenash Asai Thambi <aasaitha@amd.com>
+
+Upstream-Status: Submitted [https://gerrit.openbmc.org/c/openbmc/pldm/+/98111]
+---
+ fw-update/device_updater.cpp           | 51 ++++++++++++--
+ fw-update/device_updater.hpp           | 30 ++++++++
+ fw-update/test/device_updater_test.cpp | 95 ++++++++++++++++++++++++++
+ 3 files changed, 171 insertions(+), 5 deletions(-)
+
+diff --git a/fw-update/device_updater.cpp b/fw-update/device_updater.cpp
+index 6e6011b..91641f7 100644
+--- a/fw-update/device_updater.cpp
++++ b/fw-update/device_updater.cpp
+@@ -582,20 +582,61 @@ void DeviceUpdater::createRequestFwDataTimer()
+ Response DeviceUpdater::handleRequest(uint8_t command, const pldm_msg* request,
+                                       size_t payloadLength)
+ {
++    if (isRetriedRequest(command, request))
++    {
++        // The firmware device did not get the response and sent the request
++        // again: it was acted upon, answer it without handling it again
++        info(
++            "Retried command {COMMAND} with instance ID {INSTANCE_ID} from endpoint ID '{EID}' answered without effect",
++            "COMMAND", command, "INSTANCE_ID", request->hdr.instance_id, "EID",
++            eid);
++        return responder::CmdHandler::ccOnlyResponse(request, PLDM_SUCCESS);
++    }
++
++    Response response;
+     switch (command)
+     {
+         case PLDM_REQUEST_FIRMWARE_DATA:
+-            return requestFwData(request, payloadLength);
++            response = requestFwData(request, payloadLength);
++            break;
+         case PLDM_TRANSFER_COMPLETE:
+-            return transferComplete(request, payloadLength);
++            response = transferComplete(request, payloadLength);
++            break;
+         case PLDM_VERIFY_COMPLETE:
+-            return verifyComplete(request, payloadLength);
++            response = verifyComplete(request, payloadLength);
++            break;
+         case PLDM_APPLY_COMPLETE:
+-            return applyComplete(request, payloadLength);
++            response = applyComplete(request, payloadLength);
++            break;
+         default:
+-            return responder::CmdHandler::ccOnlyResponse(
++            response = responder::CmdHandler::ccOnlyResponse(
+                 request, PLDM_ERROR_UNSUPPORTED_PLDM_CMD);
++            break;
+     }
++
++    // RequestFirmwareData is idempotent and is handled again when retried
++    const bool nonIdempotent =
++        command == PLDM_TRANSFER_COMPLETE || command == PLDM_VERIFY_COMPLETE ||
++        command == PLDM_APPLY_COMPLETE;
++    lastRequest = LastRequest{
++        command, request->hdr.instance_id, std::chrono::steady_clock::now(),
++        nonIdempotent && response.size() > sizeof(pldm_msg_hdr) &&
++            response[sizeof(pldm_msg_hdr)] == PLDM_SUCCESS};
++    return response;
++}
++
++bool DeviceUpdater::isRetriedRequest(uint8_t command,
++                                     const pldm_msg* request) const
++{
++    // DSP0240 PT3: a responder tracks the instance ID of a request for at most
++    // 6 seconds, a later request with the same instance ID is a new request
++    constexpr auto instanceIdExpiration = std::chrono::seconds(6);
++
++    return lastRequest && lastRequest->handled &&
++           lastRequest->command == command &&
++           lastRequest->instanceId == request->hdr.instance_id &&
++           std::chrono::steady_clock::now() - lastRequest->received <=
++               instanceIdExpiration;
+ }
+ 
+ Response DeviceUpdater::requestFwData(const pldm_msg* request,
+diff --git a/fw-update/device_updater.hpp b/fw-update/device_updater.hpp
+index a6ff7c7..ad8354b 100644
+--- a/fw-update/device_updater.hpp
++++ b/fw-update/device_updater.hpp
+@@ -10,6 +10,7 @@
+ #include <sdeventplus/event.hpp>
+ #include <sdeventplus/source/event.hpp>
+ 
++#include <chrono>
+ #include <expected>
+ #include <memory>
+ #include <optional>
+@@ -357,6 +358,22 @@ class DeviceUpdater
+      */
+     void createRequestFwDataTimer();
+ 
++    /**
++     * @brief Whether a request of the firmware device is a retry of the
++     *        TransferComplete, VerifyComplete or ApplyComplete request that
++     *        was handled last
++     *
++     *  The firmware device retries the request with the same instance ID
++     *  when it does not get the response in time (DSP0240 8.3). The
++     *  request was already acted upon and must not be handled again.
++     *
++     *  @param[in] command - PLDM firmware update command of the request
++     *  @param[in] request - Request message
++     *
++     *  @return true if the request is a retry
++     */
++    bool isRetriedRequest(uint8_t command, const pldm_msg* request) const;
++
+     /** @brief Response handler for a request of this updater that drops
+      *         the response once the updater is gone. A released updater can
+      *         still have a request outstanding, for example the
+@@ -442,6 +459,19 @@ class DeviceUpdater
+     /** @brief To send a PLDM request after the current command handling */
+     std::unique_ptr<sdeventplus::source::Defer> pldmRequest;
+ 
++    /** @brief The last request received from the firmware device, tracked to
++     *         recognise a retry of it (DSP0240 8.3.1)
++     */
++    struct LastRequest
++    {
++        uint8_t command;
++        uint8_t instanceId;
++        std::chrono::steady_clock::time_point received;
++        /** @brief The request was acted upon and answered with SUCCESS */
++        bool handled;
++    };
++    std::optional<LastRequest> lastRequest;
++
+     /**
+      * @brief Map to hold component update status. True - success, False -
+      *        cancelled
+diff --git a/fw-update/test/device_updater_test.cpp b/fw-update/test/device_updater_test.cpp
+index ccb2f3c..86d1cf4 100644
+--- a/fw-update/test/device_updater_test.cpp
++++ b/fw-update/test/device_updater_test.cpp
+@@ -11,6 +11,7 @@
+ #include <memory>
+ #include <optional>
+ #include <type_traits>
++#include <vector>
+ 
+ #include <gmock/gmock.h>
+ #include <gtest/gtest.h>
+@@ -84,6 +85,27 @@ class DeviceUpdaterTest : public testing::Test
+         return deviceUpdater.guarded(&DeviceUpdater::cancelUpdateComponent);
+     }
+ 
++    static size_t componentIndexOf(const DeviceUpdater& deviceUpdater)
++    {
++        return deviceUpdater.componentIndex;
++    }
++
++    // Send a firmware device request with the given instance ID and payload
++    // through DeviceUpdater::handleRequest; returns the completion code
++    static uint8_t sendRequest(DeviceUpdater& deviceUpdater, uint8_t command,
++                               uint8_t instanceId, std::vector<uint8_t> payload)
++    {
++        std::vector<uint8_t> request{static_cast<uint8_t>(0x80 | instanceId),
++                                     PLDM_FWUP, command};
++        request.insert(request.end(), payload.begin(), payload.end());
++        auto response = deviceUpdater.handleRequest(
++            command, reinterpret_cast<const pldm_msg*>(request.data()),
++            payload.size());
++        EXPECT_EQ(response.size(), sizeof(pldm_msg_hdr) + 1);
++        EXPECT_EQ(response[0], instanceId);
++        return response[sizeof(pldm_msg_hdr)];
++    }
++
+     int fd = -1;
+     std::vector<uint8_t> compImage;
+     std::ifstream package;
+@@ -548,3 +570,76 @@ static_assert(!std::is_copy_constructible_v<DeviceUpdater>);
+ static_assert(!std::is_move_constructible_v<DeviceUpdater>);
+ static_assert(!std::is_copy_assignable_v<DeviceUpdater>);
+ static_assert(!std::is_move_assignable_v<DeviceUpdater>);
++
++TEST_F(DeviceUpdaterTest, RetriedCompleteRequestsAreAnsweredWithoutEffect)
++{
++    // Two components: an ApplyComplete handled twice would move past the
++    // second one to ActivateFirmware
++    compImageInfos.push_back(compImageInfos.front());
++    std::get<pkg::ApplicableComponents>(fwDeviceIDRecord) = {0, 1};
++    DeviceUpdater deviceUpdater(0, package, fwDeviceIDRecord, compImageInfos,
++                                compInfo, 512, nullptr);
++
++    EXPECT_EQ(sendRequest(deviceUpdater, PLDM_TRANSFER_COMPLETE, 1,
++                          {PLDM_FWUP_TRANSFER_SUCCESS}),
++              PLDM_SUCCESS);
++    EXPECT_EQ(sendRequest(deviceUpdater, PLDM_VERIFY_COMPLETE, 2,
++                          {PLDM_FWUP_VERIFY_SUCCESS}),
++              PLDM_SUCCESS);
++    // The response to VerifyComplete was lost and the device retries it
++    EXPECT_EQ(sendRequest(deviceUpdater, PLDM_VERIFY_COMPLETE, 2,
++                          {PLDM_FWUP_VERIFY_SUCCESS}),
++              PLDM_SUCCESS);
++    EXPECT_EQ(componentIndexOf(deviceUpdater), 0);
++
++    EXPECT_EQ(sendRequest(deviceUpdater, PLDM_APPLY_COMPLETE, 3,
++                          {PLDM_FWUP_APPLY_SUCCESS, 0x00, 0x00}),
++              PLDM_SUCCESS);
++    ASSERT_EQ(componentIndexOf(deviceUpdater), 1);
++    EXPECT_EQ(deviceUpdater.getProgress(), 49);
++
++    // The retried ApplyComplete leaves the update at the second component
++    EXPECT_EQ(sendRequest(deviceUpdater, PLDM_APPLY_COMPLETE, 3,
++                          {PLDM_FWUP_APPLY_SUCCESS, 0x00, 0x00}),
++              PLDM_SUCCESS);
++    EXPECT_EQ(componentIndexOf(deviceUpdater), 1);
++    EXPECT_EQ(deviceUpdater.getProgress(), 49);
++}
++
++TEST_F(DeviceUpdaterTest, RequestWithANewInstanceIdIsHandled)
++{
++    compImageInfos.push_back(compImageInfos.front());
++    std::get<pkg::ApplicableComponents>(fwDeviceIDRecord) = {0, 1};
++    DeviceUpdater deviceUpdater(0, package, fwDeviceIDRecord, compImageInfos,
++                                compInfo, 512, nullptr);
++
++    EXPECT_EQ(sendRequest(deviceUpdater, PLDM_APPLY_COMPLETE, 3,
++                          {PLDM_FWUP_APPLY_SUCCESS, 0x00, 0x00}),
++              PLDM_SUCCESS);
++    ASSERT_EQ(componentIndexOf(deviceUpdater), 1);
++
++    // Same command, new instance ID: a new request, not a retry
++    EXPECT_EQ(sendRequest(deviceUpdater, PLDM_APPLY_COMPLETE, 4,
++                          {PLDM_FWUP_APPLY_SUCCESS, 0x00, 0x00}),
++              PLDM_SUCCESS);
++    EXPECT_EQ(componentIndexOf(deviceUpdater), 0);
++}
++
++TEST_F(DeviceUpdaterTest, RequestThatFailedIsHandledAgain)
++{
++    compImageInfos.push_back(compImageInfos.front());
++    std::get<pkg::ApplicableComponents>(fwDeviceIDRecord) = {0, 1};
++    DeviceUpdater deviceUpdater(0, package, fwDeviceIDRecord, compImageInfos,
++                                compInfo, 512, nullptr);
++
++    // A malformed ApplyComplete is not acted upon
++    EXPECT_EQ(sendRequest(deviceUpdater, PLDM_APPLY_COMPLETE, 5, {}),
++              PLDM_ERROR_INVALID_DATA);
++    EXPECT_EQ(componentIndexOf(deviceUpdater), 0);
++
++    // The same instance ID again is handled, not answered as a retry
++    EXPECT_EQ(sendRequest(deviceUpdater, PLDM_APPLY_COMPLETE, 5,
++                          {PLDM_FWUP_APPLY_SUCCESS, 0x00, 0x00}),
++              PLDM_SUCCESS);
++    EXPECT_EQ(componentIndexOf(deviceUpdater), 1);
++}
+-- 
+2.43.0
+

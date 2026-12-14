@@ -1,0 +1,235 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Avenash Asai Thambi <aasaitha@amd.com>
+Date: Thu, 3 Dec 2026 22:16:35 +0000
+Subject: [PATCH 6/7] fw-update: fail an update whose device goes away or is
+ rediscovered
+
+When the MCTP endpoint of a firmware device is removed, its item update
+managers are erased. An update in progress on it is dropped with no
+outcome: its Activation object disappears without reaching Failed, no
+Update event is logged, and a client such as bmcweb waits for its task
+timeout.
+
+When the device is discovered again, or its firmware parameters are
+read again, while it is being updated, the item update manager and its
+firmware inventory object are replaced. The update in progress is
+dropped the same way, and the update target changes its object path in
+the middle of the update.
+
+Report an update in progress as failed before its manager is erased,
+without the inventory refresh that would query the device that went
+away. While an update is in progress, keep the item update manager and
+the firmware inventory object of the device instead of replacing them;
+the inventory is refreshed when the update completes.
+
+Tested: ItemUpdateManager unit test updateOfARemovedDeviceFails fails
+without this change and passes with it.
+
+Change-Id: Ib3cc158b071f3538d5e4772cebec2b94caa91a7f
+Signed-off-by: Avenash Asai Thambi <aasaitha@amd.com>
+
+Upstream-Status: Submitted [https://gerrit.openbmc.org/c/openbmc/pldm/+/98115]
+---
+ fw-update/aggregate_update_manager.cpp      | 23 ++++++++++++++++++++-
+ fw-update/aggregate_update_manager.hpp      | 12 ++++++++++-
+ fw-update/firmware_inventory_manager.cpp    | 16 ++++++++++----
+ fw-update/item_update_manager.cpp           | 14 +++++++++++++
+ fw-update/item_update_manager.hpp           | 17 +++++++++++++++
+ fw-update/test/item_update_manager_test.cpp | 13 ++++++++++++
+ 6 files changed, 89 insertions(+), 6 deletions(-)
+
+diff --git a/fw-update/aggregate_update_manager.cpp b/fw-update/aggregate_update_manager.cpp
+index 3a9cf0f..63c44b6 100644
+--- a/fw-update/aggregate_update_manager.cpp
++++ b/fw-update/aggregate_update_manager.cpp
+@@ -25,7 +25,7 @@ Response AggregateUpdateManager::handleRequest(
+     return UpdateManager::handleRequest(eid, command, request, reqMsgLen);
+ }
+ 
+-void AggregateUpdateManager::createUpdateManager(
++bool AggregateUpdateManager::createUpdateManager(
+     const SoftwareIdentifier& softwareIdentifier,
+     const base::Descriptors& descriptors, const ComponentInfo& componentInfo,
+     const std::string& updateObjPath, const std::string& generatedId,
+@@ -34,6 +34,13 @@ void AggregateUpdateManager::createUpdateManager(
+ {
+     auto eid = softwareIdentifier.first;
+ 
++    // The firmware device is discovered again while it is being updated:
++    // replacing its manager would drop the update with no outcome
++    if (isUpdateInProgress(softwareIdentifier))
++    {
++        return false;
++    }
++
+     descriptorMap[softwareIdentifier] =
+         std::make_unique<base::Descriptors>(descriptors);
+     componentInfoMap[softwareIdentifier] =
+@@ -44,11 +51,24 @@ void AggregateUpdateManager::createUpdateManager(
+         *descriptorMap[softwareIdentifier],
+         *componentInfoMap[softwareIdentifier], condition, conditionArg,
+         std::move(taskCompletionCallback), sensorPollingCallback);
++    return true;
++}
++
++bool AggregateUpdateManager::isUpdateInProgress(
++    const SoftwareIdentifier& softwareIdentifier) const
++{
++    auto it = updateManagers.find(softwareIdentifier);
++    return it != updateManagers.end() && it->second->isUpdateInProgress();
+ }
+ 
+ void AggregateUpdateManager::eraseUpdateManager(
+     const SoftwareIdentifier& softwareIdentifier)
+ {
++    if (auto it = updateManagers.find(softwareIdentifier);
++        it != updateManagers.end())
++    {
++        it->second->abortUpdate();
++    }
+     updateManagers.erase(softwareIdentifier);
+     descriptorMap.erase(softwareIdentifier);
+     componentInfoMap.erase(softwareIdentifier);
+@@ -61,6 +81,7 @@ void AggregateUpdateManager::eraseUpdateManagerIf(
+     {
+         if (predicate(it->first))
+         {
++            it->second->abortUpdate();
+             descriptorMap.erase(it->first);
+             componentInfoMap.erase(it->first);
+             it = updateManagers.erase(it);
+diff --git a/fw-update/aggregate_update_manager.hpp b/fw-update/aggregate_update_manager.hpp
+index bb49a3d..a3a784a 100644
+--- a/fw-update/aggregate_update_manager.hpp
++++ b/fw-update/aggregate_update_manager.hpp
+@@ -72,8 +72,11 @@ class AggregateUpdateManager : public UpdateManager
+      * update manager
+      * @param[in] taskCompletionCallback - The callback function to be called
+      * upon task completion
++     *
++     * @return false, and nothing is replaced, while an update of the software
++     *         identifier is in progress
+      */
+-    void createUpdateManager(
++    bool createUpdateManager(
+         const SoftwareIdentifier& softwareIdentifier,
+         const base::Descriptors& descriptors,
+         const ComponentInfo& componentInfo, const std::string& updateObjPath,
+@@ -95,6 +98,13 @@ class AggregateUpdateManager : public UpdateManager
+      */
+     void eraseUpdateManager(const SoftwareIdentifier& softwareIdentifier);
+ 
++    /**
++     * @brief Whether an update of the software identifier is in progress
++     *
++     * @param[in] softwareIdentifier - The software identifier
++     */
++    bool isUpdateInProgress(const SoftwareIdentifier& softwareIdentifier) const;
++
+     /**
+      * @brief Erase UpdateManager instances that satisfy a given predicate
+      *
+diff --git a/fw-update/firmware_inventory_manager.cpp b/fw-update/firmware_inventory_manager.cpp
+index 53a64d9..393e0a2 100644
+--- a/fw-update/firmware_inventory_manager.cpp
++++ b/fw-update/firmware_inventory_manager.cpp
+@@ -49,10 +49,18 @@ void FirmwareInventoryManager::createFirmwareEntry(
+     auto condition = conditionConfigManager.getCondition(softwareName);
+     auto conditionArg = generateArg(boardName);
+ 
+-    updateManager.createUpdateManager(
+-        softwareIdentifier, descriptors, componentInfo, softwarePath,
+-        generatedId, condition, conditionArg,
+-        std::move(taskCompletionCallback));
++    if (!updateManager.createUpdateManager(
++            softwareIdentifier, descriptors, componentInfo, softwarePath,
++            generatedId, condition, conditionArg,
++            std::move(taskCompletionCallback)))
++    {
++        // Keep the inventory object of a device being updated, its path is
++        // the target of the update
++        info(
++            "Firmware update in progress for endpoint ID {EID}, keeping its firmware inventory",
++            "EID", eid);
++        return;
++    }
+ 
+     softwareMap.insert_or_assign(softwareIdentifier,
+                                  std::make_unique<FirmwareInventory>(
+diff --git a/fw-update/item_update_manager.cpp b/fw-update/item_update_manager.cpp
+index 6cf2b30..518d476 100644
+--- a/fw-update/item_update_manager.cpp
++++ b/fw-update/item_update_manager.cpp
+@@ -276,6 +276,20 @@ void ItemUpdateManager::completeUpdate(bool status)
+     }
+ }
+ 
++void ItemUpdateManager::abortUpdate()
++{
++    if (!updateInProgress)
++    {
++        return;
++    }
++
++    error(
++        "Endpoint ID '{EID}' was removed during its firmware update, the update failed",
++        "EID", eid);
++    taskCompletionCallback = nullptr;
++    completeUpdate(false);
++}
++
+ void ItemUpdateManager::teardownUpdate()
+ {
+     if (deviceUpdater)
+diff --git a/fw-update/item_update_manager.hpp b/fw-update/item_update_manager.hpp
+index 3196069..9096a4a 100644
+--- a/fw-update/item_update_manager.hpp
++++ b/fw-update/item_update_manager.hpp
+@@ -147,6 +147,23 @@ class ItemUpdateManager : public UpdateManagerBase, public ItemUpdateIntf
+         ApplyTimeIntf::RequestedApplyTimes applyTime =
+             ApplyTimeIntf::RequestedApplyTimes::Immediate) override;
+ 
++    /**
++     * @brief Whether an update of the target device is in progress
++     */
++    bool isUpdateInProgress() const
++    {
++        return updateInProgress;
++    }
++
++    /**
++     * @brief End an update in progress as failed because its firmware device
++     *        went away
++     *
++     * Reports the update as failed instead of dropping it with no outcome.
++     * The firmware device is not queried after it, it is no longer there.
++     */
++    void abortUpdate();
++
+     /**
+      * @brief Associate the firmware update package with the target device
+      *
+diff --git a/fw-update/test/item_update_manager_test.cpp b/fw-update/test/item_update_manager_test.cpp
+index 55ade32..8dec0a1 100644
+--- a/fw-update/test/item_update_manager_test.cpp
++++ b/fw-update/test/item_update_manager_test.cpp
+@@ -158,3 +158,16 @@ TEST_F(ItemUpdateManagerTest, failedTransferFailsUpdate)
+     {}
+     EXPECT_EQ(activationOf(manager), software::Activation::Activations::Failed);
+ }
++
++TEST_F(ItemUpdateManagerTest, updateOfARemovedDeviceFails)
++{
++    ItemUpdateManager manager(eid, event, handler, instanceIdDb, objPath, "sw",
++                              descriptors, componentInfo);
++    startUpdate(manager);
++    ASSERT_TRUE(manager.isUpdateInProgress());
++
++    // The firmware device's endpoint goes away in the middle of the update
++    manager.abortUpdate();
++    EXPECT_EQ(activationOf(manager), software::Activation::Activations::Failed);
++    EXPECT_FALSE(manager.isUpdateInProgress());
++}
+-- 
+2.43.0
+

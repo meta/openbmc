@@ -28,7 +28,7 @@ new file mode 100644
 index 000000000..93c91817d
 --- /dev/null
 +++ b/arch/arm64/boot/dts/aspeed/aspeed-bmc-facebook-ventura2a7.dts
-@@ -0,0 +1,2968 @@
+@@ -0,0 +1,2977 @@
 +// SPDX-License-Identifier: GPL-2.0+
 +// Copyright (c) 2026 Facebook Inc.
 +
@@ -773,8 +773,8 @@ index 000000000..93c91817d
 +		"PRSNT_MGMT_DEBUG_J53_N", "PRSNT_MINISAS_TOP_J49_N",
 +		"PRSNT_MINISAS_TOP_J50_N", "PRSNT_MINISAS_BOT_J51_N",
 +		"PRSNT_MINISAS_BOT_J52_N", "JTAG_PLD_JTAGEN",
-+		"PU_PLD_CONFIG_N", "",
-+		"", "",
++		"PU_PLD_CONFIG_N", "FM_E810_MUX_SEL_R",
++		"FM_E810_MUX_EN_R_N", "",
 +		"FM_PVCCIN_CPU_PWR_IN_ALERT_L", "IRQ_PVCCIN_CPU_VRHOT_LVC3_L",
 +		"PROT_BYPASS_ISO_L", "PROT_SPARE58_ISO";
 +	};
@@ -2957,13 +2957,22 @@ index 000000000..93c91817d
 +
 +&spi0 {
 +	status = "okay";
-+	pinctrl-0 = <&pinctrl_spi0_default>;
++	pinctrl-0 = <&pinctrl_spi0_default &pinctrl_spi0_cs1_default>;
 +	pinctrl-names = "default";
 +
 +	flash@0 {
 +		status = "okay";
 +		m25p,fast-read;
 +		label = "pnor";
++		spi-max-frequency = <12000000>;
++		spi-tx-bus-width = <2>;
++		spi-rx-bus-width = <2>;
++	};
++
++	flash@1 {
++		status = "okay";
++		m25p,fast-read;
++		label = "e810";
 +		spi-max-frequency = <12000000>;
 +		spi-tx-bus-width = <2>;
 +		spi-rx-bus-width = <2>;

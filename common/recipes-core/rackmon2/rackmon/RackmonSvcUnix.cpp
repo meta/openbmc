@@ -1,4 +1,4 @@
-// Copyright 2021-present Facebook. All Rights Reserved.
+// Copyright (c) Meta Platforms, Inc. and affiliates.
 #include <nlohmann/json.hpp>
 #include <sys/file.h>
 #include <unistd.h>

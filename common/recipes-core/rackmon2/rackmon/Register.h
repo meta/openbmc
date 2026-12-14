@@ -309,7 +309,7 @@ struct TimeSyncConfig {
 void from_json(const nlohmann::json& j, TimeSyncConfig& m);
 
 struct ProbeRegister {
-  uint16_t registerAddress;
+  uint16_t registerAddress{};
   std::optional<std::vector<uint16_t>> values;
 };
 void from_json(const nlohmann::json& j, ProbeRegister& m);

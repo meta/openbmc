@@ -1,0 +1,214 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Avenash Asai Thambi <aasaitha@amd.com>
+Date: Wed, 9 Dec 2026 13:50:20 +0000
+Subject: [PATCH] sensors: fill expanded sensors from all interfaces
+
+The Sensors collection with $expand builds each member with
+objectInterfacesToJson(), which calls objectPropertiesToJson() once per
+D-Bus interface with only that interface's properties.
+fillSensorStatus() derives Status.State from
+State.Decorator.Availability and assumes "available" when the map it
+is given has no Available property, so the interfaces filled after
+Availability set the state again. On a dbus-sensors object
+State.Decorator.OperationalStatus sorts after Availability, so every
+sensor its service marks unavailable is reported as "Enabled" with a
+null Reading in the expanded collection, while a GET of the same
+sensor, which reads all of its properties at once, reports
+"UnavailableOffline".
+
+Fill the sensor once from the properties of all of its interfaces, as
+the single sensor GET does. Property names are unique across the
+sensor interfaces, and the health logic already keeps the most severe
+value, so nothing else changes.
+
+Tested:
+New unit tests ObjectInterfacesToJson.* in sensors_test.cpp, for the
+Sensors and the Thermal nodes, with and without an inventory item: the
+unavailable cases fail without this change (State "Enabled") and pass
+with it.
+
+On an AMD Anacapa BMC with an empty DIMM slot (dbus-sensors PSUSensor,
+Available false):
+
+Before:
+GET /redfish/v1/Chassis/MB/Sensors?$expand=.($levels=1)
+  temperature_MB_DIMM_A2_TEMP_C: "Reading": null, "State": "Enabled"
+GET /redfish/v1/Chassis/MB/Sensors/temperature_MB_DIMM_A2_TEMP_C
+  "Reading": null, "State": "UnavailableOffline"
+
+After: both report "UnavailableOffline". On every chassis the
+expanded collection has the same members as the collection and no
+sensor is "Enabled" with a null Reading; sensors with a value are
+unchanged.
+
+Change-Id: If0c2873e21a8f186fabbe69e8203cbf034a25dce
+Signed-off-by: Avenash Asai Thambi <aasaitha@amd.com>
+
+Upstream-Status: Submitted [https://gerrit.openbmc.org/c/openbmc/bmcweb/+/98277]
+---
+ redfish-core/lib/sensors.hpp           |  11 ++-
+ test/redfish-core/lib/sensors_test.cpp | 114 +++++++++++++++++++++++++
+ 2 files changed, 122 insertions(+), 3 deletions(-)
+
+diff --git a/redfish-core/lib/sensors.hpp b/redfish-core/lib/sensors.hpp
+index 13a2ccf..fa02fb1 100644
+--- a/redfish-core/lib/sensors.hpp
++++ b/redfish-core/lib/sensors.hpp
+@@ -531,12 +531,17 @@ inline void objectInterfacesToJson(
+     const dbus::utility::DBusInterfacesMap& interfacesDict,
+     nlohmann::json& sensorJson, InventoryItem* inventoryItem)
+ {
++    // Fill the sensor once from the properties of all of its interfaces, as
++    // the single sensor GET does, so Status.State sees Available.
++    dbus::utility::DBusPropertiesMap allProperties;
+     for (const auto& [interface, valuesDict] : interfacesDict)
+     {
+-        sensor_utils::objectPropertiesToJson(
+-            sensorName, sensorType, chassisSubNode, valuesDict, sensorJson,
+-            inventoryItem);
++        allProperties.insert(allProperties.end(), valuesDict.begin(),
++                             valuesDict.end());
+     }
++    sensor_utils::objectPropertiesToJson(
++        sensorName, sensorType, chassisSubNode, allProperties, sensorJson,
++        inventoryItem);
+     BMCWEB_LOG_DEBUG("Added sensor {}", sensorName);
+ }
+ 
+diff --git a/test/redfish-core/lib/sensors_test.cpp b/test/redfish-core/lib/sensors_test.cpp
+index f32ea5a..dcd8a94 100644
+--- a/test/redfish-core/lib/sensors_test.cpp
++++ b/test/redfish-core/lib/sensors_test.cpp
+@@ -1,9 +1,12 @@
+ // SPDX-License-Identifier: Apache-2.0
+ // SPDX-FileCopyrightText: Copyright OpenBMC Authors
+ #include "dbus_utility.hpp"
++#include "generated/enums/resource.hpp"
+ #include "sensors.hpp"
++#include "utils/sensor_utils.hpp"
+ 
+ #include <cstdint>
++#include <limits>
+ #include <string>
+ #include <utility>
+ 
+@@ -396,5 +399,116 @@ TEST(StoreInventoryItemData, SensorsAndEfficiencyAreNeverWritten)
+     EXPECT_EQ(item.name, "powersupply0");
+ }
+ 
++// A dbus-sensors object as GetManagedObjects returns it: interfaces in
++// D-Bus name order, so OperationalStatus comes after Availability.
++dbus::utility::DBusInterfacesMap dbusSensorsObject(double value, bool available)
++{
++    dbus::utility::DBusInterfacesMap interfaces;
++    interfaces.emplace_back(
++        "xyz.openbmc_project.Sensor.Value",
++        dbus::utility::DBusPropertiesMap{
++            {"Value", value}, {"MaxValue", 255.0}, {"MinValue", -128.0}});
++    interfaces.emplace_back(
++        "xyz.openbmc_project.State.Decorator.Availability",
++        dbus::utility::DBusPropertiesMap{{"Available", available}});
++    interfaces.emplace_back(
++        "xyz.openbmc_project.State.Decorator.OperationalStatus",
++        dbus::utility::DBusPropertiesMap{{"Functional", true}});
++    return interfaces;
++}
++
++TEST(ObjectInterfacesToJson, UnavailableSensorIsUnavailableOffline)
++{
++    nlohmann::json sensorJson;
++    objectInterfacesToJson(
++        "DIMM_A2_TEMP_C", "temperature",
++        sensor_utils::ChassisSubNode::sensorsNode,
++        dbusSensorsObject(std::numeric_limits<double>::quiet_NaN(), false),
++        sensorJson, nullptr);
++
++    EXPECT_EQ(sensorJson["Status"]["State"],
++              resource::State::UnavailableOffline);
++    EXPECT_TRUE(sensorJson["Reading"].is_null());
++}
++
++TEST(ObjectInterfacesToJson, AvailableSensorIsEnabledWithReading)
++{
++    nlohmann::json sensorJson;
++    objectInterfacesToJson("DIMM_A0_TEMP_C", "temperature",
++                           sensor_utils::ChassisSubNode::sensorsNode,
++                           dbusSensorsObject(28.25, true), sensorJson, nullptr);
++
++    EXPECT_EQ(sensorJson["Status"]["State"], resource::State::Enabled);
++    EXPECT_EQ(sensorJson["Reading"], 28.25);
++}
++
++TEST(ObjectInterfacesToJson, UnavailableSensorWithValueKeepsReading)
++{
++    nlohmann::json sensorJson;
++    objectInterfacesToJson("DIMM_A2_TEMP_C", "temperature",
++                           sensor_utils::ChassisSubNode::sensorsNode,
++                           dbusSensorsObject(31.5, false), sensorJson, nullptr);
++
++    EXPECT_EQ(sensorJson["Status"]["State"],
++              resource::State::UnavailableOffline);
++    EXPECT_EQ(sensorJson["Reading"], 31.5);
++}
++
++TEST(ObjectInterfacesToJson, UnavailableSensorWithPresentInventoryItem)
++{
++    InventoryItem item(powerSupplyPath);
++    item.isPresent = true;
++
++    nlohmann::json sensorJson;
++    objectInterfacesToJson(
++        "PSU0_TEMP_C", "temperature", sensor_utils::ChassisSubNode::sensorsNode,
++        dbusSensorsObject(std::numeric_limits<double>::quiet_NaN(), false),
++        sensorJson, &item);
++
++    EXPECT_EQ(sensorJson["Status"]["State"],
++              resource::State::UnavailableOffline);
++}
++
++TEST(ObjectInterfacesToJson, AbsentInventoryItemWinsOverAvailability)
++{
++    InventoryItem item(powerSupplyPath);
++    item.isPresent = false;
++
++    nlohmann::json sensorJson;
++    objectInterfacesToJson(
++        "PSU0_TEMP_C", "temperature", sensor_utils::ChassisSubNode::sensorsNode,
++        dbusSensorsObject(std::numeric_limits<double>::quiet_NaN(), false),
++        sensorJson, &item);
++
++    EXPECT_EQ(sensorJson["Status"]["State"], resource::State::Absent);
++}
++
++TEST(ObjectInterfacesToJson, ThermalNodeUnavailableSensor)
++{
++    nlohmann::json sensorJson;
++    objectInterfacesToJson(
++        "DIMM_A2_TEMP_C", "temperature",
++        sensor_utils::ChassisSubNode::thermalNode,
++        dbusSensorsObject(std::numeric_limits<double>::quiet_NaN(), false),
++        sensorJson, nullptr);
++
++    EXPECT_EQ(sensorJson["@odata.type"], "#Thermal.v1_3_0.Temperature");
++    EXPECT_EQ(sensorJson["Name"], "DIMM A2 TEMP C");
++    EXPECT_EQ(sensorJson["Status"]["State"],
++              resource::State::UnavailableOffline);
++    EXPECT_TRUE(sensorJson["ReadingCelsius"].is_null());
++}
++
++TEST(ObjectInterfacesToJson, ThermalNodeAvailableSensor)
++{
++    nlohmann::json sensorJson;
++    objectInterfacesToJson("DIMM_A0_TEMP_C", "temperature",
++                           sensor_utils::ChassisSubNode::thermalNode,
++                           dbusSensorsObject(28.25, true), sensorJson, nullptr);
++
++    EXPECT_EQ(sensorJson["Status"]["State"], resource::State::Enabled);
++    EXPECT_EQ(sensorJson["ReadingCelsius"], 28.25);
++}
++
+ } // namespace
+ } // namespace redfish
+-- 
+2.43.0
+

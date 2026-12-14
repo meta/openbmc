@@ -1,0 +1,71 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Avenash Asai Thambi <aasaitha@amd.com>
+Date: Sat, 7 Nov 2026 00:11:11 +0000
+Subject: [PATCH] NetworkProtocol: report SSH for OpenSSH too
+
+The Redfish SSH protocol is mapped to the dropbear socket only. On a
+BMC that runs OpenSSH (sshd.socket) instead, GET
+/redfish/v1/Managers/bmc/NetworkProtocol returns
+SSH {"Port": null, "ProtocolEnabled": false} while sshd listens on
+port 22. Every machine that ships OpenSSH instead of dropbear has this.
+
+Map SSH to both dropbear and sshd for GET. getPortStatusAndPath()
+already merges several units of one protocol (as for IPMI) and matches
+unit names exactly, so sshd-unix-local.socket is not taken for sshd.
+Nothing changes on a BMC that ships only dropbear.
+
+A systemd alias (a "virtual" ssh unit) would not help here: ListUnits
+reports the real unit name, so bmcweb would still not find dropbear.
+
+PATCH of SSH/ProtocolEnabled is unchanged: it still looks for the
+dropbear object under /xyz/openbmc_project/control/service, so on an
+OpenSSH machine it still returns PropertyNotWritable.
+
+Tested: on an Anacapa BMC (armv7) that runs OpenSSH (sshd.socket) and
+no dropbear: this patch on the machine's bmcweb (dba5d4dd, applies
+without fuzz), the binary swapped in at run time, then the original
+binary put back.
+- GET /redfish/v1/Managers/bmc/NetworkProtocol, 3 times each:
+  before: "SSH": {"Port": null, "ProtocolEnabled": false}
+  after:  "SSH": {"Port": 22, "ProtocolEnabled": true}
+  HTTPS (443, true), HTTP and IPMI (null, false) are the same before
+  and after.
+- PATCH {"SSH": {"ProtocolEnabled": true}}: 405 PropertyNotWritable,
+  before and after.
+
+Change-Id: Ifad774c10f3054b5bf4437bc2ba160183abb0678
+Signed-off-by: Avenash Asai Thambi <aasaitha@amd.com>
+
+Upstream-Status: Submitted [https://gerrit.openbmc.org/c/openbmc/bmcweb/+/96917]
+---
+ redfish-core/lib/network_protocol.hpp | 9 +++++++--
+ 1 file changed, 7 insertions(+), 2 deletions(-)
+
+diff --git a/redfish-core/lib/network_protocol.hpp b/redfish-core/lib/network_protocol.hpp
+index 7b5ec538..0e6d887f 100644
+--- a/redfish-core/lib/network_protocol.hpp
++++ b/redfish-core/lib/network_protocol.hpp
+@@ -46,13 +46,18 @@ namespace redfish
+ void getNTPProtocolEnabled(const std::shared_ptr<bmcweb::AsyncResp>& asyncResp);
+ 
+ static constexpr std::string_view sshServiceName = "dropbear";
++// OpenSSH (sshd.socket) is the SSH server on machines that do not ship
++// dropbear; without it SSH reads as disabled while port 22 is listening.
++static constexpr std::string_view opensshServiceName = "sshd";
+ static constexpr std::string_view httpsServiceName = "bmcweb";
+ static constexpr std::string_view ipmiServiceName = "phosphor-ipmi-net";
+ 
+ // Mapping from Redfish NetworkProtocol key name to backend service that hosts
+-// that protocol.
+-static constexpr std::array<std::pair<std::string_view, std::string_view>, 3>
++// that protocol. A protocol may be listed more than once; it is enabled when
++// any of its services is.
++static constexpr std::array<std::pair<std::string_view, std::string_view>, 4>
+     networkProtocolToDbus = {{{"SSH", sshServiceName},
++                              {"SSH", opensshServiceName},
+                               {"HTTPS", httpsServiceName},
+                               {"IPMI", ipmiServiceName}}};
+ 
+-- 
+2.43.0
+

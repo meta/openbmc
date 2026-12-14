@@ -93,6 +93,21 @@ SRC_URI:append = " \
     file://0450-Fix-dynamic-storageId-for-controller-routes.patch \
 "
 
+# Report SSH as enabled when the BMC runs OpenSSH (not only dropbear).
+# 0460 is upstream https://gerrit.openbmc.org/c/openbmc/bmcweb/+/96917
+# (unmerged).
+SRC_URI:append = " \
+    file://0460-NetworkProtocol-report-SSH-for-OpenSSH-too.patch \
+"
+
+# Fill a sensor under $expand from all of its D-Bus interfaces, so its
+# Status.State follows Availability as a plain GET does.
+# 0461 is upstream https://gerrit.openbmc.org/c/openbmc/bmcweb/+/98277
+# (unmerged).
+SRC_URI:append = " \
+    file://0461-sensors-fill-expanded-sensors-from-all-interfaces.patch \
+"
+
 # Resolve firmware inventory RelatedItem links through D-Bus associations.
 SRC_URI:append = " \
 "

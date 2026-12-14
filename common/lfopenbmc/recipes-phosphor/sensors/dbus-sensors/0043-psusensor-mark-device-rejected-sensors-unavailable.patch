@@ -1,0 +1,333 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Avenash Asai Thambi <aasaitha@amd.com>
+Date: Tue, 1 Dec 2026 05:29:33 +0000
+Subject: [PATCH] psusensor: mark device-rejected sensors unavailable
+
+The AMD APML SB-RMI driver returns EPROTOTYPE when the SMU mailbox
+answers a read with a non-zero status (drivers/misc/amd-sbi/rmi-core.c,
+rmi_mailbox_xfer()). The upstream driver only exposes power sensors;
+AMD's downstream APML driver also exposes DIMM temperature and power
+sensors, and there a DIMM channel with no DIMM is rejected this way.
+psusensor counted that as a read error: after 5 errors the sensor
+became non-functional with a NaN value but stayed Available, so Redfish
+showed it as State Enabled with a null Reading, and the journal got a
+"read failed" line on every poll.
+
+When a read keeps failing with EPROTOTYPE, mark the sensor not
+available and set its value to NaN (Redfish: State UnavailableOffline,
+Reading null), and log it once. A later good read makes it available
+again. Other read errors are handled as before. The check is on the
+error code, so any hwmon driver that returns EPROTOTYPE gets the same
+handling.
+
+The rejections are counted per sensor in PSURejectStreak: only
+consecutive ones count, any other read outcome (a different error, an
+unparsable reading) ends the streak, and the threshold-th rejection
+marks the sensor not available once, so the shared error count is not
+cleared on every rejected poll and alternating EIO and EPROTOTYPE still
+reach the Functional=false threshold of the ordinary error path. A good
+reading and a (re)activation of the sensor start over, so a sensor
+reopened after power-on counts again and warns again.
+
+Tested: the same change on the dbus-sensors version of an AMD Anacapa
+image, which uses AMD's downstream APML driver, on a system where 12 of
+16 DIMM channels reject reads: the 12 DIMM temperature and power sensors
+went to UnavailableOffline with a null Reading and one warning each,
+the 4 populated channels kept their readings, and the other psusensor
+objects were unchanged.
+
+Unit tests: test_psu_reject_streak (steady rejection marks the sensor
+unavailable once; another outcome ends the streak; alternating
+failures never mark it unavailable; reopening after a saturated streak
+starts over and warns again).
+
+Change-Id: I41ad7d00d632d496127493750e986057db863063
+Signed-off-by: Avenash Asai Thambi <aasaitha@amd.com>
+
+Upstream-Status: Submitted [https://gerrit.openbmc.org/c/openbmc/dbus-sensors/+/97844]
+Rebased on top of the psusensor patches carried here (the
+firmware-update "stopped" check stays first).
+---
+ src/psu/PSURejectStreak.hpp        | 62 +++++++++++++++++++++
+ src/psu/PSUSensor.cpp              | 36 +++++++++++++
+ src/psu/PSUSensor.hpp              |  3 ++
+ src/tests/meson.build              | 11 ++++
+ src/tests/test_PSURejectStreak.cpp | 86 ++++++++++++++++++++++++++++++
+ 5 files changed, 198 insertions(+)
+ create mode 100644 src/psu/PSURejectStreak.hpp
+ create mode 100644 src/tests/test_PSURejectStreak.cpp
+
+diff --git a/src/psu/PSURejectStreak.hpp b/src/psu/PSURejectStreak.hpp
+new file mode 100644
+index 0000000..af03647
+--- /dev/null
++++ b/src/psu/PSURejectStreak.hpp
+@@ -0,0 +1,62 @@
++#pragma once
++
++#include <cstddef>
++
++// Consecutive reads of one sensor that the device rejected (EPROTOTYPE).
++// Rejections below the threshold count as ordinary read errors; the
++// threshold-th rejection in a row marks the sensor not available, once.
++// Any other read outcome ends the streak.
++class PSURejectStreak
++{
++  public:
++    enum class Action
++    {
++        countAsError,
++        markUnavailable,
++        none,
++    };
++
++    explicit PSURejectStreak(size_t threshold) : threshold(threshold) {}
++
++    // A read was rejected: what the sensor has to do about it
++    Action rejected()
++    {
++        if (count >= threshold)
++        {
++            // Already marked not available for this streak
++            return Action::none;
++        }
++        count++;
++        return count < threshold ? Action::countAsError
++                                 : Action::markUnavailable;
++    }
++
++    // A read failed for another reason, or could not be parsed
++    void otherOutcome()
++    {
++        count = 0;
++    }
++
++    // A good reading, or the sensor was (re)activated
++    void reset()
++    {
++        count = 0;
++        warned = false;
++    }
++
++    // True once per unavailable period, for the warning that names the path
++    bool firstWarning()
++    {
++        if (warned)
++        {
++            return false;
++        }
++        warned = true;
++        return true;
++    }
++
++  private:
++    size_t threshold;
++    size_t count = 0;
++    bool warned = false;
++};
+diff --git a/src/psu/PSUSensor.cpp b/src/psu/PSUSensor.cpp
+index b428aa2..dbd6040 100644
+--- a/src/psu/PSUSensor.cpp
++++ b/src/psu/PSUSensor.cpp
+@@ -135,6 +135,7 @@ void PSUSensor::activate(const std::string& newPath,
+     path = newPath;
+     i2cDevice = newI2CDevice;
+     inputDev.open(path, boost::asio::random_access_file::read_only);
++    rejects.reset();
+     markAvailable(true);
+     setupRead();
+ }
+@@ -276,9 +277,42 @@ void PSUSensor::handleResponse(const boost::system::error_code& err,
+     {
+         return;
+     }
++    if (err == boost::system::errc::wrong_protocol_type && readingStateGood())
++    {
++        // The device answered but its firmware rejected the request: the AMD
++        // APML SB-RMI driver returns EPROTOTYPE for any non-zero SMU mailbox
++        // status, e.g. for a DIMM channel the SMU does not report. A few
++        // rejections in a row count as read errors; a steady rejection marks
++        // the sensor not available instead of an available sensor without a
++        // reading. The BMC cannot tell an empty channel from a populated one
++        // whose reads are rejected, so log the path once.
++        switch (rejects.rejected())
++        {
++            case PSURejectStreak::Action::countAsError:
++                lg2::error("'{NAME}' read failed", "NAME", name);
++                incrementError();
++                break;
++            case PSURejectStreak::Action::markUnavailable:
++                if (rejects.firstWarning())
++                {
++                    lg2::warning(
++                        "'{NAME}' read rejected by the device ({PATH}), "
++                        "marking the sensor not available",
++                        "NAME", name, "PATH", path);
++                }
++                markAvailable(false);
++                updateValue(std::numeric_limits<double>::quiet_NaN());
++                break;
++            case PSURejectStreak::Action::none:
++                break;
++        }
++        restartRead();
++        return;
++    }
+ 
+     if (err || bytesRead == 0)
+     {
++        rejects.otherOutcome();
+         if (readingStateGood())
+         {
+             lg2::error("'{NAME}' read failed", "NAME", name);
+@@ -295,10 +329,12 @@ void PSUSensor::handleResponse(const boost::system::error_code& err,
+     if (ret.ec != std::errc())
+     {
+         lg2::error("Could not parse input from '{PATH}'", "PATH", path);
++        rejects.otherOutcome();
+         incrementError();
+     }
+     else
+     {
++        rejects.reset();
+         updateValue((rawValue / sensorFactor) + sensorOffset);
+     }
+ 
+diff --git a/src/psu/PSUSensor.hpp b/src/psu/PSUSensor.hpp
+index 8599826..a588d77 100644
+--- a/src/psu/PSUSensor.hpp
++++ b/src/psu/PSUSensor.hpp
+@@ -1,6 +1,7 @@
+ #pragma once
+ 
+ #include "DeviceMgmt.hpp"
++#include "PSURejectStreak.hpp"
+ #include "Thresholds.hpp"
+ #include "Utils.hpp"
+ #include "sensor.hpp"
+@@ -140,6 +141,8 @@ class PSUSensor : public Sensor, public std::enable_shared_from_this<PSUSensor>
+     unsigned int sensorPollMs = defaultSensorPollMs;
+     bool stopped{false};
+ 
++    PSURejectStreak rejects{errorThreshold};
++
+     static constexpr size_t warnAfterErrorCount = 10;
+ 
+   public:
+diff --git a/src/tests/meson.build b/src/tests/meson.build
+index 79856dd..dde37ca 100644
+--- a/src/tests/meson.build
++++ b/src/tests/meson.build
+@@ -39,6 +39,17 @@ test(
+     ),
+ )
+ 
++test(
++    'test_psu_reject_streak',
++    executable(
++        'test_psu_reject_streak',
++        'test_PSURejectStreak.cpp',
++        dependencies: ut_deps_list,
++        implicit_include_directories: false,
++        include_directories: src_inc,
++    ),
++)
++
+ test(
+     'test_ipmb',
+     executable(
+diff --git a/src/tests/test_PSURejectStreak.cpp b/src/tests/test_PSURejectStreak.cpp
+new file mode 100644
+index 0000000..cfe0cfb
+--- /dev/null
++++ b/src/tests/test_PSURejectStreak.cpp
+@@ -0,0 +1,86 @@
++#include "psu/PSURejectStreak.hpp"
++
++#include <cstddef>
++
++#include <gtest/gtest.h>
++
++using Action = PSURejectStreak::Action;
++
++constexpr size_t threshold = 5;
++
++TEST(PSURejectStreak, SteadyRejectionMarksUnavailableOnce)
++{
++    PSURejectStreak rejects(threshold);
++    for (size_t i = 1; i < threshold; i++)
++    {
++        EXPECT_EQ(rejects.rejected(), Action::countAsError);
++    }
++    EXPECT_EQ(rejects.rejected(), Action::markUnavailable);
++    // Later rejections do not mark it again, so the shared error count of the
++    // sensor is not cleared on every poll
++    EXPECT_EQ(rejects.rejected(), Action::none);
++    EXPECT_EQ(rejects.rejected(), Action::none);
++}
++
++TEST(PSURejectStreak, OtherOutcomeEndsTheStreak)
++{
++    PSURejectStreak rejects(threshold);
++    for (size_t i = 1; i < threshold; i++)
++    {
++        EXPECT_EQ(rejects.rejected(), Action::countAsError);
++    }
++    // An EIO (or an unparsable reading) between rejections
++    rejects.otherOutcome();
++    EXPECT_EQ(rejects.rejected(), Action::countAsError);
++}
++
++TEST(PSURejectStreak, AlternatingFailuresNeverMarkUnavailable)
++{
++    PSURejectStreak rejects(threshold);
++    for (size_t i = 0; i < 4 * threshold; i++)
++    {
++        EXPECT_EQ(rejects.rejected(), Action::countAsError);
++        rejects.otherOutcome();
++    }
++}
++
++TEST(PSURejectStreak, ReopenAfterSaturatedStreakStartsOver)
++{
++    PSURejectStreak rejects(threshold);
++    for (size_t i = 1; i < threshold; i++)
++    {
++        rejects.rejected();
++    }
++    EXPECT_EQ(rejects.rejected(), Action::markUnavailable);
++    EXPECT_TRUE(rejects.firstWarning());
++    EXPECT_EQ(rejects.rejected(), Action::none);
++
++    // Power-off deactivates the sensor, power-on activates it again
++    rejects.reset();
++    EXPECT_EQ(rejects.rejected(), Action::countAsError);
++    for (size_t i = 2; i < threshold; i++)
++    {
++        EXPECT_EQ(rejects.rejected(), Action::countAsError);
++    }
++    EXPECT_EQ(rejects.rejected(), Action::markUnavailable);
++    // The new session warns again
++    EXPECT_TRUE(rejects.firstWarning());
++    EXPECT_FALSE(rejects.firstWarning());
++}
++
++TEST(PSURejectStreak, GoodReadingResetsTheWarning)
++{
++    PSURejectStreak rejects(threshold);
++    for (size_t i = 0; i < threshold; i++)
++    {
++        rejects.rejected();
++    }
++    EXPECT_TRUE(rejects.firstWarning());
++    rejects.reset();
++    for (size_t i = 1; i < threshold; i++)
++    {
++        EXPECT_EQ(rejects.rejected(), Action::countAsError);
++    }
++    EXPECT_EQ(rejects.rejected(), Action::markUnavailable);
++    EXPECT_TRUE(rejects.firstWarning());
++}
+-- 
+2.43.0
+

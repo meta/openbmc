@@ -43,6 +43,7 @@ SRC_URI:append = " \
     file://0040-amd-bulk-telemetry-publish-OSFP-transceiver-telemetr.patch \
     file://0041-amd-bulk-telemetry-publish-MAC-and-RDMA-port-counter.patch \
     file://0042-amd-bulk-telemetry-publish-the-PCIe-link-and-its-err.patch \
+    file://0043-psusensor-mark-device-rejected-sensors-unavailable.patch \
 "
 
 SRC_URI:append:mf-fb-liquid-cooled = " \

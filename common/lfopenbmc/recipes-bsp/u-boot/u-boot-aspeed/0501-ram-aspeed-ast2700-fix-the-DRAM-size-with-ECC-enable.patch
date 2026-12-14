@@ -1,0 +1,79 @@
+From 7fbcbcce84aff155471176b9c9ac8dd305c06c32 Mon Sep 17 00:00:00 2001
+From: Cosmo Chou <chou.cosmo@gmail.com>
+Date: Sat, 12 Dec 2026 09:35:16 +0800
+Subject: [PATCH] ram: aspeed: ast2700: fix the DRAM size with ECC enabled
+
+When the boot MCU enables ECC, the check bytes are stored above the
+protected range programmed in ecc_addr_range, but the driver still
+reports the DRAM size minus the VGA memory, so U-Boot and Linux use
+the check byte area as normal memory.
+
+Report the protected range instead, which already excludes the VGA
+memory, and skip the size detection. Align it down to 1 MiB, as it is
+only 16-byte aligned.
+
+Signed-off-by: Cosmo Chou <chou.cosmo@gmail.com>
+Link: https://lore.kernel.org/u-boot/20261214060659.630228-1-cosmo.chou@quantatw.com/
+---
+ arch/arm/include/asm/arch-aspeed/sdram.h    | 3 +++
+ arch/riscv/include/asm/arch-ast2700/sdram.h | 3 +++
+ drivers/ram/aspeed/sdram_ast2700.c          | 8 ++++++++
+ 3 files changed, 14 insertions(+)
+
+diff --git a/arch/arm/include/asm/arch-aspeed/sdram.h b/arch/arm/include/asm/arch-aspeed/sdram.h
+index daf48dd6ed1..a8776a32036 100644
+--- a/arch/arm/include/asm/arch-aspeed/sdram.h
++++ b/arch/arm/include/asm/arch-aspeed/sdram.h
+@@ -84,6 +84,9 @@ struct sdrammc_regs {
+ #define DRAMC_IRQSTA_MR_DONE			BIT(1)
+ #define DRAMC_IRQSTA_PHY_INIT_DONE		BIT(0)
+ 
++/* offset 0x10 */
++#define DRAMC_MCFG_ECC_EN			BIT(6)
++
+ /* offset 0x14 */
+ #define DRAMC_MCTL_WB_SOFT_RESET		BIT(24)
+ #define DRAMC_MCTL_PHY_CLK_DIS			BIT(18)
+diff --git a/arch/riscv/include/asm/arch-ast2700/sdram.h b/arch/riscv/include/asm/arch-ast2700/sdram.h
+index daf48dd6ed1..a8776a32036 100644
+--- a/arch/riscv/include/asm/arch-ast2700/sdram.h
++++ b/arch/riscv/include/asm/arch-ast2700/sdram.h
+@@ -84,6 +84,9 @@ struct sdrammc_regs {
+ #define DRAMC_IRQSTA_MR_DONE			BIT(1)
+ #define DRAMC_IRQSTA_PHY_INIT_DONE		BIT(0)
+ 
++/* offset 0x10 */
++#define DRAMC_MCFG_ECC_EN			BIT(6)
++
+ /* offset 0x14 */
+ #define DRAMC_MCTL_WB_SOFT_RESET		BIT(24)
+ #define DRAMC_MCTL_PHY_CLK_DIS			BIT(18)
+diff --git a/drivers/ram/aspeed/sdram_ast2700.c b/drivers/ram/aspeed/sdram_ast2700.c
+index 8605a92abb2..a145b767483 100644
+--- a/drivers/ram/aspeed/sdram_ast2700.c
++++ b/drivers/ram/aspeed/sdram_ast2700.c
+@@ -11,6 +11,7 @@
+ #include <linux/bitfield.h>
+ #include <linux/delay.h>
+ #include <linux/err.h>
++#include <linux/kernel.h>
+ #include <linux/sizes.h>
+ #include <ram.h>
+ 
+@@ -162,6 +163,13 @@ static int sdrammc_calc_size(struct sdrammc *sdrammc)
+ 		{ 0x80000000UL,	{472, 880} }, /* 2GB */
+ 	};
+ 
++	/* only the ECC protected range is usable */
++	if (readl(&regs->mcfg) & DRAMC_MCFG_ECC_EN) {
++		sdrammc->info.base = CFG_SYS_SDRAM_BASE;
++		sdrammc->info.size = ALIGN_DOWN((size_t)readl(&regs->ecc_addr_range) << 4, SZ_1M);
++		return 0;
++	}
++
+ 	/* Configure ram size to max to enable whole area */
+ 	val = readl(&regs->mcfg);
+ 	val &= ~(0x7 << 2);
+-- 
+2.43.0
+

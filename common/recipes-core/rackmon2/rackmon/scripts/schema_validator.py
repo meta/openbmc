@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Copyright 2021-present Facebook. All Rights Reserved.
+# Copyright (c) Meta Platforms, Inc. and affiliates.
 import json
 import os
 import sys

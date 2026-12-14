@@ -1,4 +1,4 @@
-# Copyright 2021-present Facebook. All Rights Reserved.
+# Copyright (c) Meta Platforms, Inc. and affiliates.
 option('profiling', type : 'boolean', value : false)
 option('syslog', type : 'boolean', value : true)
 option('orv3', type: 'boolean', value: true)

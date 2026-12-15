@@ -20,7 +20,6 @@ S = "${UNPACKDIR}/apml"
 inherit pkgconfig cmake
 # Specify any options you want to pass to cmake using EXTRA_OECMAKE:
 EXTRA_OECMAKE = ""
-CFLAGS:append = " -DFIRERANGE_CPU"
 do_install:append() {
     install -d ${D}${includedir}/linux
     install -m 0644 ${S}/include/linux/amd-apml.h ${D}${includedir}/linux/

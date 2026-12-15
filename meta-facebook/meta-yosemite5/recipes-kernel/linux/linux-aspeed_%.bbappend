@@ -9,7 +9,7 @@ SRC_URI:remove = " \
     file://0210-i3c-i3c-hub-Add-Renesas-RG3MxxB12A1-I3C-HUB-driver.patch \
 "
 
-SRC_URI:append = " \
+SRC_URI:append:aspeed-g6 = " \
     file://1001-ARM-dts-aspeed-yosemite5-Add-lpc_pcc-node.patch \
     file://1002-ARM-dts-aspeed-yosemite5-configure-tach-channels-for-max31790.patch \
     file://1003-ARM-dts-aspeed-yosemite5-configure-dimm-ids-for-sbrmi-node.patch \

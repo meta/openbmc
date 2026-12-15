@@ -1,0 +1,40 @@
+From 5b737563b78b6f1dab886061d67624a5f409c110 Mon Sep 17 00:00:00 2001
+From: Bianca Giocas <bgiocas@arista.com>
+Date: Thu, 3 Dec 2026 09:58:27 +0000
+Subject: [PATCH] pinctrl: aspeed: Fix AST2700 DI2C0 pin selection
+
+DI2C0 uses C16 and D9, whose mux fields are bits 2:0 and 14:12 of
+SCU400. The existing entry writes offset 0x40 and selects the C14
+field instead of D9.
+
+EEPROM reads on i2c0 can fail in U-Boot on Goldfinch P3 when the
+pins have not already been configured for DI2C0. Booting Linux
+with the correct DI2C0 selection can mask the U-Boot defect across
+a warm reset.
+
+Match the C16 and D9 DI2C0 definitions in the AST2700 Linux driver,
+drivers/pinctrl/aspeed/pinctrl-aspeed-g7-soc1.c, so U-Boot configures
+the pins independently.
+
+Upstream-Status: Pending
+Signed-off-by: Bianca Giocas <bgiocas@arista.com>
+---
+ drivers/pinctrl/aspeed/pinctrl_ast2700_soc1.c | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/drivers/pinctrl/aspeed/pinctrl_ast2700_soc1.c b/drivers/pinctrl/aspeed/pinctrl_ast2700_soc1.c
+index 6730f4a587..959d7d30b7 100644
+--- a/drivers/pinctrl/aspeed/pinctrl_ast2700_soc1.c
++++ b/drivers/pinctrl/aspeed/pinctrl_ast2700_soc1.c
+@@ -252,7 +252,7 @@ static struct ast2700_soc1_sig_desc i2c15[] = {
+ };
+ 
+ static struct ast2700_soc1_sig_desc di2c0[] = {
+-	{ 0x40, GENMASK(6, 4) | GENMASK(2, 0), BIT(6) | BIT(2) },
++	{ 0x400, GENMASK(14, 12) | GENMASK(2, 0), BIT(14) | BIT(2) },
+ };
+ 
+ static struct ast2700_soc1_sig_desc di2c1[] = {
+-- 
+2.51.0
+

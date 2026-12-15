@@ -9,8 +9,8 @@ Upstream-Status: Pending
 Signed-off-by: Bianca Giocas <bgiocas@arista.com>
 ---
  arch/arm/dts/Makefile                         |   1 +
- .../arm/dts/aspeed-bmc-facebook-aristabmc.dts | 84 ++++++++++++++
- 2 files changed, 85 insertions(+)
+ .../arm/dts/aspeed-bmc-facebook-aristabmc.dts | 90 +++++++++++++++++++
+ 2 files changed, 91 insertions(+)
  create mode 100644 arch/arm/dts/aspeed-bmc-facebook-aristabmc.dts
 
 diff --git a/arch/arm/dts/Makefile b/arch/arm/dts/Makefile
@@ -30,7 +30,7 @@ new file mode 100644
 index 0000000000..1fe7df2299
 --- /dev/null
 +++ b/arch/arm/dts/aspeed-bmc-facebook-aristabmc.dts
-@@ -0,0 +1,84 @@
+@@ -0,0 +1,90 @@
 +// SPDX-License-Identifier: GPL-2.0+
 +// Copyright (c) Meta Platforms, Inc. and affiliates.
 +
@@ -109,6 +109,12 @@ index 0000000000..1fe7df2299
 +		spi-tx-bus-width = <2>;
 +		spi-rx-bus-width = <2>;
 +	};
++};
++
++&i2c0 {
++	status = "okay";
++	pinctrl-names = "default";
++	pinctrl-0 = <&pinctrl_di2c0_default>;
 +};
 +
 +&wdt0 {

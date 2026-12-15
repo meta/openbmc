@@ -20,3 +20,11 @@
 &uart12 {
 	current-speed = <9600>;
 };
+
+&edaf_bridge0 {
+	status = "disabled";
+};
+
+&edaf_bridge1 {
+	status = "disabled";
+};

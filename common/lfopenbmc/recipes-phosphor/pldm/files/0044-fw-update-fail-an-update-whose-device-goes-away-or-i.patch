@@ -1,7 +1,7 @@
-From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From 769f6f9f5e7ae25b436a31f0ecd37aa9192584cf Mon Sep 17 00:00:00 2001
 From: Avenash Asai Thambi <aasaitha@amd.com>
 Date: Thu, 3 Dec 2026 22:16:35 +0000
-Subject: [PATCH 6/7] fw-update: fail an update whose device goes away or is
+Subject: [PATCH] fw-update: fail an update whose device goes away or is
  rediscovered
 
 When the MCTP endpoint of a firmware device is removed, its item update
@@ -231,5 +231,5 @@ index 55ade32..8dec0a1 100644
 +    EXPECT_FALSE(manager.isUpdateInProgress());
 +}
 -- 
-2.43.0
+2.53.1-Meta
 

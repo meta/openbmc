@@ -1,4 +1,4 @@
-From 0232c73e9518c038c016f7ce9d0732272fa28a08 Mon Sep 17 00:00:00 2001
+From 247611b4abe48d5e1b41878d72985c83c85179e7 Mon Sep 17 00:00:00 2001
 From: Delphine CC Chiu <Delphine_CC_Chiu@wiwynn.com>
 Date: Mon, 25 Sep 2023 11:10:46 +0800
 Subject: [PATCH] Add mctp eids configuration for Yosemite 4
@@ -246,10 +246,10 @@ index 64d09c7..ee56f2e 100644
              "CheckHysteresisWithSetpoint": true,
              "Class": "temp",
 diff --git a/schemas/exposes_record.json b/schemas/exposes_record.json
-index c9e1f63..8bbbe28 100644
+index b26de01..27d7fc0 100644
 --- a/schemas/exposes_record.json
 +++ b/schemas/exposes_record.json
-@@ -185,6 +185,9 @@
+@@ -191,6 +191,9 @@
                  },
                  {
                      "$ref": "modbus.json#/$defs/ModbusRTUDevice"
@@ -260,7 +260,7 @@ index c9e1f63..8bbbe28 100644
              ]
          },
 diff --git a/schemas/legacy.json b/schemas/legacy.json
-index e3e1a1c..15953ec 100644
+index 941d086..1f58a6e 100644
 --- a/schemas/legacy.json
 +++ b/schemas/legacy.json
 @@ -1,6 +1,43 @@
@@ -307,7 +307,7 @@ index e3e1a1c..15953ec 100644
          "ExitAirTempSensor": {
              "description": "implemented in dbus-sensors: ExitAirTempSensor",
              "additionalProperties": false,
-@@ -1293,6 +1330,9 @@
+@@ -1154,6 +1191,9 @@
              "EntityInstance": {
                  "type": "number"
              },
@@ -317,7 +317,7 @@ index e3e1a1c..15953ec 100644
              "GpioPins": {
                  "items": {
                      "type": "number"
-@@ -1302,6 +1342,9 @@
+@@ -1163,6 +1203,9 @@
              "GpioPolarity": {
                  "enum": ["Low"]
              },
@@ -327,7 +327,7 @@ index e3e1a1c..15953ec 100644
              "Index": {
                  "type": "number",
                  "minimum": 0,
-@@ -1322,6 +1365,10 @@
+@@ -1183,6 +1226,10 @@
              "MaxValue": {
                  "type": "number"
              },

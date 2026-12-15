@@ -1,7 +1,7 @@
-From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From 6109dcea4d570484e080f75e59562b652107b3e6 Mon Sep 17 00:00:00 2001
 From: Avenash Asai Thambi <aasaitha@amd.com>
 Date: Sun, 6 Dec 2026 05:52:16 +0000
-Subject: [PATCH 3/7] fw-update: report a failed component after canceling it
+Subject: [PATCH] fw-update: report a failed component after canceling it
 
 When a component's transfer, verification or apply fails, or the
 firmware device stops requesting firmware data (UA_T2), DeviceUpdater
@@ -237,7 +237,7 @@ index ad8354b..f91dbe6 100644
  
  } // namespace fw_update
 diff --git a/fw-update/test/device_updater_test.cpp b/fw-update/test/device_updater_test.cpp
-index 86d1cf4..d7807e5 100644
+index 49b38de..63a529c 100644
 --- a/fw-update/test/device_updater_test.cpp
 +++ b/fw-update/test/device_updater_test.cpp
 @@ -643,3 +643,150 @@ TEST_F(DeviceUpdaterTest, RequestThatFailedIsHandledAgain)
@@ -413,5 +413,5 @@ index 465ce8b..55ade32 100644
      EXPECT_EQ(activationOf(manager), software::Activation::Activations::Failed);
  }
 -- 
-2.43.0
+2.53.1-Meta
 

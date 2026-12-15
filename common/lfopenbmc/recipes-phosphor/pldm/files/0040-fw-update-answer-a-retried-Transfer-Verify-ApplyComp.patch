@@ -1,7 +1,7 @@
-From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From 4f7758bd8baa794c870470edd3c2f860abb887f5 Mon Sep 17 00:00:00 2001
 From: Avenash Asai Thambi <aasaitha@amd.com>
 Date: Sun, 6 Dec 2026 04:27:52 +0000
-Subject: [PATCH 2/7] fw-update: answer a retried Transfer/Verify/ApplyComplete
+Subject: [PATCH] fw-update: answer a retried Transfer/Verify/ApplyComplete
  without effect
 
 A firmware device retries TransferComplete, VerifyComplete or
@@ -176,7 +176,7 @@ index a6ff7c7..ad8354b 100644
       * @brief Map to hold component update status. True - success, False -
       *        cancelled
 diff --git a/fw-update/test/device_updater_test.cpp b/fw-update/test/device_updater_test.cpp
-index ccb2f3c..86d1cf4 100644
+index 6ced869..49b38de 100644
 --- a/fw-update/test/device_updater_test.cpp
 +++ b/fw-update/test/device_updater_test.cpp
 @@ -11,6 +11,7 @@
@@ -293,5 +293,5 @@ index ccb2f3c..86d1cf4 100644
 +    EXPECT_EQ(componentIndexOf(deviceUpdater), 1);
 +}
 -- 
-2.43.0
+2.53.1-Meta
 

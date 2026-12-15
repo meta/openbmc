@@ -1,4 +1,4 @@
-From cc0c6ec4099dd1cd59102941bd5c1dd5c579f9bd Mon Sep 17 00:00:00 2001
+From a5d57a8e3f33d8c476bdd4f277015eadf8e232af Mon Sep 17 00:00:00 2001
 From: Andy Chung <Andy.Chung@amd.com>
 Date: Fri, 30 Oct 2026 13:17:33 +0800
 Subject: [PATCH] pcie: add PCIeFunction BusNumber

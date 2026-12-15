@@ -1,7 +1,7 @@
-From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From 604718c40f19f3c09ed950492363972cc04a764d Mon Sep 17 00:00:00 2001
 From: P Arun Kumar Reddy <arunpapannagari23@gmail.com>
 Date: Sun, 22 Nov 2026 14:36:31 +0530
-Subject: [PATCH 1/7] fw-update: defer freeing a completed item updater
+Subject: [PATCH] fw-update: defer freeing a completed item updater
 
 ItemUpdateManager destroys the DeviceUpdater as soon as an update
 completes, but the updater reports completion from inside its own
@@ -127,5 +127,5 @@ index adfb60e..465ce8b 100644
 +    EXPECT_EQ(activationOf(manager), software::Activation::Activations::Failed);
 +}
 -- 
-2.43.0
+2.53.1-Meta
 

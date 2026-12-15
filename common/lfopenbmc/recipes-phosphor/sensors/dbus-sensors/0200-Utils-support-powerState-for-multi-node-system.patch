@@ -1,4 +1,4 @@
-From dd4638c5ff06d4db55e3d02b5d2869b6dce29c68 Mon Sep 17 00:00:00 2001
+From 75edcff27e5a48cb5f95fe6a0506c074db72c7dd Mon Sep 17 00:00:00 2001
 From: Bright Cheng <bright_cheng@wiwynn.com>
 Date: Mon, 26 Aug 2024 11:37:53 +0800
 Subject: [PATCH] Utils: support powerState for multi-node system
@@ -970,7 +970,7 @@ index cb1331c..addb04d 100644
      setupPowerMatchCallback(systemBus, powerCallBack);
  
 diff --git a/src/psu/PSUSensor.cpp b/src/psu/PSUSensor.cpp
-index b428aa2..900abc1 100644
+index dbd6040..32a7bdc 100644
 --- a/src/psu/PSUSensor.cpp
 +++ b/src/psu/PSUSensor.cpp
 @@ -56,14 +56,14 @@ PSUSensor::PSUSensor(
@@ -992,10 +992,10 @@ index b428aa2..900abc1 100644
      std::string unitPath = sensor_paths::getPathForUnits(sensorUnits);
      lg2::debug(
 diff --git a/src/psu/PSUSensor.hpp b/src/psu/PSUSensor.hpp
-index 8599826..42d4800 100644
+index a588d77..48f1c4b 100644
 --- a/src/psu/PSUSensor.hpp
 +++ b/src/psu/PSUSensor.hpp
-@@ -97,7 +97,7 @@ class PSUSensor : public Sensor, public std::enable_shared_from_this<PSUSensor>
+@@ -98,7 +98,7 @@ class PSUSensor : public Sensor, public std::enable_shared_from_this<PSUSensor>
                double factor, double max, double min, double offset,
                const std::string& label, size_t tSize, double pollRate,
                const std::shared_ptr<I2CDevice>& i2cDevice,
@@ -1004,7 +1004,7 @@ index 8599826..42d4800 100644
      ~PSUSensor() override;
      PSUSensor(const PSUSensor&) = delete;
      PSUSensor(PSUSensor&&) = delete;
-@@ -146,6 +146,7 @@ class PSUSensor : public Sensor, public std::enable_shared_from_this<PSUSensor>
+@@ -149,6 +149,7 @@ class PSUSensor : public Sensor, public std::enable_shared_from_this<PSUSensor>
      static constexpr double defaultSensorPoll = 1.0;
      static constexpr unsigned int defaultSensorPollMs =
          static_cast<unsigned int>(defaultSensorPoll * 1000);

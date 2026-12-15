@@ -1,4 +1,4 @@
-From d92f6d61db359d9be99b11639a5b8b4f56eb9550 Mon Sep 17 00:00:00 2001
+From 3434f6b7807ada53491e40ccd26c9936c16f9a97 Mon Sep 17 00:00:00 2001
 From: Andy Chung <Andy.Chung@amd.com>
 Date: Tue, 3 Nov 2026 10:54:03 +0800
 Subject: [PATCH] port: add NIC, PCIe link and transceiver metrics
@@ -148,7 +148,7 @@ Signed-off-by: Andy Chung <Andy.Chung@amd.com>
  3 files changed, 273 insertions(+), 5 deletions(-)
 
 diff --git a/docs/Redfish.md b/docs/Redfish.md
-index 6a2bd4b..3ca64fe 100644
+index 6a2bd4b5..3ca64fe3 100644
 --- a/docs/Redfish.md
 +++ b/docs/Redfish.md
 @@ -569,27 +569,50 @@ Fields common to all schemas
@@ -219,7 +219,7 @@ index 6a2bd4b..3ca64fe 100644
  [1]: https://www.dmtf.org/standards/redfish
  [2]: https://github.com/DMTF/Redfish-Service-Validator
 diff --git a/redfish-core/lib/network_adapter.hpp b/redfish-core/lib/network_adapter.hpp
-index 4209616..43acabc 100644
+index 42096169..43acabc4 100644
 --- a/redfish-core/lib/network_adapter.hpp
 +++ b/redfish-core/lib/network_adapter.hpp
 @@ -8,6 +8,7 @@
@@ -543,7 +543,7 @@ index 4209616..43acabc 100644
  
  inline void handleNetworkAdapterPathPortGet(
 diff --git a/redfish-core/lib/switch_port.hpp b/redfish-core/lib/switch_port.hpp
-index a4e8aad..8f3a749 100644
+index a4e8aad0..8f3a7499 100644
 --- a/redfish-core/lib/switch_port.hpp
 +++ b/redfish-core/lib/switch_port.hpp
 @@ -213,8 +213,10 @@ inline void getMappedMetricProperty(
@@ -559,5 +559,5 @@ index a4e8aad..8f3a749 100644
          {"non_fatal_error_count", "/PCIeErrors/NonFatalErrorCount"},
          {"fatal_error_count", "/PCIeErrors/FatalErrorCount"},
 -- 
-2.34.1
+2.53.1-Meta
 

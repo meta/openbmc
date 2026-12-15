@@ -1,4 +1,4 @@
-From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From 958c1866031f5e5e19176cba87c2f2ecd855d297 Mon Sep 17 00:00:00 2001
 From: Carter Chen <carter.chen.wiwynn@gmail.com>
 Date: Fri, 6 Nov 2026 02:38:45 +0000
 Subject: [PATCH] configuration: schema: add CCIDevice
@@ -84,10 +84,10 @@ index 0000000..da0d0e6
 +    }
 +}
 diff --git a/schemas/exposes_record.json b/schemas/exposes_record.json
-index c9e1f63..a30f343 100644
+index b26de01..474afca 100644
 --- a/schemas/exposes_record.json
 +++ b/schemas/exposes_record.json
-@@ -141,6 +141,9 @@
+@@ -147,6 +147,9 @@
                  {
                      "$ref": "legacy.json#/$defs/UCD90XXX"
                  },
@@ -98,7 +98,7 @@ index c9e1f63..a30f343 100644
                      "$ref": "virtual_sensor.json#/$defs/VirtualSensor"
                  },
 diff --git a/schemas/meson.build b/schemas/meson.build
-index 82df6d3..5cf77be 100644
+index 7823788..ddcf00b 100644
 --- a/schemas/meson.build
 +++ b/schemas/meson.build
 @@ -1,6 +1,7 @@
@@ -108,7 +108,7 @@ index 82df6d3..5cf77be 100644
 +    'cci.json',
      'cpld.json',
      'exposes_record.json',
-     'firmware.json',
+     'fan.json',
 -- 
-2.43.0
+2.53.1-Meta
 

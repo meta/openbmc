@@ -1,4 +1,4 @@
-From 3abdefd873f2544aa248af03c3b6299c0f90e3bf Mon Sep 17 00:00:00 2001
+From 4a8528be99ca4a8c2e8ad211b264e79577a5da2b Mon Sep 17 00:00:00 2001
 From: Ender Hsieh <andhsieh@nvidia.com>
 Date: Mon, 9 Mar 2026 17:43:09 +0900
 Subject: [PATCH] bmcweb: use Item.PCIeFunction for PCIeFunction GET
@@ -800,7 +800,7 @@ index df12065e..d408c79a 100644
  
  inline void requestRoutesSystemPCIeFunction(App& app)
 diff --git a/test/meson.build b/test/meson.build
-index 79c5e51b..44b01a30 100644
+index 957f6447..f2417c80 100644
 --- a/test/meson.build
 +++ b/test/meson.build
 @@ -50,6 +50,7 @@ srcfiles_unittest = files(

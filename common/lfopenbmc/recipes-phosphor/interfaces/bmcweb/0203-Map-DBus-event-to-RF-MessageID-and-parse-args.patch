@@ -1,4 +1,4 @@
-From 85250ec8fe8afe15d31429863419672e7ac957b5 Mon Sep 17 00:00:00 2001
+From 1fa9e14e8a9f93989ae241c7e05a104f43f14383 Mon Sep 17 00:00:00 2001
 From: Igor Kanyuka <ifelmail@gmail.com>
 Date: Mon, 24 Feb 2025 15:59:10 +0000
 Subject: [PATCH] Map DBus event to RF MessageID and parse args
@@ -142,7 +142,7 @@ index fd8c0f96..4dd7fbc1 100644
  
  // clang-format on
 diff --git a/meson.build b/meson.build
-index a2ddcd48..48c3d1e5 100644
+index a0eaba2a..b5722120 100644
 --- a/meson.build
 +++ b/meson.build
 @@ -480,6 +480,7 @@ srcfiles_bmcweb = files(
@@ -823,12 +823,12 @@ index 00000000..5d41f2f1
 +} // namespace dbus_registries_map
 +} // namespace redfish
 diff --git a/test/meson.build b/test/meson.build
-index aad339f9..d7f9158e 100644
+index 68b831b6..957f6447 100644
 --- a/test/meson.build
 +++ b/test/meson.build
-@@ -64,6 +64,7 @@ srcfiles_unittest = files(
-     'redfish-core/lib/ethernet_test.cpp',
+@@ -65,6 +65,7 @@ srcfiles_unittest = files(
      'redfish-core/lib/fabric_test.cpp',
+     'redfish-core/lib/fan_test.cpp',
      'redfish-core/lib/led_test.cpp',
 +    'redfish-core/lib/log_services_test.cpp',
      'redfish-core/lib/manager_diagnostic_data_test.cpp',

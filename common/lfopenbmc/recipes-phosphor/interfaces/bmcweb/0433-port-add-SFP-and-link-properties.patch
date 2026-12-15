@@ -1,4 +1,4 @@
-From ebc015a7bd539e064be81d60c97f728595b35f66 Mon Sep 17 00:00:00 2001
+From 4e14d5e75dc3fc7c33e585673b4b8b1256c650f1 Mon Sep 17 00:00:00 2001
 From: Andy Chung <Andy.Chung@amd.com>
 Date: Tue, 3 Nov 2026 10:54:03 +0800
 Subject: [PATCH] port: add SFP and link properties
@@ -91,7 +91,7 @@ Signed-off-by: Andy Chung <Andy.Chung@amd.com>
  2 files changed, 330 insertions(+), 3 deletions(-)
 
 diff --git a/docs/Redfish.md b/docs/Redfish.md
-index 9f0a9524..f10cf5df 100644
+index 3ca64fe3..80dee825 100644
 --- a/docs/Redfish.md
 +++ b/docs/Redfish.md
 @@ -552,13 +552,28 @@ Fields common to all schemas
@@ -124,7 +124,7 @@ index 9f0a9524..f10cf5df 100644
  ### /redfish/v1/Chassis/{ChassisId}/NetworkAdapters/{NetworkAdapterId}/Ports/{PortId}/Metrics/
  
 diff --git a/redfish-core/lib/network_adapter.hpp b/redfish-core/lib/network_adapter.hpp
-index 1bea0390..6f6ee664 100644
+index 43acabc4..3f3be2b9 100644
 --- a/redfish-core/lib/network_adapter.hpp
 +++ b/redfish-core/lib/network_adapter.hpp
 @@ -6,6 +6,8 @@
@@ -493,5 +493,5 @@ index 1bea0390..6f6ee664 100644
  
  inline void afterNetworkAdapterPortPaths(
 -- 
-2.34.1
+2.53.1-Meta
 

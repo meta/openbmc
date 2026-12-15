@@ -1,7 +1,7 @@
-From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From 6cd4dbdecc15ca20624382e0c78999353d02c46a Mon Sep 17 00:00:00 2001
 From: Avenash Asai Thambi <aasaitha@amd.com>
 Date: Mon, 7 Dec 2026 04:57:56 +0000
-Subject: [PATCH 5/7] fw-update: fail the update when a request cannot be sent
+Subject: [PATCH] fw-update: fail the update when a request cannot be sent
 
 The requester reports a request it could not send, for example while
 the firmware device's MCTP route is gone, only through the return code
@@ -58,7 +58,7 @@ index 4d08118..efb0bd7 100644
  }
  
 diff --git a/fw-update/test/device_updater_test.cpp b/fw-update/test/device_updater_test.cpp
-index 2696ea8..1238bf6 100644
+index 67eb8ca..e1d9902 100644
 --- a/fw-update/test/device_updater_test.cpp
 +++ b/fw-update/test/device_updater_test.cpp
 @@ -90,6 +90,11 @@ class DeviceUpdaterTest : public testing::Test
@@ -97,5 +97,5 @@ index 2696ea8..1238bf6 100644
 +    EXPECT_GT(sd_event_run(event.get(), 0), 0);
 +}
 -- 
-2.43.0
+2.53.1-Meta
 

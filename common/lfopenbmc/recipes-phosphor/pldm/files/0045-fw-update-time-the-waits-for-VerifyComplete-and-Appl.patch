@@ -1,7 +1,7 @@
-From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From a4e44d39feb415529a889a51cacee273d505c5d2 Mon Sep 17 00:00:00 2001
 From: Avenash Asai Thambi <aasaitha@amd.com>
 Date: Sun, 6 Dec 2026 04:51:26 +0000
-Subject: [PATCH 7/7] fw-update: time the waits for VerifyComplete and
+Subject: [PATCH] fw-update: time the waits for VerifyComplete and
  ApplyComplete
 
 After TransferComplete the update agent waits for the firmware device
@@ -170,7 +170,7 @@ index c013853..bf62f2f 100644
       * @brief a list of UpdateProgress objects, one for each firmware component
       *         applicable to this device
 diff --git a/fw-update/test/device_updater_test.cpp b/fw-update/test/device_updater_test.cpp
-index 1238bf6..c622dc3 100644
+index e1d9902..211c873 100644
 --- a/fw-update/test/device_updater_test.cpp
 +++ b/fw-update/test/device_updater_test.cpp
 @@ -95,6 +95,12 @@ class DeviceUpdaterTest : public testing::Test
@@ -220,5 +220,5 @@ index 1238bf6..c622dc3 100644
 +    EXPECT_FALSE(completionTimerRunning(deviceUpdater));
 +}
 -- 
-2.43.0
+2.53.1-Meta
 

@@ -1,4 +1,4 @@
-From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From a404e498c1f5f39e2756f8cdc08502e287612958 Mon Sep 17 00:00:00 2001
 From: Avenash Asai Thambi <aasaitha@amd.com>
 Date: Sat, 5 Dec 2026 00:55:46 +0000
 Subject: [PATCH] oemcommands: keep boot-time PPR indexes stable across SET_PPR
@@ -62,7 +62,7 @@ index a727723..87fc178 100644
  
  #pragma pack(push, 1)
 diff --git a/src/oemcommands.cpp b/src/oemcommands.cpp
-index 84d6bc4..601ff9a 100644
+index 90dc700..ce09bc4 100644
 --- a/src/oemcommands.cpp
 +++ b/src/oemcommands.cpp
 @@ -42,11 +42,13 @@
@@ -79,7 +79,7 @@ index 84d6bc4..601ff9a 100644
  #include <vector>
  
  #define SIZE_IANA_ID 3
-@@ -1821,7 +1823,13 @@ std::vector<BtpprEntry> scanBtpprFiles()
+@@ -1858,7 +1860,13 @@ std::vector<BtpprEntry> scanBtpprFiles()
              continue;
          }
  
@@ -94,7 +94,7 @@ index 84d6bc4..601ff9a 100644
      }
  
      // Remove entries that already have a corresponding status file
-@@ -1835,28 +1843,67 @@ std::vector<BtpprEntry> scanBtpprFiles()
+@@ -1872,28 +1880,67 @@ std::vector<BtpprEntry> scanBtpprFiles()
                               }),
                out.end());
  
@@ -170,7 +170,7 @@ index 84d6bc4..601ff9a 100644
  
          if (!j.contains("pprDataIn") || !j["pprDataIn"].is_array())
          {
-@@ -1900,6 +1947,11 @@ ipmi_ret_t ipmiOemGetPpr(ipmi_netfn_t, ipmi_cmd_t, ipmi_request_t request,
+@@ -1937,6 +1984,11 @@ ipmi_ret_t ipmiOemGetPpr(ipmi_netfn_t, ipmi_cmd_t, ipmi_request_t request,
  {
      uint8_t* req = reinterpret_cast<uint8_t*>(request);
      uint8_t* res = reinterpret_cast<uint8_t*>(response);
@@ -182,7 +182,7 @@ index 84d6bc4..601ff9a 100644
      uint8_t selParam = req[0];
  
      if (selParam == PPR_ROW_COUNT && *data_len != 1)
-@@ -1917,18 +1969,31 @@ ipmi_ret_t ipmiOemGetPpr(ipmi_netfn_t, ipmi_cmd_t, ipmi_request_t request,
+@@ -1954,18 +2006,31 @@ ipmi_ret_t ipmiOemGetPpr(ipmi_netfn_t, ipmi_cmd_t, ipmi_request_t request,
      {
          case PPR_ROW_COUNT:
          {
@@ -217,7 +217,7 @@ index 84d6bc4..601ff9a 100644
              if (entries.empty())
                  return ipmi::ccUnspecifiedError;
  
-@@ -1942,6 +2007,7 @@ ipmi_ret_t ipmiOemGetPpr(ipmi_netfn_t, ipmi_cmd_t, ipmi_request_t request,
+@@ -1979,6 +2044,7 @@ ipmi_ret_t ipmiOemGetPpr(ipmi_netfn_t, ipmi_cmd_t, ipmi_request_t request,
              }
              std::memcpy(res, entries.data(), totalBytes);
              *data_len = totalBytes;
@@ -225,7 +225,7 @@ index 84d6bc4..601ff9a 100644
              break;
          }
          default:
-@@ -1960,37 +2026,48 @@ ipmi_ret_t ipmiOemSetPpr(ipmi_netfn_t, ipmi_cmd_t, ipmi_request_t request,
+@@ -1997,37 +2063,48 @@ ipmi_ret_t ipmiOemSetPpr(ipmi_netfn_t, ipmi_cmd_t, ipmi_request_t request,
                           ipmi_context_t)
  {
      uint8_t* req = reinterpret_cast<uint8_t*>(request);
@@ -285,7 +285,7 @@ index 84d6bc4..601ff9a 100644
      }
      catch (const std::exception& e)
      {
-@@ -1998,7 +2075,6 @@ ipmi_ret_t ipmiOemSetPpr(ipmi_netfn_t, ipmi_cmd_t, ipmi_request_t request,
+@@ -2035,7 +2112,6 @@ ipmi_ret_t ipmiOemSetPpr(ipmi_netfn_t, ipmi_cmd_t, ipmi_request_t request,
                     filePath.string(), "ERROR", e.what());
          return ipmi::ccUnspecifiedError;
      }
@@ -293,7 +293,7 @@ index 84d6bc4..601ff9a 100644
  
      if (!j.contains("pprDataIn") || !j["pprDataIn"].is_array() ||
          j["pprDataIn"].empty())
-@@ -2043,15 +2119,51 @@ ipmi_ret_t ipmiOemSetPpr(ipmi_netfn_t, ipmi_cmd_t, ipmi_request_t request,
+@@ -2080,15 +2156,51 @@ ipmi_ret_t ipmiOemSetPpr(ipmi_netfn_t, ipmi_cmd_t, ipmi_request_t request,
      std::string statusName = stem + "_status.json";
      std::filesystem::path statusPath = filePath.parent_path() / statusName;
  
@@ -352,5 +352,5 @@ index 84d6bc4..601ff9a 100644
      return ipmi::ccSuccess;
  }
 -- 
-2.43.0
+2.53.1-Meta
 

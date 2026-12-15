@@ -1,4 +1,4 @@
-From e5c30a021c198529631baeaa5645fd1c330a5325 Mon Sep 17 00:00:00 2001
+From 261155d885167e875252e1e2dbd83a262a65fef7 Mon Sep 17 00:00:00 2001
 From: Pete O_o <pmb@meta.com>
 Date: Wed, 21 Oct 2026 15:26:58 -0700
 Subject: [PATCH] MetricReportDefinition: accept PortMetrics properties

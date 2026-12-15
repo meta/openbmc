@@ -97,6 +97,7 @@
             "coolermaster": {
                 "registerRegex": ".*",
                 "pumpDutyPercentage": 70,
+                "targetCoolantOutletTempTimesTen": 400,
                 "targetFlowRateTimesTen": 1500
             }
         },

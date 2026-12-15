@@ -130,8 +130,8 @@ function start_rpu2 {
         exit 1
     fi
 
-    pumpDuty=$(jq -er ".rpu2.manufacturers.${manufacturer}.pumpDutyPercentage" "$CONFIG_FILE")
     targetFlowRate=$(jq -er ".rpu2.manufacturers.${manufacturer}.targetFlowRateTimesTen" "$CONFIG_FILE")
+    targetCoolantOutletTemp=$(jq -er ".rpu2.manufacturers.${manufacturer}.targetCoolantOutletTempTimesTen" "$CONFIG_FILE")
 
     if [ "$manufacturer" == "coolermaster" ]; then
         # Clear sticky registers
@@ -141,17 +141,14 @@ function start_rpu2 {
         # HMI_Remote_Mode
         rackmoncli write "$UDA" 0x9400 0x0001
 
-        # Set Auto1 On mode
-        rackmoncli write "$UDA" 0x9410 0x07c2
+        # Set pump coolant temperature
+        rackmoncli write "$UDA" 0x941E "$targetCoolantOutletTemp"
 
-        # Set coolant flow rate target (scale is 0.1)
-        rackmoncli write "$UDA" 0x941A "$targetFlowRate"
+        # Set pump target flow rate
+        rackmoncli write "$UDA" 0x941D "$targetFlowRate"
 
-        # Set Fan rack1 all fans duty
-        rackmoncli write "$UDA" 0x941B "$pumpDuty"
-
-        # Set Fan rack2 all fans duty
-        rackmoncli write "$UDA" 0x941C "$pumpDuty"
+        # Set Auto2 mode
+        rackmoncli write "$UDA" 0x9410 0x07c4
     else
         echo "Error: unknown start sequence for $manufacturer RPU!"
         exit 1

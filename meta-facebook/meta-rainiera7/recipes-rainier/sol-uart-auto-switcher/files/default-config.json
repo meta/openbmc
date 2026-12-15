@@ -1,5 +1,6 @@
 {
     "AutoEnabled": true,
     "RestoreEnabled": false,
+    "BootUart": 1,
     "TargetPostcode": "0x80FC390000000001"
 }

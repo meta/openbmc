@@ -24,7 +24,7 @@ SOL_POST_IFACE=xyz.openbmc_project.State.Boot.Raw
 SOL_HOST_PATH=/xyz/openbmc_project/state/host0
 SOL_HOST_IFACE=xyz.openbmc_project.State.Host
 SOL_HOST_SERVICE=xyz.openbmc_project.State.Host0
-SOL_BUILTIN='{"AutoEnabled":true,"RestoreEnabled":false,"TargetPostcode":"0x80FC390000000001"}'
+SOL_BUILTIN='{"AutoEnabled":true,"RestoreEnabled":false,"BootUart":1,"TargetPostcode":"0x80FC390000000001"}'
 
 sol_log() {
     local priority
@@ -35,6 +35,7 @@ sol_log() {
     (printf '%s: %s\n' "$1" "$2" | timeout -k 1 1 systemd-cat -t sol-uart-auto-switcher -p "$priority") 2>/dev/null || :
 }
 sol_valid_post() { [[ $1 =~ ^0[xX][0-9a-fA-F]{16}$ ]]; }
+sol_valid_boot_uart() { [[ $1 =~ ^[0-5]$ ]]; }
 
 # Create a private runtime directory and reject a symlink at its root.
 sol_setup() {
@@ -61,7 +62,7 @@ sol_lock() {
     if [[ ! -s $SOL_STATE ]]; then
         local initial
         initial=$(mktemp "$SOL_RUN/.initial.XXXXXX") || return 1
-        printf '%s\n' '{"OperationState":"Initializing","Step":"NotApplied","Ready":false,"Generation":0,"Epoch":0,"ActivePolicy":"none","Requested":null,"LastCompleted":null,"EffectivePostcode":"0x80FC390000000001","PostcodeSource":"default","PowerGood":"unknown","WarmReset":"unknown","PorReset":"unknown","ResetStateSource":"ControlHooks","HostState":"Unknown","HostStateCheck":"Unknown","MonitorState":"Stopped","DesiredMux":null,"EffectiveMux":null,"MuxVerified":false,"LastError":null,"LastOperationError":null,"AutoPhase":"Inactive","BootEvidenceSerial":0,"BiosPostComplete":"unknown","BiosPostCompleteSource":"unknown","BiosPostCompleteValid":false,"BiosCompleteArmed":false,"BiosInitialAllowed":true,"BiosInitialObserved":false,"BiosEdgeObserved":false,"BiosStageSeen":false,"LastSwitchReason":null}' > "$initial" || return 1
+        printf '%s\n' '{"OperationState":"Initializing","Step":"NotApplied","Ready":false,"Generation":0,"Epoch":0,"ActivePolicy":"none","Requested":null,"LastCompleted":null,"EffectivePostcode":"0x80FC390000000001","PostcodeSource":"default","EffectiveBootUart":1,"BootUartSource":"default","BootRouteCompleted":false,"PowerGood":"unknown","WarmReset":"unknown","PorReset":"unknown","ResetStateSource":"ControlHooks","HostState":"Unknown","HostStateCheck":"Unknown","MonitorState":"Stopped","DesiredMux":null,"EffectiveMux":null,"MuxVerified":false,"LastError":null,"LastOperationError":null,"AutoPhase":"Inactive","BootEvidenceSerial":0,"BiosPostComplete":"unknown","BiosPostCompleteSource":"unknown","BiosPostCompleteValid":false,"BiosCompleteArmed":false,"BiosInitialAllowed":true,"BiosInitialObserved":false,"BiosEdgeObserved":false,"BiosStageSeen":false,"LastSwitchReason":null}' > "$initial" || return 1
         mv -f "$initial" "$SOL_STATE" || return 1
     elif ! jq -e 'has("BootEvidenceSerial")' "$SOL_STATE" >/dev/null; then
         # An older runtime snapshot has no trustworthy BIOS observation.
@@ -71,28 +72,37 @@ sol_lock() {
             .BiosInitialObserved=false | .BiosEdgeObserved=false |
             .BiosStageSeen=false | .LastSwitchReason=null' || return 1
     fi
+    if ! jq -e 'has("EffectiveBootUart") and has("BootUartSource") and
+        has("BootRouteCompleted")' "$SOL_STATE" >/dev/null; then
+        # Runtime migration does not rewrite the persistent configuration.
+        sol_edit '.EffectiveBootUart //= 1 | .BootUartSource //= "default" |
+            .BootRouteCompleted //= false' || return 1
+    fi
 }
 sol_unlock() { flock -u 9; exec 9>&-; }
 
 # Parse JSON as data and validate supported keys and mutually exclusive modes.
-# shellcheck disable=SC2034 # SOL_CANDIDATE and SOL_CONFIG_SOURCE are caller outputs.
+# shellcheck disable=SC2034 # Configuration and per-field source values are caller outputs.
 sol_load_config() {
     local file=$1 text
     SOL_CONFIG_SOURCE=user
+    SOL_BOOT_UART_SOURCE=user
     if [[ ! -e $file ]]; then
         text=$SOL_BUILTIN
         SOL_CONFIG_SOURCE=default
+        SOL_BOOT_UART_SOURCE=default
         if [[ -r $SOL_DEFAULT ]]; then text=$(cat "$SOL_DEFAULT"); fi
     else
         text=$(cat "$file") || return 1
     fi
-    if ! jq -e 'type=="object" and
-        ((keys - ["AutoEnabled","RestoreEnabled","TargetPostcode"])|length==0) and
+    if ! jq -se 'length==1 and (.[0] | type=="object" and
+        ((keys - ["AutoEnabled","RestoreEnabled","BootUart","TargetPostcode"])|length==0) and
         (.AutoEnabled|type=="boolean") and (.RestoreEnabled|type=="boolean") and
-        ( (.AutoEnabled and .RestoreEnabled) | not )' <<< "$text" >/dev/null 2>&1; then
+        ( (.AutoEnabled and .RestoreEnabled) | not ))' <<< "$text" >/dev/null 2>&1; then
         sol_log WARNING "Invalid/conflicting configuration in $file; using complete built-in defaults"
         text=$SOL_BUILTIN
         SOL_CONFIG_SOURCE=default-fallback
+        SOL_BOOT_UART_SOURCE=default-fallback
     fi
     SOL_POST=$(jq -r '.TargetPostcode // "" | if type=="string" then . else "" end' <<< "$text")
     if ! sol_valid_post "$SOL_POST"; then
@@ -102,7 +112,19 @@ sol_load_config() {
     fi
     local hex=${SOL_POST:2}
     SOL_POST="0x${hex^^}"
-    SOL_CANDIDATE=$(jq -c --arg p "$SOL_POST" '.TargetPostcode=$p' <<< "$text")
+    if ! jq -e 'has("BootUart")' <<< "$text" >/dev/null; then
+        # Legacy settings retain their mode and target; only the new field defaults.
+        SOL_BOOT_UART=1
+        SOL_BOOT_UART_SOURCE=default
+    elif ! jq -e '.BootUart | type=="number" and .>=0 and .<=5 and floor==.' <<< "$text" >/dev/null 2>&1; then
+        sol_log WARNING "Invalid BootUart in $file: $(jq -c '.BootUart' <<< "$text"); expected an integer from 0 to 5; using default 1"
+        SOL_BOOT_UART=1
+        SOL_BOOT_UART_SOURCE=default-fallback
+    else
+        SOL_BOOT_UART=$(jq -r '.BootUart' <<< "$text")
+    fi
+    SOL_CANDIDATE=$(jq -c --arg p "$SOL_POST" --argjson b "$SOL_BOOT_UART" \
+        '.TargetPostcode=$p | .BootUart=$b' <<< "$text")
 }
 
 sol_mode() {
@@ -145,6 +167,17 @@ sol_write_mux() {
     sol_log INFO "UART selector=$actual reason=$reason"
 }
 
+# Reset and power-loss paths use the value installed by the current transaction.
+# Reset preparation and power loss force a fresh write/readback.
+sol_select_boot_uart_locked() {
+    local reason=$1 force=${2:-no} boot_uart
+    boot_uart=$(jq -r '.EffectiveBootUart // 1' "$SOL_STATE") || return 1
+    sol_valid_boot_uart "$boot_uart" || return 1
+    if [[ $force == yes ]] || ! jq -e --argjson b "$boot_uart" '.EffectiveMux==$b and .MuxVerified==true' "$SOL_STATE" >/dev/null; then
+        sol_write_mux "$boot_uart" "$reason" || return 1
+    fi
+}
+
 sol_restore_value() {
     local v=0
     if [[ -r $SOL_SAVED ]]; then
@@ -176,7 +209,7 @@ sol_save() {
 # Caller holds state.lock. New host resets invalidate completed-boot evidence,
 # but an already observed low level can still arm a subsequent rising edge.
 sol_invalidate_boot_locked() {
-    sol_edit '.BootEvidenceSerial+=1 | .BiosStageSeen=false |
+    sol_edit '.BootEvidenceSerial+=1 | .BiosStageSeen=false | .BootRouteCompleted=false |
         .BiosPostCompleteValid=false | .BiosInitialAllowed=false |
         .BiosCompleteArmed=(.BiosPostComplete=="0")'
 }
@@ -205,16 +238,16 @@ sol_select_uart0_locked() {
     if [[ $power != 1 ]]; then
         sol_invalidate_boot_locked || return 1
         sol_edit '.PowerGood="0" | .Epoch+=1 | .AutoPhase="ResetOrPowerOff"' || return 1
-        if ! jq -e '.EffectiveMux==1 and .MuxVerified==true' "$SOL_STATE" >/dev/null; then
-            sol_write_mux 1 "power-off-at-completion" || return 1
-        fi
+        sol_select_boot_uart_locked "power-off-at-completion" || return 1
         return 0
     fi
     sol_edit '.PowerGood="1" | if .LastError=="PowerGoodUnavailable" then .LastError=null else . end' || return 1
     if ! jq -e '.EffectiveMux==0 and .MuxVerified==true' "$SOL_STATE" >/dev/null; then
         sol_write_mux 0 "$reason" || return 1
     fi
-    sol_edit '.AutoPhase="Uart0Selected"'
+    # BootUart=0 already selects UART0; only live evidence completes the phase.
+    sol_edit --arg why "$reason" ".AutoPhase=\"Uart0Selected\" |
+        .BootRouteCompleted=true | .LastSwitchReason=\$why"
 }
 
 sol_reconcile_boot_locked() {
@@ -298,14 +331,17 @@ sol_event() {
         (.OperationState=="Switching" and .Requested.AutoEnabled==true)' "$SOL_STATE" >/dev/null; then
         if [[ $kind == power && $value == 0 ]] || [[ $kind != power && $value != released ]]; then
             sol_edit '.AutoPhase="ResetOrPowerOff"' || rc=1
-            if [[ $value != asserted ]] || ! jq -e '.EffectiveMux==1 and .MuxVerified' "$SOL_STATE" >/dev/null; then
-                sol_write_mux 1 "$kind:$value" || rc=1
+            if [[ $value == asserted ]]; then
+                sol_select_boot_uart_locked "$kind:$value" || rc=1
+            else
+                sol_select_boot_uart_locked "$kind:$value" yes || rc=1
             fi
         else
             sol_edit '.AutoPhase=(
                 if .PowerGood!="1" or .WarmReset!="released" or .PorReset!="released"
                 then "ResetOrPowerOff"
-                elif .EffectiveMux==0 and .MuxVerified==true then "Uart0Selected"
+                elif .EffectiveMux==0 and .MuxVerified==true and
+                    (.EffectiveBootUart!=0 or .BootRouteCompleted==true) then "Uart0Selected"
                 else "WaitingForBootProgress" end)' || rc=1
             # High/released notifications may reconcile already valid evidence,
             # but they cannot recreate evidence invalidated by a reset.
@@ -351,7 +387,8 @@ sol_capture_post() {
     else
         sol_invalidate_boot_locked || :
         if jq -e '.ActivePolicy=="auto"' "$SOL_STATE" >/dev/null; then
-            sol_write_mux 1 "power-off-at-post-receipt" || :
+            sol_edit '.AutoPhase="ResetOrPowerOff"' || :
+            sol_select_boot_uart_locked "power-off-at-post-receipt" yes || :
         fi
     fi
     sol_unlock

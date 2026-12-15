@@ -13,7 +13,9 @@ Usage: sol-uart-auto-switcherctl COMMAND
   set-mode auto|restore|off       Save and synchronously apply both switches.
   set-postcode 0xHHHHHHHHHHHHHHHH Save/apply exactly eight bytes.
   reset-postcode                 Save/apply the built-in target POST code.
-  configure --mode MODE --postcode CODE
+  set-boot-uart 0..5              Save/apply the Auto boot/reset UART selector.
+  reset-boot-uart                 Save/apply the built-in boot UART (1).
+  configure [--mode MODE] [--boot-uart 0..5] [--postcode CODE]
   apply                          Apply manually edited JSON; do not rewrite it.
   set-uart 0..5 --save            Restore mode only; select and save a route.
 Internal platform operations:
@@ -25,6 +27,8 @@ Output options --detail and --json also apply to configuration commands.
 -detail is an alias for --detail. Only one output option may be specified.
 Target POST remains exactly eight bytes; nine-byte BIOS POST and BIOS-complete
 GPIO observations are independent Auto recovery conditions.
+BootUart affects Auto only; completion and Off select UART0. Restore is unchanged.
+Defaults: BootUart=1, TargetPostcode=0x80FC390000000001.
 No --wait is required. Runtime state is under /run; only explicit setters save.
 Status does not read hardware; MUX, host and power values are last observations.
 HELP
@@ -83,7 +87,7 @@ print_status() {
                         then "MuxUnverified" else empty end,
                     if $s.ActivePolicy=="auto" and $s.MonitorState!="Active"
                         then "PostMonitorInactive" else empty end,
-                    if $s.PostcodeSource=="default-fallback"
+                    if $s.PostcodeSource=="default-fallback" or $s.BootUartSource=="default-fallback"
                         then "ConfigurationFallback" else empty end,
                     if $auto and ($s.WarmReset=="unknown" or $s.PorReset=="unknown")
                         then "ResetControlUnknown" else empty end,
@@ -108,6 +112,7 @@ print_status() {
                     row("Host state (last)"; ($s.HostState // "Unknown" | split(".") | last)),
                     row("Power good (last)"; if $s.PowerGood=="1" then "High"
                         elif $s.PowerGood=="0" then "Low" else "Unknown" end),
+                    row("Auto route"; "UART" + ($s.EffectiveBootUart // 1 | tostring) + " -> UART0"),
                     row("Auto phase"; $s.AutoPhase|text),
                     row("Target POST"; $s.EffectivePostcode|text),
                     row("Monitoring"; $s.MonitorState|text),
@@ -138,12 +143,21 @@ failed() {
 # Called with the operation lock, never while holding state.lock across systemd.
 apply_config() {
     local candidate=$1 save=$2 mode power actual wanted gen route_epoch route_reason
+    local boot_uart previous_boot previous_policy previous_phase
     mode=$(sol_mode "$candidate") || return 1
+    boot_uart=$(jq -r '.BootUart' <<< "$candidate") || return 1
+    sol_valid_boot_uart "$boot_uart" || return 2
     sol_lock || return 1
-    sol_edit --argjson c "$candidate" --arg src "$SOL_CONFIG_SOURCE" --argjson pid "$$" "
+    previous_boot=$(jq -r '.EffectiveBootUart // 1' "$SOL_STATE")
+    previous_policy=$(jq -r '.ActivePolicy' "$SOL_STATE")
+    previous_phase=$(jq -r '.AutoPhase' "$SOL_STATE")
+    sol_edit --argjson c "$candidate" --arg src "$SOL_CONFIG_SOURCE" \
+        --arg bsrc "$SOL_BOOT_UART_SOURCE" --argjson pid "$$" "
         .OperationPid=\$pid | .OperationState=\"Switching\" | .Step=\"StopPreviousPolicy\" | .Ready=false |
         .Requested=\$c | .ActivePolicy=\"none\" | .Generation+=1 | .Epoch+=1 |
-        .LastOperationError=null | .PostcodeSource=\$src" || { sol_unlock; return 1; }
+        .LastOperationError=null | .PostcodeSource=\$src |
+        .EffectiveBootUart=\$c.BootUart | .BootUartSource=\$bsrc |
+        if .EffectivePostcode!=\$c.TargetPostcode then .BootRouteCompleted=false else . end" || { sol_unlock; return 1; }
     gen=$(jq -r '.Generation' "$SOL_STATE")
     sol_unlock
 
@@ -188,14 +202,19 @@ apply_config() {
                 sol_unlock; failed "ResetControlStateUnknown"; return 1
             fi
             if [[ $power == 0 ]] || ! jq -e '.WarmReset=="released" and .PorReset=="released"' "$SOL_STATE" >/dev/null; then
-                wanted=1
+                wanted=$boot_uart
             else
                 if ! actual=$(sol_read_mux); then
                     sol_unlock; failed "InitialMuxReadFailed"; return 1
                 fi
                 # BMC-only restart: retain a valid live host route. Never replay
                 # a cached Boot.Raw value as a new live POST event.
-                if [[ $actual == 0 || $actual == 1 ]]; then wanted=$actual; else wanted=1; fi
+                wanted=$boot_uart
+                if [[ $actual == 0 ]]; then
+                    # A waiting UART0 boot route is not completed-boot evidence.
+                    if [[ $previous_policy != auto || $previous_boot != 0 ||
+                          $previous_phase == Uart0Selected ]]; then wanted=0; fi
+                fi
                 route_reason=$(sol_boot_reason_locked)
                 if [[ -n $route_reason ]]; then wanted=0; else route_reason="apply-$mode"; fi
             fi
@@ -218,9 +237,9 @@ apply_config() {
 
     sol_lock || return 1
     # Re-evaluate control evidence after saving so a concurrent reset does not
-    # let a previously chosen UART0 override the reset-priority UART1 route.
+    # let a previously chosen UART0 override the configured boot UART.
     if [[ $mode == auto ]] && ! jq -e --argjson e "$route_epoch" '.Epoch==$e and .PowerGood=="1" and .WarmReset=="released" and .PorReset=="released"' "$SOL_STATE" >/dev/null; then
-        if ! sol_write_mux 1 "reset-during-mode-switch"; then
+        if ! sol_write_mux "$boot_uart" "reset-during-mode-switch"; then
             sol_unlock; failed "MuxFinalApplyFailed"; return 1
         fi
     fi
@@ -235,19 +254,20 @@ apply_config() {
         .ActivePolicy=\$m | .LastCompleted=\$c | .LastOperationError=null |
         .AutoPhase=(if \$m!=\"auto\" then \"Inactive\"
             elif .PowerGood!=\"1\" or .WarmReset!=\"released\" or .PorReset!=\"released\" then \"ResetOrPowerOff\"
-            elif .EffectiveMux==0 then \"Uart0Selected\" else \"WaitingForBootProgress\" end)" || { sol_unlock; return 1; }
+            elif .EffectiveMux==0 and (.EffectiveBootUart!=0 or .BootRouteCompleted==true)
+            then \"Uart0Selected\" else \"WaitingForBootProgress\" end)" || { sol_unlock; return 1; }
     sol_unlock
-    sol_log INFO "Configuration applied: mode=$mode postcode=$(jq -r '.TargetPostcode' <<< "$candidate") source=$SOL_CONFIG_SOURCE"
+    sol_log INFO "Configuration applied: mode=$mode boot-uart=$boot_uart boot-uart-source=$SOL_BOOT_UART_SOURCE postcode=$(jq -r '.TargetPostcode' <<< "$candidate") source=$SOL_CONFIG_SOURCE"
     print_status
 }
 
 main() {
-    local command=${1:-help} mode code value persist=no arg
+    local command=${1:-help} mode code boot_uart value persist=no arg
     shift || :
     local output_format=summary output_option_seen=no
     local -a arguments=()
     case "$command" in
-        status|set-mode|set-postcode|reset-postcode|configure|apply|set-uart)
+        status|set-mode|set-postcode|reset-postcode|set-boot-uart|reset-boot-uart|configure|apply|set-uart)
             for arg in "$@"; do
                 case "$arg" in
                     --detail|-detail|--json)
@@ -291,13 +311,24 @@ main() {
         reset-postcode)
             [[ $# == 0 ]] || return 2
             code=0x80FC390000000001; persist=yes ;;
+        set-boot-uart)
+            [[ $# == 1 ]] || return 2
+            boot_uart=$1; persist=yes ;;
+        reset-boot-uart)
+            [[ $# == 0 ]] || return 2
+            boot_uart=1; persist=yes ;;
         configure)
             persist=yes
             [[ $# -gt 0 ]] || return 2
             while [[ $# -gt 0 ]]; do
                 arg=$1; shift
                 [[ $# -gt 0 ]] || return 2
-                case "$arg" in --mode) mode=$1 ;; --postcode) code=$1 ;; *) return 2 ;; esac
+                case "$arg" in
+                    --mode) mode=$1 ;;
+                    --postcode) code=$1 ;;
+                    --boot-uart) boot_uart=$1 ;;
+                    *) return 2 ;;
+                esac
                 shift
             done ;;
         set-uart)
@@ -335,7 +366,17 @@ main() {
         code=${code:2}; code="0x${code^^}"
         SOL_CANDIDATE=$(jq -c --arg p "$code" '.TargetPostcode=$p' <<< "$SOL_CANDIDATE")
     fi
-    [[ $persist == no ]] || SOL_CONFIG_SOURCE=user
+    if [[ -n ${boot_uart+x} ]]; then
+        if ! sol_valid_boot_uart "$boot_uart"; then
+            sol_log ERROR "BootUart must be an integer from 0 to 5; configuration unchanged"
+            return 2
+        fi
+        SOL_CANDIDATE=$(jq -c --argjson b "$boot_uart" '.BootUart=$b' <<< "$SOL_CANDIDATE")
+    fi
+    if [[ $persist == yes ]]; then
+        SOL_CONFIG_SOURCE=user
+        SOL_BOOT_UART_SOURCE=user
+    fi
     apply_config "$SOL_CANDIDATE" "$persist"
 }
 main "$@"

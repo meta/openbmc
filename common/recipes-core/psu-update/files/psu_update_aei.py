@@ -27,6 +27,7 @@ device_params = {
     "hpr": {
         "block_size": 68,
         "embedded_block_no": True,
+        "block_delay": 0.03,
     },
 }
 
@@ -169,12 +170,15 @@ def isp_flash_block(dev, block_no, block, params):
 
 def transfer_image(dev, image, params):
     block_size = params["block_size"]
+    block_delay = params.get("block_delay", 0.0)
     sent_blocks = 0
     total_blocks = len(image) // block_size
     if len(image) % block_size != 0:
         print(f"Ignoring partial block at end size={len(image)}")
     for i in range(0, len(image), block_size):
         isp_flash_block(dev, sent_blocks, image[i : i + block_size], params)
+        if block_delay:
+            time.sleep(block_delay)
         sent_blocks += 1
         print_perc(
             sent_blocks * 100.0 / total_blocks,

@@ -1,4 +1,4 @@
-From 51db908ef33224ea68fd0c17ec28e927eff46eee Mon Sep 17 00:00:00 2001
+From 8c08b8727c9e7dd5583fd053c0b36405f135a5a1 Mon Sep 17 00:00:00 2001
 From: Fred Chen <Fred.Chen@quantatw.com>
 Date: Mon, 6 Jul 2026 19:15:50 +0800
 Subject: [PATCH] i3c: i3c-hub: add support for Realtek i3c hub device id
@@ -17,10 +17,10 @@ realtek hub lore: https://lore.kernel.org/all/20260525125128.297-2-zain_zhou@rea
  1 file changed, 4 insertions(+)
 
 diff --git a/drivers/i3c/i3c-hub.c b/drivers/i3c/i3c-hub.c
-index f0df26db7..8fbdc4e16 100644
+index 6a5d6c94a..0d55b84bf 100644
 --- a/drivers/i3c/i3c-hub.c
 +++ b/drivers/i3c/i3c-hub.c
-@@ -296,6 +296,10 @@ static const struct i3c_hub_devdata {
+@@ -298,6 +298,10 @@ static const struct i3c_hub_devdata {
  	{ 0x8812, 8 },
  	{ 0x4912, 4 },
  	{ 0x8912, 8 },

@@ -1,0 +1,51 @@
+From 38e7dce1283b74acb8cb9726eea5aada4ea365f0 Mon Sep 17 00:00:00 2001
+From: Steven Niu <steven.niu.uj@renesas.com>
+Date: Wed, 2 Dec 2026 01:37:26 +0800
+Subject: [PATCH] i3c:i3c-hub: Flush deferred registration before disconnecting
+ port
+
+The I3C core now defers registration of newly discovered devices to
+master->reg_work when running DAA, so i3c_master_do_daa() returns
+without registering the devices synchronously.
+
+The hub disconnects the target port right after running DAA on the
+driving master. Without waiting for the deferred work, registration
+and driver probing happen after the port has been disconnected, when
+the downstream devices are no longer accessible.
+
+Flush driving_master->reg_work before disconnecting the port, while
+the port is still net-connected.
+
+Signed-off-by: Steven Niu <steven.niu.uj@renesas.com>
+
+ref: https://github.com/renesas/linux-i3c/tree/renesas-master-v6.18
+SHA: e8615d0727c59f9d7bd74f8641354cbbd2a91181
+---
+ drivers/i3c/i3c-hub.c | 10 +++++++++-
+ 1 file changed, 9 insertions(+), 1 deletion(-)
+
+diff --git a/drivers/i3c/i3c-hub.c b/drivers/i3c/i3c-hub.c
+index 6b5f67f20..6a5d6c94a 100644
+--- a/drivers/i3c/i3c-hub.c
++++ b/drivers/i3c/i3c-hub.c
+@@ -2333,8 +2333,16 @@ static int i3c_hub_port_init(struct i3c_hub *hub, u32 port_nr)
+ 		if (ret)
+ 			dev_warn(&hub->i3cdev->dev, "Failed to init I3C bridge port %d: %d\n",
+ 				 port_nr, ret);
+-		if (port->bridge)
++		if (port->bridge) {
++			/*
++			 * New-device registration is deferred to reg_work by
++			 * the I3C core; flush it while the port is still
++			 * net-connected so the driver probes can access the
++			 * devices before the port is disconnected.
++			 */
++			flush_work(&hub->driving_master->reg_work);
+ 			ret = i3c_hub_bridge_disconnect(port->bridge);
++		}
+ 		break;
+ 	default:
+ 		/* Disable the port*/
+-- 
+2.39.3
+

@@ -1,0 +1,55 @@
+From f534de6e130cf74da7dea2241f479f8c5a2ec5d6 Mon Sep 17 00:00:00 2001
+From: Steven Niu <steven.niu.uj@renesas.com>
+Date: Fri, 13 Mar 2026 15:30:55 +0800
+Subject: [PATCH] i3c:i3c-hub: Fix register protection issue
+
+Background:
+When the hub identification by target port ID
+(CONFIG_I3C_HUB_TP_IDENTIFY) is enabled, there function to read the
+target port id left configuration registers in locked state. This result
+in the subsequent configuration to hub failed.
+
+This bug is triggered only when CONFIG_I3C_HUB_TP_IDENTIFY is set.
+
+Solution:
+Record the protection status at the entry of the function and restore it
+when exiting from the function.
+
+Signed-off-by: Steven Niu <steven.niu.uj@renesas.com>
+
+ref: https://github.com/renesas/linux-i3c/tree/renesas-master-v6.18
+SHA: 030deebdfdaeba7e1ec186cbcaee3f499fee08f9
+---
+ drivers/i3c/i3c-hub.c | 5 +++--
+ 1 file changed, 3 insertions(+), 2 deletions(-)
+
+diff --git a/drivers/i3c/i3c-hub.c b/drivers/i3c/i3c-hub.c
+index f0df26db7..bcbf3e95c 100644
+--- a/drivers/i3c/i3c-hub.c
++++ b/drivers/i3c/i3c-hub.c
+@@ -1998,11 +1998,12 @@ static int i3c_hub_read_identify_tp(struct i3c_hub *hub)
+ #ifdef CONFIG_I3C_HUB_TP_IDENDIFY
+ 	int tp_nr = CONFIG_I3C_HUB_IDENTIFY_TP_NR;
+ 	unsigned int sscl_input, ssda_input, reg19, pull_ups;
++	u8 reg16;
+ 	int ret;
+ 
+ 	dev_info(&hub->i3cdev->dev, "Use TP[%d] for identification\n", tp_nr);
+ 
+-	ret = i3c_hub_unprotect_register(hub, NULL);
++	ret = i3c_hub_unprotect_register(hub, &reg16);
+ 	if (ret)
+ 		goto out;
+ 
+@@ -2048,7 +2049,7 @@ static int i3c_hub_read_identify_tp(struct i3c_hub *hub)
+ 
+ out:
+ 	i3c_hub_port_disable(hub, tp_nr);
+-	i3c_hub_protect_register(hub, REGISTERS_LOCK_CODE);
++	i3c_hub_protect_register(hub, reg16);
+ 
+ 	if (tp_id < 0)
+ 		dev_warn(&hub->i3cdev->dev, "tp_id read failed.\n");
+-- 
+2.39.3
+

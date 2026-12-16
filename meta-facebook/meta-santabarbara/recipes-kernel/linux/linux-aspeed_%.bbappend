@@ -29,7 +29,11 @@ SRC_URI:append = " \
     file://0206-i3c-i3c-hub-Improve-SMBus-Agent-reset-function.patch \
     file://0207-i3c-i3c-hub-Improve-SMBus-Agent-buf-id-sync.patch \
     file://0208-i3c-i3c-hub-Check-VIOS-power-good-status.patch \
-    file://0209-i3c-i3c-hub-add-support-for-Realtek-i3c-hub-device-i.patch \
-    file://0210-i3c-i3c-hub-flush-reg_work-before-configuring-next-p.patch \
+    file://0209-i3c-i3c-hub-Fix-register-protection-issue.patch \
+    file://0210-i3c-i3c-hub-Fix-SMBus-Agent-completion-race-on-stale.patch \
+    file://0211-i3c-i3c-hub-Fix-SMBus-Agent-Rx-Buf-ID-sync-issue.patch \
+    file://0212-i3c-i3c-hub-Flush-deferred-registration-before-disco.patch \
+    file://0213-i3c-i3c-hub-add-support-for-Realtek-i3c-hub-device-i.patch \
+    file://0214-i3c-i3c-hub-Fix-SMBus-Agent-Rx-buf-mismatch-on-Realt.patch \
     file://santabarbara-local.cfg \
 "

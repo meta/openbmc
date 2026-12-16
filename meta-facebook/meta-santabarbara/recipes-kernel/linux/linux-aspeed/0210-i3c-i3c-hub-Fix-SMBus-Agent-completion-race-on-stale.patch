@@ -1,0 +1,100 @@
+From 38b6920c3481614df9102f327991c98ad95e8936 Mon Sep 17 00:00:00 2001
+From: Steven Niu <steven.niu.uj@renesas.com>
+Date: Wed, 14 Oct 2026 12:41:03 +0800
+Subject: [PATCH] i3c:i3c-hub: Fix SMBus Agent completion race on stale FINISH
+ IBI
+
+A delayed IBI can observe a previous transfer's FINISH and complete the
+next transfer after reinit_completion(), making it read stale
+transaction status and data.
+
+Serialize the FINISH status read and completion signaling in
+i3c_hub_agent_ibi() with the reinit_completion()/start sequence in
+i3c_hub_agent_i2c_xfer_one() using a per-agent mutex. The mutex is not
+held while waiting for completion and is per port.
+
+Signed-off-by: Steven Niu <steven.niu.uj@renesas.com>
+
+ref: https://github.com/renesas/linux-i3c/tree/renesas-master-v6.18
+SHA: f349063d59903f3f561647b15257f36faf60aad2
+---
+ drivers/i3c/i3c-hub.c | 28 ++++++++++++++++++++++++++++
+ 1 file changed, 28 insertions(+)
+
+diff --git a/drivers/i3c/i3c-hub.c b/drivers/i3c/i3c-hub.c
+index bcbf3e95c..e8581ae21 100644
+--- a/drivers/i3c/i3c-hub.c
++++ b/drivers/i3c/i3c-hub.c
+@@ -480,6 +480,15 @@ struct i3c_hub_smbus_agent {
+ 	/* Agent error*/
+ 	u32 error;
+ 
++	/*
++	 * Serializes the master xfer setup (see
++	 * i3c_hub_agent_i2c_xfer_one()) with the FINISH handling in the
++	 * IBI handler (see i3c_hub_agent_ibi()), so that a stale FINISH
++	 * left over by a previous transfer cannot complete the next one
++	 * prematurely.
++	 */
++	struct mutex xfer_lock;
++
+ 	struct completion completion;
+ };
+ 
+@@ -572,9 +581,17 @@ static void i3c_hub_agent_ibi(struct i3c_hub_smbus_agent *agent)
+ 	unsigned int stat;
+ 	int ret;
+ 
++	/*
++	 * Paired with xfer_lock in i3c_hub_agent_i2c_xfer_one(): the
++	 * status read and the FINISH handling must not interleave with
++	 * the xfer setup, otherwise a stale FINISH can be observed.
++	 */
++	mutex_lock(&agent->xfer_lock);
++
+ 	ret = regmap_read(hub->regmap,
+ 			  HUB_REG_TP_SMBUS_AGNT_STS(agent->port_nr), &stat);
+ 	if (ret) {
++		mutex_unlock(&agent->xfer_lock);
+ 		dev_err(&hub->i3cdev->dev,
+ 			"TP[%d] - failed to read agent status\n", agent->port_nr);
+ 		return;
+@@ -588,6 +605,8 @@ static void i3c_hub_agent_ibi(struct i3c_hub_smbus_agent *agent)
+ 		spin_unlock_irqrestore(&agent->lock, flags);
+ 	}
+ 
++	mutex_unlock(&agent->xfer_lock);
++
+ #if IS_ENABLED(CONFIG_I2C_SLAVE)
+ 	/* Slave Agent IBI */
+ 	if (stat & (HUB_REG_AGENT_CNTRL_STATUS_RX_BUF0 | HUB_REG_AGENT_CNTRL_STATUS_RX_BUF1)) {
+@@ -834,10 +853,18 @@ static int i3c_hub_agent_i2c_xfer_one(struct i3c_hub_smbus_agent *agent,
+ 		}
+ 	}
+ 
++	/*
++	 * reinit_completion() and the transfer start must be atomic against
++	 * the status read and FINISH handling in the IBI handler, otherwise
++	 * a delayed completion from a previous transfer can be delivered
++	 * after this transfer has been reinitialized.
++	 */
++	mutex_lock(&agent->xfer_lock);
+ 	reinit_completion(&agent->completion);
+ 
+ 	/* start transfer */
+ 	ret = regmap_write(hub->regmap, HUB_REG_TP_SMBUS_AGNT_TRANS_START, port_bit);
++	mutex_unlock(&agent->xfer_lock);
+ 	if (ret) {
+ 		dev_err(dev, "write start failed %d\n", ret);
+ 		return ret;
+@@ -1162,6 +1189,7 @@ static int i3c_hub_port_init_smbus_agent(struct i3c_hub *hub,
+ 
+ 	init_completion(&agent->completion);
+ 	spin_lock_init(&agent->lock);
++	mutex_init(&agent->xfer_lock);
+ 	agent->i2c.owner = THIS_MODULE;
+ 	agent->i2c.algo = &i3c_hub_smbus_agent_algo;
+ 	agent->i2c.dev.parent = &hub->i3cdev->dev;
+-- 
+2.39.3
+

@@ -1,0 +1,57 @@
+From 863b251617cd5e2e954df24e4238699ad0244ee8 Mon Sep 17 00:00:00 2001
+From: Fred Chen <Fred.Chen@quantatw.com>
+Date: Wed, 16 Dec 2026 16:08:20 +0800
+Subject: [PATCH] i3c:i3c-hub: Fix SMBus Agent Rx buf mismatch on Realtek hub
+
+On the Realtek hub, a transaction on another port between the START
+and repeated START of the Rx buf sync loopback can put the data in the
+other Rx buffer. next_buf_idx then mismatches the hardware and Rx
+stalls.
+
+On a mismatch, read the buffer that has data and set next_buf_idx to
+the other buffer, so the index follows the hardware again.
+
+This is a workaround until Realtek releases the next IC revision that
+fixes this behavior.
+
+Signed-off-by: Fred Chen <Fred.Chen@quantatw.com>
+---
+ drivers/i3c/i3c-hub.c | 8 +++++---
+ 1 file changed, 5 insertions(+), 3 deletions(-)
+
+diff --git a/drivers/i3c/i3c-hub.c b/drivers/i3c/i3c-hub.c
+index 0d55b84bf..0aa1e6c12 100644
+--- a/drivers/i3c/i3c-hub.c
++++ b/drivers/i3c/i3c-hub.c
+@@ -578,7 +578,7 @@ static void i3c_hub_agent_target_rx(struct i3c_hub_smbus_agent *agent, unsigned
+ 	if (regmap_write(hub->regmap, HUB_REG_TP_SMBUS_AGNT_STS(agent->port_nr), tmp))
+ 		dev_warn(&hub->i3cdev->dev, "TP[%d]: Failed to clear RX status: %d\n",
+ 			 agent->port_nr, ret);
+-	agent->next_buf_idx = (agent->next_buf_idx + 1) % 2;
++	agent->next_buf_idx = n ^ 1;
+ }
+ #endif
+ 
+@@ -626,7 +626,8 @@ static void i3c_hub_agent_ibi(struct i3c_hub_smbus_agent *agent)
+ 					i3c_hub_agent_target_rx(agent, 1);
+ 			} else {
+ 				dev_err(&hub->i3cdev->dev,
+-					"expect rx buf 0 while buf 1 has data\n");
++					"expect rx buf 0 while buf 1 has data, resync\n");
++				i3c_hub_agent_target_rx(agent, 1);
+ 			}
+ 		} else if (agent->next_buf_idx == 1) {
+ 			if (stat & HUB_REG_AGENT_CNTRL_STATUS_RX_BUF1) {
+@@ -636,7 +637,8 @@ static void i3c_hub_agent_ibi(struct i3c_hub_smbus_agent *agent)
+ 					i3c_hub_agent_target_rx(agent, 0);
+ 			} else {
+ 				dev_err(&hub->i3cdev->dev,
+-					"expect rx buf 1 while buf 0 has data\n");
++					"expect rx buf 1 while buf 0 has data, resync\n");
++				i3c_hub_agent_target_rx(agent, 0);
+ 			}
+ 		}
+ 	}
+-- 
+2.39.3
+

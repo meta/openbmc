@@ -258,11 +258,11 @@ setup_gpio() {
 
     gpio_export_by_name "${ASPEED_GPIO}" "$PIN" "$NAME"
     if [ "$DIR" = "out" ]; then
-        gpio_set_direction "$NAME" out
         if [ $# -ge 4 ]; then
             VALUE="$4"
             gpio_set_value "$NAME" "$VALUE"
         else
+            gpio_set_direction "$NAME" out
             echo "ERROR: setup-gpio $NAME output default value not defined" > /dev/kmsg
         fi
     elif [ "$DIR" = "in" ]; then

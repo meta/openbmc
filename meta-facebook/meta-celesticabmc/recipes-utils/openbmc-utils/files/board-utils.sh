@@ -42,6 +42,8 @@ declare -g PWR_CYCLE_DEF_INTERVAL=0
 TIMER_BASE_1S=0x04
 TIMER_BASE_10S=0x08
 CHASSIS_POWER_CYCLE="${MCBCPLD_SYSFS_DIR}/power_cycle_go"
+TRAY_POWEREN_L="${MCBCPLD_SYSFS_DIR}/tray_pwren_l"
+LEAK_DISABLE_L="${MCBCPLD_SYSFS_DIR}/leak_disable_l"
 
 # New projects need to fill in this PRJ_BOARD_DATA
 # Each board is defined by its ID, with 'name' and 'revs' (revisions) properties. 
@@ -294,5 +296,32 @@ do_config_reset_timer() {
             return 1
         fi
     fi
+    return 0
+}
+
+tray_power_enable_status_check() {
+    tray_poweren_sts=$(head -n 1 "$TRAY_POWEREN_L" 2> /dev/null)
+    if [ $((tray_poweren_sts)) -eq $((0x1)) ]; then
+        return 1
+    fi
+
+    return 0
+}
+
+disable_power_signal_check() {
+    leak_disable_sts=$(head -n 1 "$LEAK_DISABLE_L" 2> /dev/null)
+    if [ $((leak_disable_sts)) -eq $((0x0)) ]; then
+        return 1
+    fi
+
+    return 0
+}
+
+user_issued_shutdown_status_check(){
+    come_pwr_ctrl_sts=$(head -n 1 "$COME_POWER_OFF" 2> /dev/null)
+    if [ $((come_pwr_ctrl_sts)) -eq $((0x1)) ]; then
+        return 1
+    fi
+
     return 0
 }

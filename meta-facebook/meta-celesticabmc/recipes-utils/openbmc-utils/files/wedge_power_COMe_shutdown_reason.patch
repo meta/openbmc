@@ -1,0 +1,44 @@
+From 6e4b4ba78cede83672219e3baf8b73298e2a5c79 Mon Sep 17 00:00:00 2001
+From: Xiaoshen Chen <xiaoshen@celestica.com>
+Date: Tue, 1 Dec 2026 22:18:23 +0000
+Subject: [PATCH] wedge_power COMe shutdown reason
+
+---
+ wedge_power.sh | 16 +++++++++++++++-
+ 1 file changed, 15 insertions(+), 1 deletion(-)
+
+diff --git a/wedge_power.sh b/wedge_power.sh
+index a7ac19b..f35a679 100755
+--- a/wedge_power.sh
++++ b/wedge_power.sh
+@@ -46,12 +46,26 @@ usage() {
+ }
+ 
+ do_status() {
+-    echo -n "Microserver power is "
++    printf "Microserver power is "
+ 
+     if userver_power_is_on; then
+         echo "on"
+     else
+         echo "off"
++
++        # Check this device initiated shutdown
++        if ! disable_power_signal_check; then
++            echo "Reason: Tray leak detected. This device initiated shutdown"
++        # Check RMC initiated shutdown
++        elif ! tray_power_enable_status_check; then
++            echo "Reason: Coolant leak or other tray leak detected. RMC initiated shutdown"
++        # Check for user-initiated shutdown
++        elif user_issued_shutdown_status_check; then
++            echo "Reason: User initiated COMe shutdown"
++        # Default reason if no conditions matched
++        else
++            echo "Reason: Unknown"
++        fi
+     fi
+ 
+     return 0
+-- 
+2.43.0
+

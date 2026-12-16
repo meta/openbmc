@@ -1,4 +1,4 @@
-From 247611b4abe48d5e1b41878d72985c83c85179e7 Mon Sep 17 00:00:00 2001
+From d0b198b3f1bdf75fe7764a778968d2ea0d8c4ecf Mon Sep 17 00:00:00 2001
 From: Delphine CC Chiu <Delphine_CC_Chiu@wiwynn.com>
 Date: Mon, 25 Sep 2023 11:10:46 +0800
 Subject: [PATCH] Add mctp eids configuration for Yosemite 4
@@ -260,7 +260,7 @@ index b26de01..27d7fc0 100644
              ]
          },
 diff --git a/schemas/legacy.json b/schemas/legacy.json
-index 941d086..1f58a6e 100644
+index 762b733..b012af5 100644
 --- a/schemas/legacy.json
 +++ b/schemas/legacy.json
 @@ -1,6 +1,43 @@
@@ -307,7 +307,7 @@ index 941d086..1f58a6e 100644
          "ExitAirTempSensor": {
              "description": "implemented in dbus-sensors: ExitAirTempSensor",
              "additionalProperties": false,
-@@ -1154,6 +1191,9 @@
+@@ -1170,6 +1207,9 @@
              "EntityInstance": {
                  "type": "number"
              },
@@ -317,7 +317,7 @@ index 941d086..1f58a6e 100644
              "GpioPins": {
                  "items": {
                      "type": "number"
-@@ -1163,6 +1203,9 @@
+@@ -1179,6 +1219,9 @@
              "GpioPolarity": {
                  "enum": ["Low"]
              },
@@ -327,7 +327,7 @@ index 941d086..1f58a6e 100644
              "Index": {
                  "type": "number",
                  "minimum": 0,
-@@ -1183,6 +1226,10 @@
+@@ -1199,6 +1242,10 @@
              "MaxValue": {
                  "type": "number"
              },

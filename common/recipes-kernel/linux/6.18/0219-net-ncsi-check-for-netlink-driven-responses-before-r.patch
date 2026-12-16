@@ -1,4 +1,4 @@
-From a0d1d0e5069703319f8131e61bd2194a606693da Mon Sep 17 00:00:00 2001
+From bc6444cd5e3b8672741b5000a75943dcb053f95a Mon Sep 17 00:00:00 2001
 From: Jeremy Kerr <jk@codeconstruct.com.au>
 Date: Thu, 12 Sep 2024 14:23:57 +0800
 Subject: [PATCH] net: ncsi: check for netlink-driven responses before
@@ -22,10 +22,10 @@ Signed-off-by: Jeremy Kerr <jk@codeconstruct.com.au>
  1 file changed, 25 insertions(+), 35 deletions(-)
 
 diff --git a/net/ncsi/ncsi-rsp.c b/net/ncsi/ncsi-rsp.c
-index fbd84bc8026a..5b5ee2eead2d 100644
+index 1e5a880d6348..a6d63a1a6a7c 100644
 --- a/net/ncsi/ncsi-rsp.c
 +++ b/net/ncsi/ncsi-rsp.c
-@@ -1198,13 +1198,6 @@ int ncsi_rcv_rsp(struct sk_buff *skb, struct net_device *dev,
+@@ -1208,13 +1208,6 @@ int ncsi_rcv_rsp(struct sk_buff *skb, struct net_device *dev,
  		}
  	}
  
@@ -39,7 +39,7 @@ index fbd84bc8026a..5b5ee2eead2d 100644
  	/* Associate with the request */
  	spin_lock_irqsave(&ndp->lock, flags);
  	nr = &ndp->requests[hdr->id];
-@@ -1223,43 +1216,40 @@ int ncsi_rcv_rsp(struct sk_buff *skb, struct net_device *dev,
+@@ -1233,43 +1226,40 @@ int ncsi_rcv_rsp(struct sk_buff *skb, struct net_device *dev,
  
  	/* Validate the packet */
  	spin_unlock_irqrestore(&ndp->lock, flags);
@@ -109,5 +109,5 @@ index fbd84bc8026a..5b5ee2eead2d 100644
  
  out:
 -- 
-2.52.0
+2.53.1-Meta
 

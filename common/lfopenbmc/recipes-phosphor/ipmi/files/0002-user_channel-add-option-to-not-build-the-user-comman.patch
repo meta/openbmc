@@ -1,0 +1,107 @@
+From f5d835a6f34d6ff4f562ad4682c7544b5a262a33 Mon Sep 17 00:00:00 2001
+From: James Athappilly <jamesatha@meta.com>
+Date: Tue, 8 Dec 2026 13:29:08 -0800
+Subject: [PATCH] user_channel: add option to not build the user commands
+
+ipmid runs requests from session-less channels, such as the system
+interface and IPMB, with Administrator privilege, so the user commands
+in libusercmds let software on the host create BMC users and set their
+passwords. Systems that manage BMC users another way, such as over
+Redfish, and don't trust the host are better off without them.
+
+Add a 'usercmds' feature option that controls whether libusercmds is
+built. The default keeps building it, so nothing changes unless a build
+sets -Dusercmds=disabled. libuserlayer is still built, since libipmi20
+and OEM providers link it.
+
+Without libusercmds, ipmid has no handler for Get/Set User Access,
+Get/Set User Name, Set User Password, Get Channel Authentication
+Capabilities or Get/Set User Payload Access, and answers them with
+0xC1 (invalid command).
+
+Tested:
+Built with -Dusercmds=disabled: libusercmds isn't built or installed,
+libuserlayer still is, and the unit tests pass. Built with the default:
+libusercmds is built and installed as before, and the unit tests pass.
+
+Signed-off-by: James Athappilly <jamesatha@meta.com>
+Change-Id: Ieebd3bfc5c1dc381c2b4643e859aa391be9daf49
+---
+ meson.options            |  8 ++++++++
+ user_channel/meson.build | 40 +++++++++++++++++++++-------------------
+ 2 files changed, 29 insertions(+), 19 deletions(-)
+
+diff --git a/meson.options b/meson.options
+index 4706c64..6ba50d0 100644
+--- a/meson.options
++++ b/meson.options
+@@ -118,6 +118,14 @@ option(
+     description: 'Option to exclude libuserlayer',
+ )
+ 
++# When usercmds is disabled, the IPMI user commands provider (libusercmds)
++# isn't built. libuserlayer is still built for other users.
++option(
++    'usercmds',
++    type: 'feature',
++    description: 'Build the IPMI user commands provider (libusercmds)',
++)
++
+ # When transport-oem is enabled, the transporthandler_oem.cpp contents
+ # are compiled and added to the project. The transporthandler_oem.cpp file is
+ # copied from your own customization layer in the
+diff --git a/user_channel/meson.build b/user_channel/meson.build
+index 701c86a..aaf121a 100644
+--- a/user_channel/meson.build
++++ b/user_channel/meson.build
+@@ -70,26 +70,28 @@ if get_option('libuserlayer').allowed()
+         dependencies: userlayer_pre,
+     )
+ 
+-    usercmds_pre = declare_dependency(
+-        include_directories: [root_inc, user_channel_inc],
+-        dependencies: [
+-            phosphor_logging_dep,
+-            ipmid_dep,
+-            userlayer_dep,
+-            channellayer_dep,
+-        ],
+-    )
++    if get_option('usercmds').allowed()
++        usercmds_pre = declare_dependency(
++            include_directories: [root_inc, user_channel_inc],
++            dependencies: [
++                phosphor_logging_dep,
++                ipmid_dep,
++                userlayer_dep,
++                channellayer_dep,
++            ],
++        )
+ 
+-    usercmds_lib = library(
+-        'usercmds',
+-        'usercommands.cpp',
+-        implicit_include_directories: false,
+-        dependencies: usercmds_pre,
+-        install: true,
+-        install_dir: get_option('libdir') / 'ipmid-providers',
+-        version: meson.project_version(),
+-        override_options: ['b_lundef=false'],
+-    )
++        usercmds_lib = library(
++            'usercmds',
++            'usercommands.cpp',
++            implicit_include_directories: false,
++            dependencies: usercmds_pre,
++            install: true,
++            install_dir: get_option('libdir') / 'ipmid-providers',
++            version: meson.project_version(),
++            override_options: ['b_lundef=false'],
++        )
++    endif
+ 
+     import('pkgconfig').generate(
+         userlayer_lib,
+-- 
+2.53.1-Meta
+

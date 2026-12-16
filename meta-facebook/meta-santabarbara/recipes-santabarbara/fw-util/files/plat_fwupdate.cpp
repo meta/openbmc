@@ -117,6 +117,14 @@ SWBFlashComponent swbFlashBrcm("swb_brcm", "flash",
                                {{"SPI_MUX_SEL", true}},
                                {"W25Q256JW", "W25R256JW"});
 
+SWBFlashComponent gen2SwbFlashBrcm0("gen2_swb_brcm0", "flash",
+                                    {{"SCO1_SPI_SEL", true}},
+                                    {"W25Q256JW", "W25R256JW"});
+
+SWBFlashComponent gen2SwbFlashBrcm1("gen2_swb_brcm1", "flash",
+                                    {{"SCO2_SPI_SEL", true}},
+                                    {"W25Q256JW", "W25R256JW"});
+
 SWBFlashComponent swbFlashAeb1("swb_aeb1", "flash",
                                {{"SCO1_SPI_SEL", true},
                                 {"SPI_PROG_PL12_EN_N", false},

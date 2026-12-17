@@ -1,0 +1,130 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: James Athappilly <jamesatha@meta.com>
+Date: Thu, 3 Dec 2026 00:00:00 -0800
+Subject: [PATCH] yosemite4: virtual-sensor: Add missing chassis associations
+
+Six virtual sensors had no "Associations" entry, so no inventory item
+gets an all_sensors association to them. bmcweb builds each Chassis
+Sensors collection from that association, so these sensors are on
+D-Bus (and in mfg-tool sensor-display) but are not under any Redfish
+Chassis:
+
+  SYSTEM_AIRFLOW_CFM
+  SENTINEL_DOME_SLOT_PRESENT_PERCENTAGE
+  VIRTUAL_NIC0_TEMP_C .. VIRTUAL_NIC3_TEMP_C
+
+Associate them with boards that are always present, using the same
+pattern as the other sensors in this file:
+
+- SYSTEM_AIRFLOW_CFM and SENTINEL_DOME_SLOT_PRESENT_PERCENTAGE are
+  system-level, so they go on Yosemite_4_Medusa_Board. That matches
+  SYSTEM_PLATFORM_INPUT_PWR_W in this file and SYSTEM_AIRFLOW_CFM on
+  yosemite5 (Yosemite5_Medusa_Board).
+- VIRTUAL_NIC<n>_TEMP_C go on Yosemite_4_Spider_Board. The Spider board
+  carries the four NIC slots (SPIDER_PMON_NIC<n>_12V). These sensors
+  are meant to read 0 when the NIC temperature is missing, so they must
+  not depend on the NIC FRU board. That board's inventory name also
+  changes with the NIC vendor (OCP_CX7_NIC_<n>, BRCM_OCP_NIC_FRU_<n>,
+  Terminus_NIC_FRU_<n>).
+
+Only the Association.Definitions interface is new. Object paths,
+values, thresholds and expressions do not change, so fan control and
+plat-tool's set-property on SENTINEL_DOME_SLOT_PRESENT_PERCENTAGE are
+not affected.
+
+Upstream-Status: Pending
+Signed-off-by: James Athappilly <jamesatha@meta.com>
+---
+ virtual_sensor_config.json | 42 ++++++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 42 insertions(+)
+
+diff --git a/virtual_sensor_config.json b/virtual_sensor_config.json
+--- a/virtual_sensor_config.json
++++ b/virtual_sensor_config.json
+@@ -388,6 +388,13 @@
+             "Name": "SYSTEM_AIRFLOW_CFM",
+             "SensorType": "airflow"
+         },
++        "Associations": [
++            [
++                "chassis",
++                "all_sensors",
++                "/xyz/openbmc_project/inventory/system/board/Yosemite_4_Medusa_Board"
++            ]
++        ],
+         "Params": {
+             "DbusParam": [
+                 {
+@@ -855,6 +862,13 @@
+             "Name": "SENTINEL_DOME_SLOT_PRESENT_PERCENTAGE",
+             "SensorType": "utilization"
+         },
++        "Associations": [
++            [
++                "chassis",
++                "all_sensors",
++                "/xyz/openbmc_project/inventory/system/board/Yosemite_4_Medusa_Board"
++            ]
++        ],
+         "Params": {
+             "DbusParam": []
+         },
+@@ -2045,6 +2059,13 @@
+           "Name": "VIRTUAL_NIC0_TEMP_C",
+           "SensorType": "temperature"
+         },
++        "Associations": [
++            [
++                "chassis",
++                "all_sensors",
++                "/xyz/openbmc_project/inventory/system/board/Yosemite_4_Spider_Board"
++            ]
++        ],
+         "Params": {
+           "DbusParam": [
+             {
+@@ -2063,6 +2084,13 @@
+           "Name": "VIRTUAL_NIC1_TEMP_C",
+           "SensorType": "temperature"
+         },
++        "Associations": [
++            [
++                "chassis",
++                "all_sensors",
++                "/xyz/openbmc_project/inventory/system/board/Yosemite_4_Spider_Board"
++            ]
++        ],
+         "Params": {
+           "DbusParam": [
+             {
+@@ -2081,6 +2109,13 @@
+           "Name": "VIRTUAL_NIC2_TEMP_C",
+           "SensorType": "temperature"
+         },
++        "Associations": [
++            [
++                "chassis",
++                "all_sensors",
++                "/xyz/openbmc_project/inventory/system/board/Yosemite_4_Spider_Board"
++            ]
++        ],
+         "Params": {
+           "DbusParam": [
+             {
+@@ -2099,6 +2134,13 @@
+           "Name": "VIRTUAL_NIC3_TEMP_C",
+           "SensorType": "temperature"
+         },
++        "Associations": [
++            [
++                "chassis",
++                "all_sensors",
++                "/xyz/openbmc_project/inventory/system/board/Yosemite_4_Spider_Board"
++            ]
++        ],
+         "Params": {
+           "DbusParam": [
+             {
+-- 
+2.47.0
+

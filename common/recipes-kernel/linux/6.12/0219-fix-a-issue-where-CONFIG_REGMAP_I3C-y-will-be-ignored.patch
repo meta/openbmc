@@ -1,0 +1,25 @@
+From 7ef2f9b5ebcf330b117efa0222e022edb5fe34bf Mon Sep 17 00:00:00 2001
+From: Tao Ren <taoren@meta.com>
+Date: Mon, 12 Oct 2026 22:36:47 +0800
+Subject: [PATCH] fix a issue where CONFIG_REGMAP_I3C=y will be ignored in
+ .config of kernel
+
+---
+ drivers/base/regmap/Kconfig | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/drivers/base/regmap/Kconfig b/drivers/base/regmap/Kconfig
+index b1affac70..8cf33d14e 100644
+--- a/drivers/base/regmap/Kconfig
++++ b/drivers/base/regmap/Kconfig
+@@ -82,6 +82,7 @@ config REGMAP_SCCB
+ 
+ config REGMAP_I3C
+ 	tristate
++        prompt "Regmap I3C support" if I3C
+ 	depends on I3C
+ 
+ config REGMAP_SPI_AVMM
+-- 
+2.43.0
+

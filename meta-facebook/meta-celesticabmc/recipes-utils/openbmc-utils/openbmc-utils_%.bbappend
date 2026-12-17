@@ -25,4 +25,5 @@ LOCAL_URI += "\
     file://wedge_power_powercycle_with_delay.patch \
     file://wedge_power_stop_logging_before_reset_system.patch \
     file://wedge_power_COMe_shutdown_reason.patch \
+    file://come_identify.sh \
     "

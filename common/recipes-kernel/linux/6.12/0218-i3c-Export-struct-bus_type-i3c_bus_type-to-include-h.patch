@@ -1,0 +1,25 @@
+From 844ae041d156c14473acc89b91d74a76f818d7e5 Mon Sep 17 00:00:00 2001
+From: Tao Ren <taoren@meta.com>
+Date: Sun, 11 Oct 2026 01:07:21 +0000
+Subject: [PATCH] i3c Export struct bus_type i3c_bus_type to include h
+
+---
+ include/linux/i3c/device.h | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/include/linux/i3c/device.h b/include/linux/i3c/device.h
+index 763c4c4a2..5dceff949 100644
+--- a/include/linux/i3c/device.h
++++ b/include/linux/i3c/device.h
+@@ -14,7 +14,7 @@
+ #include <linux/kconfig.h>
+ #include <linux/mod_devicetable.h>
+ #include <linux/module.h>
+-
++extern const struct bus_type i3c_bus_type;
+ /**
+  * enum i3c_error_code - I3C error codes
+  *
+-- 
+2.43.0
+

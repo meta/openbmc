@@ -25,5 +25,6 @@ SRC_URI:append = " \
     file://1002-ARM-dts-aspeed-fblite-r1-increase-hostflash-size.patch \
     file://1003-ARM-dts-aspeed-fblite-r1-enable-snoop-device.patch \
     file://1004-i2c-aspeed-Acknowledge-Tx-ack-late-when-in-SLAVE_REA.patch \
+    file://1005-ARM-dts-aspeed-fblite-r1-add-APML-device-to-i2c14.patch \
     file://1006-Add-gpio-line-names-for-amd-bmc-ras.patch \
 "

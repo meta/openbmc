@@ -52,6 +52,8 @@ SRC_URI:append = " \
     file://0215-drivers-misc-Add-Aspeed-OTP-control-register.patch \
     file://0216-soc-aspeed-Add-Post-Code-Control.patch \
     file://0217-i2c-ast2600-support-ssif.patch \
+    file://0218-i3c-Export-struct-bus_type-i3c_bus_type-to-include-h.patch \
+    file://0219-fix-a-issue-where-CONFIG_REGMAP_I3C-y-will-be-ignored.patch \
 "
 
 #

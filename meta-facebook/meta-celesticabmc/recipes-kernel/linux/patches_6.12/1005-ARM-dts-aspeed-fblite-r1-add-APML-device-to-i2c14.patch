@@ -1,0 +1,27 @@
+From 6690986254f38e99c7d1c9b5bc4499ce971ba9fe Mon Sep 17 00:00:00 2001
+From: Tao Ren <taoren@meta.com>
+Date: Tue, 13 Oct 2026 21:54:33 +0800
+Subject: [PATCH] ARM-dts-aspeed-fblite-r1-add-APML-device-to-i2c14
+
+---
+ arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-fblite-r1.dts | 4 ++++
+ 1 file changed, 4 insertions(+)
+
+diff --git a/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-fblite-r1.dts b/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-fblite-r1.dts
+index 9a610eb47..fdb6f9597 100644
+--- a/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-fblite-r1.dts
++++ b/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-fblite-r1.dts
+@@ -30,6 +30,10 @@ &i2c11 {
+ 	status = "okay";
+ };
+ 
++&i2c14 {
++	status = "okay";
++};
++
+ &lpc_snoop {
+ 	status = "okay";
+ 	snoop-ports = <0x80>;
+-- 
+2.43.0
+

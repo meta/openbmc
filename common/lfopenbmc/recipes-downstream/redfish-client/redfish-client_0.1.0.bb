@@ -13,6 +13,7 @@ DEPENDS += " \
     boost \
     cli11 \
     curl \
+    libsodium \
     nlohmann-json \
     phosphor-dbus-interfaces \
     phosphor-logging \

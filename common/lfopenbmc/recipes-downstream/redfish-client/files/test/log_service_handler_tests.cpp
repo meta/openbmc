@@ -1319,6 +1319,105 @@ TEST_F(LogServiceHandlerTest, CperMapperExtendsWarningsToo)
               processed.at("NotificationType").get<std::string>());
 }
 
+namespace
+{
+// A CPER section as NVIDIA's HMC reports it: decoded fields in `CPER`, the
+// binary record base64-encoded in `DiagnosticData`.
+nlohmann::json nvidiaCperSection(const std::string& diagnosticDataType,
+                                 const std::string& diagnosticData)
+{
+    nlohmann::json member;
+    member["@odata.id"] =
+        "/redfish/v1/Systems/HGX_Baseboard_0/LogServices/EventLog/Entries/203";
+    member["@odata.type"] = "#LogEntry.v1_15_0.LogEntry";
+    member["Created"] = "2026-12-04T11:20:47-08:00";
+    member["EntryType"] = "Event";
+    member["Id"] = "203";
+    member["MessageId"] = "Platform.1.0.PlatformError";
+    member["Severity"] = "Critical";
+    member["DiagnosticDataType"] = diagnosticDataType;
+    member["DiagnosticData"] = diagnosticData;
+    member["CPER"]["SectionType"] = "9068e568-6ca0-11f0-aeaf-159343591eac";
+    member["CPER"]["Oem"]["Nvidia"]["NvidiaEvent"]["EventHeader"]["Signature"] =
+        "CRASHDUMP-ID";
+    return member;
+}
+} // namespace
+
+// The default mapper, as GB200/GB300 register it through grace_cpu, keeps the
+// decoded fields but not the binary record.
+TEST_F(LogServiceHandlerTest, CperMapperDropsRawRecordByDefault)
+{
+    sdbusplus::async::context ctx;
+    auto handler =
+        std::make_shared<LogServiceHandler>(ctx, "fake.url", std::nullopt);
+    auto collection =
+        redfish_binding::LogEntryCollection::parseLogEntryCollection(
+            oneEntryCollection(
+                nvidiaCperSection("CPERSection", "Q1BFUgEB//8=")));
+
+    runAsync(ctx, [&]() -> sdbusplus::async::task<> {
+        co_await handler->commit(collection);
+    }());
+
+    ASSERT_EQ(1, logManager.logs->size());
+    auto extensions = extensionsOf((*logManager.logs)[0]);
+    EXPECT_TRUE(extensions.contains(kProcessedInterface));
+    EXPECT_FALSE(extensions.contains(kRawInterface));
+}
+
+namespace
+{
+// Commit one entry through a CperMapper configured as vera_cpu registers it.
+void mapKeepingRawRecord(const nlohmann::json& member)
+{
+    auto entry = redfish_binding::LogEntry::parseLogEntry(member.dump());
+    CperMapper mapper(CperMapper::RawRecord::Keep);
+    ASSERT_TRUE(mapper.canHandle(entry));
+    mapper.map(entry);
+}
+} // namespace
+
+TEST_F(LogServiceHandlerTest, CperMapperKeepsRawRecordFromDiagnosticData)
+{
+    // "Q1BFUgEB//8=" is the record header "CPER", revision 0x0101, and the
+    // 0xFFFF signature-end marker.
+    mapKeepingRawRecord(nvidiaCperSection("CPERSection", "Q1BFUgEB//8="));
+
+    ASSERT_EQ(1, logManager.logs->size());
+    auto extensions = extensionsOf((*logManager.logs)[0]);
+    EXPECT_TRUE(extensions.contains(kProcessedInterface));
+    ASSERT_TRUE(extensions.contains(kRawInterface));
+    const std::vector<uint8_t> expected{'C',  'P',  'E',  'R',
+                                        0x01, 0x01, 0xff, 0xff};
+    EXPECT_EQ(
+        expected,
+        extensions.at(kRawInterface).at("Data").get<std::vector<uint8_t>>());
+}
+
+// Malformed base64 (bad characters, extra padding, trailing data), and
+// DiagnosticData typed as something other than CPER, carry no raw record even
+// when kept; the decoded fields still go out.
+TEST_F(LogServiceHandlerTest, CperMapperKeepsNoRawWithoutCperDiagnosticData)
+{
+    for (const auto& [diagnosticDataType, diagnosticData] :
+         std::vector<std::pair<std::string, std::string>>{
+             {"CPERSection", "not base64!"},
+             {"CPERSection", "TQ==="},
+             {"CPERSection", "TQ==junk"},
+             {"OEM", "Q1BFUgEB//8="}})
+    {
+        logManager.logs->clear();
+        mapKeepingRawRecord(
+            nvidiaCperSection(diagnosticDataType, diagnosticData));
+
+        ASSERT_EQ(1, logManager.logs->size()) << diagnosticData;
+        auto extensions = extensionsOf((*logManager.logs)[0]);
+        EXPECT_TRUE(extensions.contains(kProcessedInterface)) << diagnosticData;
+        EXPECT_FALSE(extensions.contains(kRawInterface)) << diagnosticData;
+    }
+}
+
 // Anacapa registers InstinctCperMapper, not CperMapper, so drive it directly
 // rather than through the shared registry -- both claim priority 100 and both
 // canHandle any entry with a CPER object.

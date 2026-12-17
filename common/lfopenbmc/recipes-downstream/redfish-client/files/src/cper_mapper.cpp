@@ -2,9 +2,17 @@
 #include <phosphor-logging/lg2.hpp>
 #include <phosphor-logging/commit.hpp>
 #include <xyz/openbmc_project/Logging/Extension/CPER/Processed/common.hpp>
+#include <xyz/openbmc_project/Logging/Extension/CPER/Raw/common.hpp>
 #include <xyz/openbmc_project/State/CPER/event.hpp>
 #include "redfish-binding/LogEntry_EventSeverity.hpp"
 #include "redfish-binding/LogEntry_LogDiagnosticDataTypes.hpp"
+
+#include <sodium.h>
+
+#include <cstdint>
+#include <optional>
+#include <string_view>
+#include <vector>
 
 namespace redfish_client::core {
 
@@ -15,8 +23,57 @@ using EventSeverity = redfish_binding::LogEntry::EventSeverity;
 using DiagnosticDataTypes = redfish_binding::LogEntry::LogDiagnosticDataTypes;
 using Processed =
     sdbusplus::common::xyz::openbmc_project::logging::extension::cper::Processed;
+using Raw =
+    sdbusplus::common::xyz::openbmc_project::logging::extension::cper::Raw;
 using ContentType =
     sdbusplus::common::xyz::openbmc_project::logging::cper::Types::ContentType;
+
+// Redfish carries `LogEntry.DiagnosticData` as standard padded base64, which is
+// what NVIDIA's HMC sends. The whole payload must decode: no ignored
+// characters, no extra padding, no trailing data.
+std::optional<std::vector<uint8_t>> decodeBase64(std::string_view encoded)
+{
+    std::vector<uint8_t> decoded(encoded.size() / 4 * 3 + 3);
+    size_t decodedLength = 0;
+    if (sodium_base642bin(decoded.data(), decoded.size(), encoded.data(),
+                          encoded.size(), nullptr, &decodedLength, nullptr,
+                          sodium_base64_VARIANT_ORIGINAL) != 0)
+    {
+        return std::nullopt;
+    }
+    decoded.resize(decodedLength);
+    return decoded;
+}
+
+// The raw record, when the vendor embeds it as `DiagnosticData` (NVIDIA's HMC
+// does). Only CPER content types qualify; an absent type means a whole record,
+// as in `makeProcessed`.
+std::optional<Raw::properties_t> makeRaw(
+    redfish_binding::LogEntry::LogEntry& entry)
+{
+    auto& diagnosticData = entry.getDiagnosticData();
+    if (!diagnosticData.hasValue())
+    {
+        return std::nullopt;
+    }
+    if (auto& diagnosticDataType = entry.getDiagnosticDataType();
+        diagnosticDataType.hasValue() &&
+        diagnosticDataType.value() != DiagnosticDataTypes::CPER &&
+        diagnosticDataType.value() != DiagnosticDataTypes::CPERSection)
+    {
+        return std::nullopt;
+    }
+
+    auto bytes = decodeBase64(diagnosticData.value());
+    if (!bytes.has_value())
+    {
+        lg2::warning("Dropping CPER DiagnosticData that is not valid base64");
+        return std::nullopt;
+    }
+    Raw::properties_t raw{};
+    raw.data = std::move(bytes.value());
+    return raw;
+}
 
 template <typename T>
 T makeCPER(const auto& source, const auto& cper)
@@ -185,13 +242,24 @@ void CperMapper::map(
   // now: consumers that parse it out of `messageArgs` have not migrated to the
   // extension yet.
   auto processed = makeProcessed(entry, maybeCPER.value());
+  // The vendor's decode is not the only copy downstream needs: decoders such
+  // as NVCPERTool read the binary record, so carry it when the platform asks.
+  auto raw = rawRecord == RawRecord::Keep ? makeRaw(entry) : std::nullopt;
+
+  auto commitEvent = [&](auto&& event) {
+      event.extend(processed);
+      if (raw.has_value())
+      {
+          event.extend(raw.value());
+      }
+      lg2::commit(std::move(event));
+  };
 
   if (eventSeverity == EventSeverity::Critical) {
-      lg2::commit(makeCPER<CPER::GenericCPERFault>(
-          source, maybeCPER.value()).extend(processed));
+      commitEvent(makeCPER<CPER::GenericCPERFault>(source, maybeCPER.value()));
   } else {
-      lg2::commit(makeCPER<CPER::GenericCPERWarning>(
-          source, maybeCPER.value()).extend(processed));
+      commitEvent(
+          makeCPER<CPER::GenericCPERWarning>(source, maybeCPER.value()));
   }
 }
 

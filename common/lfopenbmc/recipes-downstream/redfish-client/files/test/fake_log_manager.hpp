@@ -164,6 +164,8 @@ inline void runAsync(sdbusplus::async::context& ctx, sdbusplus::async::task<> ta
 
 inline constexpr auto kProcessedInterface =
     "xyz.openbmc_project.Logging.Extension.CPER.Processed";
+inline constexpr auto kRawInterface =
+    "xyz.openbmc_project.Logging.Extension.CPER.Raw";
 
 // phosphor-logging transports extension interfaces as a single `_EXTENSIONS`
 // AdditionalData entry holding a json object keyed by interface name.

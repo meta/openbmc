@@ -14,6 +14,7 @@ curl_dep = dependency('libcurl')
 boost_dep = dependency('boost', required: true)
 dl_dep = dependency('dl')
 CLI11_dep = dependency('CLI11', include_type: 'system')
+sodium_dep = dependency('libsodium')
 
 redfish_schema_dep = dependency('redfish-schema-pack', native: true)
 dsp_spec_jsondir = ''.join(
@@ -51,6 +52,7 @@ base_deps = [
     phosphor_dbus_interfaces_dep,
     redfish_binding_dep,
     sdbusplus_dep,
+    sodium_dep,
 ]
 
 cpp_args = ['-DBOOST_STACKTRACE_USE_ADDR2LINE', '-ggdb', '-fPIC']

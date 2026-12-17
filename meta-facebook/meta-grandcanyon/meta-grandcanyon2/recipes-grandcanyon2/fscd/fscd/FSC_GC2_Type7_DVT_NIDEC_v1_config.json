@@ -1,0 +1,396 @@
+{
+  "version": "fbgc2-type7-dvt-nidec-v1",
+  "pwm_transition_value": 100,
+  "pwm_boost_value": 100,
+  "fan_limit_upper_pwm": 100,
+  "sample_interval_ms": 3000,
+  "boost": {
+    "fan_fail": true,
+    "sensor_fail": true,
+    "sensor_missing_as_fail": true
+  },
+  "multi_fan_fail": {
+      "data": [
+        [2, 0]
+      ],
+      "host_action": ["shutdown", 2]
+  },
+  "sensor_valid_check": {
+    "PTB_TSENSE_48V_TEMP": {
+      "attribute": {
+        "type" : "sensor_existing",
+        "fru_id" : "0x4",
+        "sensor_num" : "0xEC"
+      }
+    },
+    "PTB_TSENSE_GND_TEMP": {
+      "attribute": {
+        "type" : "sensor_existing",
+        "fru_id" : "0x4",
+        "sensor_num" : "0xED"
+      }
+    },
+    "SCC_IOC_TEMP": {
+      "attribute": {
+        "type" : "host_power_status",
+        "fru" : "server"
+      }
+    },
+    "MB": {
+      "attribute": {
+        "type" : "host_power_status",
+        "fru" : "server",
+        "bic_ready_pin" : "BIC_READY_IN"
+      }
+    }
+  },
+  "watchdog": false,
+  "chassis_intrusion": true,
+  "min_rpm": 700,
+  "profiles": {
+    "linear_soc_therm_margin": {
+      "read_source" : {
+        "util" : "/usr/local/bin/sensor-util"
+      },
+      "type": "linear",
+      "positive_hysteresis": 0,
+      "negative_hysteresis": 2,
+      "data": [
+        [ -75, 18 ],
+        [ -16, 18 ],
+        [ -15, 20 ],
+        [ -14, 22 ],
+        [ -13, 24 ],
+        [ -12, 26 ],
+        [ -11, 28 ],
+        [ -10, 30 ],
+        [ -9, 32 ],
+        [ -8, 34 ],
+        [ -7, 38 ],
+        [ -6, 48 ],
+        [ -4, 53 ],
+        [ -3, 63 ],
+        [ -2, 73 ]
+      ]
+    },
+    "pid_soc_therm_margin": {
+      "read_source" : {
+        "util" : "/usr/local/bin/sensor-util"
+      },
+      "type": "pid",
+      "setpoint": -10,
+      "negative_hysteresis": 3,
+      "positive_hysteresis": 0,
+      "kp": -1.5,
+      "ki": -0.035,
+      "kd": 0
+    },
+    "linear_nic_sensor_temp": {
+      "read_source" : {
+        "util" : "/usr/local/bin/sensor-util"
+      },
+      "type": "linear",
+      "positive_hysteresis": 0,
+      "negative_hysteresis": 2,
+      "data": [
+        [ 0, 18 ],
+        [ 76, 18 ],
+        [ 77, 20 ],
+        [ 78, 22 ],
+        [ 79, 24 ],
+        [ 80, 26 ],
+        [ 81, 28 ],
+        [ 82, 30 ],
+        [ 83, 32 ],
+        [ 84, 34 ],
+        [ 85, 36 ],
+        [ 86, 38 ],
+        [ 87, 40 ],
+        [ 88, 42 ],
+        [ 89, 44 ],
+        [ 90, 46 ],
+        [ 91, 48 ],
+        [ 92, 53 ],
+        [ 93, 58 ],
+        [ 94, 63 ],
+        [ 95, 68 ]
+      ]
+    },
+    "pid_nic_sensor_temp": {
+      "read_source" : {
+        "util" : "/usr/local/bin/sensor-util"
+      },
+      "type": "pid",
+      "setpoint": 88,
+      "negative_hysteresis": 2,
+      "positive_hysteresis": 0,
+      "kp": -1.5,
+      "ki": -0.1,
+      "kd": 0
+    },
+    "linear_scc_ioc_temp": {
+      "read_source" : {
+        "util" : "/usr/local/bin/sensor-util"
+      },
+      "type": "linear",
+      "positive_hysteresis": 0,
+      "negative_hysteresis": 2,
+      "data": [
+        [ 0, 18 ],
+        [ 75, 18 ],
+        [ 76, 19 ],
+        [ 77, 20 ],
+        [ 78, 21 ],
+        [ 79, 22 ],
+        [ 80, 23 ],
+        [ 81, 24 ],
+        [ 82, 25 ],
+        [ 83, 26 ],
+        [ 84, 27 ],
+        [ 85, 28 ],
+        [ 86, 30 ],
+        [ 87, 32 ],
+        [ 88, 34 ],
+        [ 89, 36 ],
+        [ 90, 38 ],
+        [ 91, 41 ],
+        [ 92, 44 ],
+        [ 93, 50 ],
+        [ 94, 53 ]
+      ]
+    },
+    "pid_scc_ioc_temp": {
+      "read_source" : {
+        "util" : "/usr/local/bin/sensor-util"
+      },
+      "type": "pid",
+      "setpoint": 88,
+      "negative_hysteresis": 2,
+      "positive_hysteresis": 0,
+      "kp": -1.5,
+      "ki": -0.1,
+      "kd": 0
+    },
+    "linear_boot_drv_temp": {
+      "read_source" : {
+        "util" : "/usr/local/bin/sensor-util"
+      },
+      "type": "linear",
+      "positive_hysteresis": 0,
+      "negative_hysteresis": 2,
+      "data": [
+        [ 0, 18 ],
+        [ 55, 18 ],
+        [ 56, 19 ],
+        [ 57, 20 ],
+        [ 58, 21 ],
+        [ 59, 22 ],
+        [ 60, 23 ],
+        [ 61, 24 ],
+        [ 62, 25 ],
+        [ 63, 26 ],
+        [ 64, 27 ],
+        [ 65, 28 ],
+        [ 66, 30 ],
+        [ 67, 32 ],
+        [ 68, 34 ],
+        [ 69, 36 ],
+        [ 70, 38 ],
+        [ 71, 40 ],
+        [ 72, 42 ],
+        [ 73, 44 ],
+        [ 74, 46 ]
+      ]
+    },
+    "pid_boot_drv_temp": {
+      "read_source" : {
+        "util" : "/usr/local/bin/sensor-util"
+      },
+      "type": "pid",
+      "setpoint": 65,
+      "negative_hysteresis": 2,
+      "positive_hysteresis": 0,
+      "kp": -1.5,
+      "ki": -0.02,
+      "kd": 0
+    },
+    "linear_uic_inlet_temp": {
+      "read_source" : {
+        "util" : "/usr/local/bin/sensor-util"
+      },
+      "type": "linear",
+      "positive_hysteresis": 0,
+      "negative_hysteresis": 0,
+      "data": [
+        [ 0, 18 ],
+        [ 20, 18 ],
+        [ 25, 23 ],
+        [ 26, 24 ],
+        [ 27, 25 ],
+        [ 28, 26 ],
+        [ 29, 27 ],
+        [ 30, 28 ],
+        [ 31, 29 ],
+        [ 32, 30 ],
+        [ 33, 31 ],
+        [ 34, 32 ],
+        [ 35, 33 ],
+        [ 36, 35 ],
+        [ 37, 37 ],
+        [ 38, 39 ],
+        [ 39, 41 ],
+        [ 40, 43 ],
+        [ 41, 45 ],
+        [ 42, 47 ],
+        [ 43, 49 ],
+        [ 44, 51 ],
+        [ 45, 53 ]
+      ]
+    },
+    "linear_mb_inlet_temp": {
+      "read_source" : {
+        "util" : "/usr/local/bin/sensor-util"
+      },
+      "type": "linear",
+      "positive_hysteresis": 0,
+      "negative_hysteresis": 0,
+      "data": [
+        [ 0, 0 ]
+      ]
+    },
+     "linear_mb_pch_temp": {
+      "read_source" : {
+        "util" : "/usr/local/bin/sensor-util"
+      },
+      "type": "linear",
+      "positive_hysteresis": 0,
+      "negative_hysteresis": 0,
+      "data": [
+        [ 0, 0 ]
+      ]
+    },
+     "linear_mb_dimm_temp": {
+      "read_source" : {
+        "util" : "/usr/local/bin/sensor-util"
+      },
+      "type": "linear",
+      "positive_hysteresis": 0,
+      "negative_hysteresis": 0,
+      "data": [
+        [ 0, 0 ]
+      ]
+    },
+     "linear_mb_efuse_temp": {
+      "read_source" : {
+        "util" : "/usr/local/bin/sensor-util"
+      },
+      "type": "linear",
+      "positive_hysteresis": 0,
+      "negative_hysteresis": 0,
+      "data": [
+        [ 0, 0 ]
+      ]
+    },
+     "linear_mb_vr_temp": {
+      "read_source" : {
+        "util" : "/usr/local/bin/sensor-util"
+      },
+      "type": "linear",
+      "positive_hysteresis": 0,
+      "negative_hysteresis": 0,
+      "data": [
+        [ 0, 0 ]
+      ]
+    },
+     "linear_dpb_inlet_temp": {
+      "read_source" : {
+        "util" : "/usr/local/bin/sensor-util"
+      },
+      "type": "linear",
+      "positive_hysteresis": 0,
+      "negative_hysteresis": 0,
+      "data": [
+        [ 0, 0 ]
+      ]
+    },
+     "linear_dpb_outlet_temp": {
+      "read_source" : {
+        "util" : "/usr/local/bin/sensor-util"
+      },
+      "type": "linear",
+      "positive_hysteresis": 0,
+      "negative_hysteresis": 0,
+      "data": [
+        [ 0, 0 ]
+      ]
+    },
+     "linear_scc_temp": {
+      "read_source" : {
+        "util" : "/usr/local/bin/sensor-util"
+      },
+      "type": "linear",
+      "positive_hysteresis": 0,
+      "negative_hysteresis": 0,
+      "data": [
+        [ 0, 0 ]
+      ]
+    },
+     "linear_ptb_dc_module_temp": {
+      "read_source" : {
+        "util" : "/usr/local/bin/sensor-util"
+      },
+      "type": "linear",
+      "positive_hysteresis": 0,
+      "negative_hysteresis": 0,
+      "data": [
+        [ 0, 0 ]
+      ]
+    },
+     "linear_ptb_tsense_temp": {
+      "read_source" : {
+        "util" : "/usr/local/bin/sensor-util"
+      },
+      "type": "linear",
+      "positive_hysteresis": 0,
+      "negative_hysteresis": 0,
+      "data": [
+        [ 0, 0 ]
+      ]
+    }
+  },
+  "fans": {
+    "0": {
+      "label" : "0 Front",
+      "read_source" : {
+        "util" : "/usr/local/bin/fan-util --get 0"
+      },
+      "write_source" : {
+        "util" : "/usr/local/bin/fan-util --set %d 0"
+      }
+    },
+    "1": {
+      "label" : "1 Front",
+      "read_source" : {
+        "util" : "/usr/local/bin/fan-util --get 1"
+      }
+    },
+    "2": {
+      "label" : "2 Front",
+      "read_source" : {
+        "util" : "/usr/local/bin/fan-util --get 2"
+      }
+    },
+    "3": {
+      "label" : "3 Front",
+      "read_source" : {
+        "util" : "/usr/local/bin/fan-util --get 3"
+      }
+    }
+  },
+  "zones": {
+    "zone_0": {
+      "pwm_output": [0],
+      "expr_file": "FSC_GC2_Type7_DVT_v1_zone0.fsc"
+    }
+  }
+}

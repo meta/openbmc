@@ -55,7 +55,7 @@ wait_fan_fru_dumped()
 check_fan_source()
 {
   i=0
-  AVC_CNT=0
+  first_source=""
 
   while [ $i -lt "$FAN_FRU_CNT" ]
   do
@@ -68,30 +68,51 @@ check_fan_source()
       return
     fi
 
-    fan_source=${fan_source##*: }
+    # Normalize: strip label, uppercase, map to supported vendor name
+    fan_source=$(echo "${fan_source##*: }" | tr '[:lower:]' '[:upper:]')
+    case "$fan_source" in
+      AVC*)   fan_source="AVC" ;;
+      DELTA*) fan_source="DELTA" ;;
+      NIDEC*) fan_source="NIDEC" ;;
+      SUNON*) fan_source="SUNON" ;;
+      *)
+        logger -s -p user.warn -t setup-fsc-config "Unknown fan${i} source '${fan_source}', use DELTA fan table."
+        FAN_SOURCE="DELTA"
+        return
+        ;;
+    esac
 
-    if [ "$fan_source" = "AVC" ]; then
-      AVC_CNT=$((AVC_CNT+1))
+    if [ -z "$first_source" ]; then
+      first_source=$fan_source
+    elif [ "$fan_source" != "$first_source" ]; then
+      logger -s -p user.warn -t setup-fsc-config "Mix using fan source, use DELTA fan table."
+      FAN_SOURCE="DELTA"
+      return
     fi
     i=$((i+1))
   done
 
-  if [ $AVC_CNT -eq "$FAN_FRU_CNT" ]; then
-    FAN_SOURCE="AVC"
-  elif [ $AVC_CNT -gt 0 ]; then
-    logger -s -p user.warn -t setup-fsc-config "Mix using fan source, use DELTA fan table."
-    FAN_SOURCE="DELTA"
+  if [ -n "$first_source" ]; then
+    FAN_SOURCE=$first_source
   fi
+}
+
+# Copy fan table of chassis type $1 for $FAN_SOURCE, fall back to DELTA if missing
+copy_fsc_config()
+{
+  fsc_config_path="/etc/FSC_GC2_Type${1}_DVT_${FAN_SOURCE}_v1_config.json"
+  if [ ! -f "$fsc_config_path" ]; then
+    logger -s -p user.warn -t setup-fsc-config "${fsc_config_path} not found, use DELTA fan table."
+    FAN_SOURCE="DELTA"
+    fsc_config_path="/etc/FSC_GC2_Type${1}_DVT_DELTA_v1_config.json"
+  fi
+  cp "${fsc_config_path}" "${default_fsc_config_path}"
 }
 
 set_default_fan_table="/usr/local/bin/set_default_fan_table.py"
 
 default_fsc_config_path="/etc/fsc-config.json"
 fsc_type5_default_config_path="/etc/FSC_GC2_DVT_default_config.json"
-fsc_type5_avc_config_path="/etc/FSC_GC2_Type5_DVT_AVC_v1_config.json"
-fsc_type5_delta_config_path="/etc/FSC_GC2_Type5_DVT_DELTA_v1_config.json"
-fsc_type7_avc_config_path="/etc/FSC_GC2_Type7_DVT_AVC_v1_config.json"
-fsc_type7_delta_config_path="/etc/FSC_GC2_Type7_DVT_DELTA_v1_config.json"
 
 fsc_type5_zone_config_path="/etc/fsc/FSC_GC2_Type5_DVT_v1_zone0.fsc"
 
@@ -110,18 +131,10 @@ else
 fi
 
 if [ "$chassis_type" = "$UIC_TYPE_7_HEADNODE" ]; then
-  if [ "$FAN_SOURCE" = "AVC" ]; then
-    cp ${fsc_type7_avc_config_path} ${default_fsc_config_path}
-  else
-    cp ${fsc_type7_delta_config_path} ${default_fsc_config_path}
-  fi
+  copy_fsc_config 7
   echo "Setup fscd: Use Type 7 ${FAN_SOURCE} fan table... "
 elif [ "$chassis_type" = "$UIC_TYPE_5" ]; then
-  if [ "$FAN_SOURCE" = "AVC" ]; then
-    cp ${fsc_type5_avc_config_path} ${default_fsc_config_path}
-  else
-    cp ${fsc_type5_delta_config_path} ${default_fsc_config_path}
-  fi
+  copy_fsc_config 5
 
   if [ "$uic_location" = "$UIC_LOCATION_A" ]; then
     sed -i "s/_x/_a/g" ${fsc_type5_zone_config_path}

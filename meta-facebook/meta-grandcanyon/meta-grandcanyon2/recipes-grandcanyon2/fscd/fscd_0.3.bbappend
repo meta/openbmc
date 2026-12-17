@@ -24,17 +24,25 @@ LOCAL_URI += " \
     file://FSC_GC2_Type5_DVT_v1_zone0.fsc \
     file://FSC_GC2_Type5_DVT_AVC_v1_config.json \
     file://FSC_GC2_Type5_DVT_DELTA_v1_config.json \
+    file://FSC_GC2_Type5_DVT_NIDEC_v1_config.json \
+    file://FSC_GC2_Type5_DVT_SUNON_v1_config.json \
     file://FSC_GC2_Type7_DVT_v1_zone0.fsc \
     file://FSC_GC2_Type7_DVT_AVC_v1_config.json \
     file://FSC_GC2_Type7_DVT_DELTA_v1_config.json \
+    file://FSC_GC2_Type7_DVT_NIDEC_v1_config.json \
+    file://FSC_GC2_Type7_DVT_SUNON_v1_config.json \
     file://fsc_board.py \
     file://set_default_fan_table.py \
     "
 
 FSC_CONFIG += "FSC_GC2_Type5_DVT_AVC_v1_config.json \
                FSC_GC2_Type5_DVT_DELTA_v1_config.json \
+               FSC_GC2_Type5_DVT_NIDEC_v1_config.json \
+               FSC_GC2_Type5_DVT_SUNON_v1_config.json \
                FSC_GC2_Type7_DVT_AVC_v1_config.json \
                FSC_GC2_Type7_DVT_DELTA_v1_config.json \
+               FSC_GC2_Type7_DVT_NIDEC_v1_config.json \
+               FSC_GC2_Type7_DVT_SUNON_v1_config.json \
               "
 
 FSC_ZONE_CONFIG += "FSC_GC2_DVT_default_zone0.fsc \

@@ -67,8 +67,8 @@ UBOOT_FIT_LINK ?= "u-boot-fit-${MACHINE}.itb"
 DEPENDS:append = " dtc-native"
 DEPENDS:append = " u-boot-nuvoton"
 
-IMAGE_PREPROCESS_COMMAND += " generate_data_mount_dir ; "
-IMAGE_POSTPROCESS_COMMAND += " flash_image_generate ; "
+IMAGE_PREPROCESS_COMMAND += " generate_data_mount_dir ${FB_IMGCMD_SEP} "
+IMAGE_POSTPROCESS_COMMAND += " flash_image_generate ${FB_IMGCMD_SEP} "
 
 addtask do_prepare_bootloaders before do_image
 addtask do_merge_bootloaders before do_image after do_prepare_bootloaders

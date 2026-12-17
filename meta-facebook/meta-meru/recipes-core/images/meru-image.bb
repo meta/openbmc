@@ -34,4 +34,4 @@ remove_systemd_osc_context() {
   rm -f ${IMAGE_ROOTFS}${libdir}/tmpfiles.d/20-systemd-osc-context.conf
 }
 
-ROOTFS_POSTPROCESS_COMMAND += "remove_systemd_osc_context; "
+ROOTFS_POSTPROCESS_COMMAND += "remove_systemd_osc_context${FB_IMGCMD_SEP} "

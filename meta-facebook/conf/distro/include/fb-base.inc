@@ -43,3 +43,13 @@ ERROR_QA:remove = "${FB_ERROR_QA_REMOVE}"
 # Pick up defaults for sstate hashing from poky.conf
 BB_SIGNATURE_HANDLER ?= "OEEquivHash"
 BB_HASHSERVE ??= "auto"
+
+# oe-core changed all *_PROCESS_COMMAND variables (IMAGE_POSTPROCESS_COMMAND,
+# ROOTFS_POSTPROCESS_COMMAND, IMAGE_PREPROCESS_COMMAND, ...) from
+# ';'-separated to space-separated after kirkstone (LAYERVERSION_core 15;
+# rocko=11, dunfell=12, kirkstone=14). Old oe-core splits only on ';', so a
+# space-separated entry is treated as one function name and silently skipped.
+# New oe-core splits on whitespace (it tolerates ';' but warns and drops the
+# functions from the task signature). Use ${FB_IMGCMD_SEP} instead of a
+# literal ';' so the same metadata builds correctly on both.
+FB_IMGCMD_SEP ?= "${@';' if int(d.getVar('LAYERVERSION_core') or 0) < 15 else ''}"

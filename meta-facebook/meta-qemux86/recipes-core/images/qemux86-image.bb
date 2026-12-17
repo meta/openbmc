@@ -27,7 +27,7 @@ PACKAGE_EXCLUDE += "dbus-ptest"
 # Since we do not use the standard image generation
 # process, this tends to not be created. So, ensure
 # this is created before the do_image_complete() executes.
-IMAGE_PREPROCESS_COMMAND = " flash_image_generate ; "
+IMAGE_PREPROCESS_COMMAND = " flash_image_generate ${FB_IMGCMD_SEP} "
 flash_image_generate() {
   if [ ! -d ${DEPLOY_DIR_IMAGE} ]; then
     mkdir -p ${DEPLOY_DIR_IMAGE}

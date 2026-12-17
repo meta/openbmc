@@ -43,7 +43,7 @@ IMAGE_INSTALL += " \
 remove_python_config_dir() {
     rm -rf ${IMAGE_ROOTFS}${libdir}/python*/config-*
 }
-ROOTFS_POSTPROCESS_COMMAND:append = " remove_python_config_dir;"
+ROOTFS_POSTPROCESS_COMMAND:append = " remove_python_config_dir${FB_IMGCMD_SEP}"
 
 #
 # kcsd and ipmid are not installed because IPMI is not enabled in uServer

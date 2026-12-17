@@ -1,4 +1,4 @@
-ROOTFS_POSTPROCESS_COMMAND += "openbmc_rootfs_fixup;"
+ROOTFS_POSTPROCESS_COMMAND += "openbmc_rootfs_fixup${FB_IMGCMD_SEP} "
 
 OPENBMC_HOSTNAME ?= "bmc"
 

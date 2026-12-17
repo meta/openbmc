@@ -22,8 +22,8 @@ IMAGE_ROOTFS_SIZE = "24576"
 # and don't put overhead behind my back
 IMAGE_OVERHEAD_FACTOR = "1"
 
-IMAGE_PREPROCESS_COMMAND += " generate_data_mount_dir ; "
-IMAGE_POSTPROCESS_COMMAND += " flash_image_generate ; "
+IMAGE_PREPROCESS_COMMAND += " generate_data_mount_dir ${FB_IMGCMD_SEP} "
+IMAGE_POSTPROCESS_COMMAND += " flash_image_generate ${FB_IMGCMD_SEP} "
 
 FLASH_IMAGE_NAME[vardepsexclude] += "DATETIME"
 FLASH_IMAGE_NAME ?= "flash-${MACHINE}-${DATETIME}"

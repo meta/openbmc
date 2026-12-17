@@ -103,95 +103,95 @@
         "description": "BRB_L ReadingAboveLowerCriticalThreshold",
         "redfishMapping": "/redfish/v1/Chassis/BRB_L"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/NIC0_*_C": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_0",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/FE_NIC0_*_C": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/FE_NIC0",
         "afid": 12300,
-        "description": "OCP_NIC_0 ReadingAboveLowerCriticalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_0"
+        "description": "FE_NIC0 ReadingAboveLowerCriticalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/FE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/NIC1_*_C": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_1",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/EAM0_BE_NIC0_*_C": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM0_BE_NIC0",
         "afid": 12297,
-        "description": "OCP_NIC_1 ReadingAboveLowerCriticalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_1"
+        "description": "EAM0_BE_NIC0 ReadingAboveLowerCriticalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM0_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/NIC3_*_C": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_3",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/EAM1_BE_NIC0_*_C": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM1_BE_NIC0",
         "afid": 12297,
-        "description": "OCP_NIC_3 ReadingAboveLowerCriticalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_3"
+        "description": "EAM1_BE_NIC0 ReadingAboveLowerCriticalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM1_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/NIC5_*_C": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_5",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/EAM2_BE_NIC0_*_C": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM2_BE_NIC0",
         "afid": 12297,
-        "description": "OCP_NIC_5 ReadingAboveLowerCriticalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_5"
+        "description": "EAM2_BE_NIC0 ReadingAboveLowerCriticalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM2_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/NIC7_*_C": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_7",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/EAM3_BE_NIC0_*_C": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM3_BE_NIC0",
         "afid": 12297,
-        "description": "OCP_NIC_7 ReadingAboveLowerCriticalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_7"
+        "description": "EAM3_BE_NIC0 ReadingAboveLowerCriticalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM3_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/NIC0_*_PWR_W": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_0",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/FE_NIC0_*_PWR_W": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/FE_NIC0",
         "afid": 12299,
-        "description": "OCP_NIC_0 ReadingAboveLowerCriticalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_0"
+        "description": "FE_NIC0 ReadingAboveLowerCriticalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/FE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/NIC0_*_VOLT_V": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_0",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/FE_NIC0_*_VOLT_V": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/FE_NIC0",
         "afid": 12301,
-        "description": "OCP_NIC_0 ReadingAboveLowerCriticalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_0"
+        "description": "FE_NIC0 ReadingAboveLowerCriticalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/FE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/NIC1_*_PWR_W": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_1",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/EAM0_BE_NIC0_*_PWR_W": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM0_BE_NIC0",
         "afid": 12296,
-        "description": "OCP_NIC_1 ReadingAboveLowerCriticalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_1"
+        "description": "EAM0_BE_NIC0 ReadingAboveLowerCriticalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM0_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/NIC1_*_VOLT_V": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_1",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/EAM0_BE_NIC0_*_VOLT_V": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM0_BE_NIC0",
         "afid": 12298,
-        "description": "OCP_NIC_1 ReadingAboveLowerCriticalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_1"
+        "description": "EAM0_BE_NIC0 ReadingAboveLowerCriticalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM0_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/NIC3_*_PWR_W": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_3",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/EAM1_BE_NIC0_*_PWR_W": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM1_BE_NIC0",
         "afid": 12296,
-        "description": "OCP_NIC_3 ReadingAboveLowerCriticalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_3"
+        "description": "EAM1_BE_NIC0 ReadingAboveLowerCriticalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM1_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/NIC3_*_VOLT_V": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_3",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/EAM1_BE_NIC0_*_VOLT_V": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM1_BE_NIC0",
         "afid": 12298,
-        "description": "OCP_NIC_3 ReadingAboveLowerCriticalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_3"
+        "description": "EAM1_BE_NIC0 ReadingAboveLowerCriticalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM1_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/NIC5_*_PWR_W": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_5",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/EAM2_BE_NIC0_*_PWR_W": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM2_BE_NIC0",
         "afid": 12296,
-        "description": "OCP_NIC_5 ReadingAboveLowerCriticalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_5"
+        "description": "EAM2_BE_NIC0 ReadingAboveLowerCriticalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM2_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/NIC5_*_VOLT_V": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_5",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/EAM2_BE_NIC0_*_VOLT_V": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM2_BE_NIC0",
         "afid": 12298,
-        "description": "OCP_NIC_5 ReadingAboveLowerCriticalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_5"
+        "description": "EAM2_BE_NIC0 ReadingAboveLowerCriticalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM2_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/NIC7_*_PWR_W": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_7",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/EAM3_BE_NIC0_*_PWR_W": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM3_BE_NIC0",
         "afid": 12296,
-        "description": "OCP_NIC_7 ReadingAboveLowerCriticalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_7"
+        "description": "EAM3_BE_NIC0 ReadingAboveLowerCriticalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM3_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/NIC7_*_VOLT_V": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_7",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/EAM3_BE_NIC0_*_VOLT_V": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM3_BE_NIC0",
         "afid": 12298,
-        "description": "OCP_NIC_7 ReadingAboveLowerCriticalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_7"
+        "description": "EAM3_BE_NIC0 ReadingAboveLowerCriticalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM3_BE_NIC0"
       },
       "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/BRB_R_*_TEMP_C": {
         "originOfCondition": "/xyz/openbmc_project/inventory/system/board/BRB_R",
@@ -303,95 +303,95 @@
         "description": "BRB_L ReadingAboveLowerFatalThreshold",
         "redfishMapping": "/redfish/v1/Chassis/BRB_L"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/NIC0_*_C": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_0",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/FE_NIC0_*_C": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/FE_NIC0",
         "afid": 12306,
-        "description": "OCP_NIC_0 ReadingAboveLowerFatalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_0"
+        "description": "FE_NIC0 ReadingAboveLowerFatalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/FE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/NIC1_*_C": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_1",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/EAM0_BE_NIC0_*_C": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM0_BE_NIC0",
         "afid": 12303,
-        "description": "OCP_NIC_1 ReadingAboveLowerFatalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_1"
+        "description": "EAM0_BE_NIC0 ReadingAboveLowerFatalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM0_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/NIC3_*_C": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_3",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/EAM1_BE_NIC0_*_C": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM1_BE_NIC0",
         "afid": 12303,
-        "description": "OCP_NIC_3 ReadingAboveLowerFatalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_3"
+        "description": "EAM1_BE_NIC0 ReadingAboveLowerFatalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM1_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/NIC5_*_C": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_5",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/EAM2_BE_NIC0_*_C": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM2_BE_NIC0",
         "afid": 12303,
-        "description": "OCP_NIC_5 ReadingAboveLowerFatalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_5"
+        "description": "EAM2_BE_NIC0 ReadingAboveLowerFatalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM2_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/NIC7_*_C": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_7",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/EAM3_BE_NIC0_*_C": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM3_BE_NIC0",
         "afid": 12303,
-        "description": "OCP_NIC_7 ReadingAboveLowerFatalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_7"
+        "description": "EAM3_BE_NIC0 ReadingAboveLowerFatalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM3_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/NIC0_*_PWR_W": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_0",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/FE_NIC0_*_PWR_W": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/FE_NIC0",
         "afid": 12305,
-        "description": "OCP_NIC_0 ReadingAboveLowerFatalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_0"
+        "description": "FE_NIC0 ReadingAboveLowerFatalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/FE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/NIC0_*_VOLT_V": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_0",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/FE_NIC0_*_VOLT_V": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/FE_NIC0",
         "afid": 12307,
-        "description": "OCP_NIC_0 ReadingAboveLowerFatalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_0"
+        "description": "FE_NIC0 ReadingAboveLowerFatalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/FE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/NIC1_*_PWR_W": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_1",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/EAM0_BE_NIC0_*_PWR_W": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM0_BE_NIC0",
         "afid": 12302,
-        "description": "OCP_NIC_1 ReadingAboveLowerFatalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_1"
+        "description": "EAM0_BE_NIC0 ReadingAboveLowerFatalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM0_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/NIC1_*_VOLT_V": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_1",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/EAM0_BE_NIC0_*_VOLT_V": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM0_BE_NIC0",
         "afid": 12304,
-        "description": "OCP_NIC_1 ReadingAboveLowerFatalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_1"
+        "description": "EAM0_BE_NIC0 ReadingAboveLowerFatalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM0_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/NIC3_*_PWR_W": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_3",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/EAM1_BE_NIC0_*_PWR_W": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM1_BE_NIC0",
         "afid": 12302,
-        "description": "OCP_NIC_3 ReadingAboveLowerFatalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_3"
+        "description": "EAM1_BE_NIC0 ReadingAboveLowerFatalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM1_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/NIC3_*_VOLT_V": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_3",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/EAM1_BE_NIC0_*_VOLT_V": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM1_BE_NIC0",
         "afid": 12304,
-        "description": "OCP_NIC_3 ReadingAboveLowerFatalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_3"
+        "description": "EAM1_BE_NIC0 ReadingAboveLowerFatalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM1_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/NIC5_*_PWR_W": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_5",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/EAM2_BE_NIC0_*_PWR_W": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM2_BE_NIC0",
         "afid": 12302,
-        "description": "OCP_NIC_5 ReadingAboveLowerFatalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_5"
+        "description": "EAM2_BE_NIC0 ReadingAboveLowerFatalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM2_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/NIC5_*_VOLT_V": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_5",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/EAM2_BE_NIC0_*_VOLT_V": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM2_BE_NIC0",
         "afid": 12304,
-        "description": "OCP_NIC_5 ReadingAboveLowerFatalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_5"
+        "description": "EAM2_BE_NIC0 ReadingAboveLowerFatalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM2_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/NIC7_*_PWR_W": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_7",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/EAM3_BE_NIC0_*_PWR_W": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM3_BE_NIC0",
         "afid": 12302,
-        "description": "OCP_NIC_7 ReadingAboveLowerFatalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_7"
+        "description": "EAM3_BE_NIC0 ReadingAboveLowerFatalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM3_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/NIC7_*_VOLT_V": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_7",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/EAM3_BE_NIC0_*_VOLT_V": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM3_BE_NIC0",
         "afid": 12304,
-        "description": "OCP_NIC_7 ReadingAboveLowerFatalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_7"
+        "description": "EAM3_BE_NIC0 ReadingAboveLowerFatalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM3_BE_NIC0"
       },
       "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/BRB_R_*_TEMP_C": {
         "originOfCondition": "/xyz/openbmc_project/inventory/system/board/BRB_R",
@@ -503,95 +503,95 @@
         "description": "BRB_L ReadingAboveLowerFatalThreshold",
         "redfishMapping": "/redfish/v1/Chassis/BRB_L"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/NIC0_*_C": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_0",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/FE_NIC0_*_C": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/FE_NIC0",
         "afid": 12306,
-        "description": "OCP_NIC_0 ReadingAboveLowerFatalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_0"
+        "description": "FE_NIC0 ReadingAboveLowerFatalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/FE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/NIC1_*_C": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_1",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/EAM0_BE_NIC0_*_C": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM0_BE_NIC0",
         "afid": 12303,
-        "description": "OCP_NIC_1 ReadingAboveLowerFatalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_1"
+        "description": "EAM0_BE_NIC0 ReadingAboveLowerFatalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM0_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/NIC3_*_C": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_3",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/EAM1_BE_NIC0_*_C": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM1_BE_NIC0",
         "afid": 12303,
-        "description": "OCP_NIC_3 ReadingAboveLowerFatalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_3"
+        "description": "EAM1_BE_NIC0 ReadingAboveLowerFatalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM1_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/NIC5_*_C": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_5",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/EAM2_BE_NIC0_*_C": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM2_BE_NIC0",
         "afid": 12303,
-        "description": "OCP_NIC_5 ReadingAboveLowerFatalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_5"
+        "description": "EAM2_BE_NIC0 ReadingAboveLowerFatalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM2_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/NIC7_*_C": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_7",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/EAM3_BE_NIC0_*_C": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM3_BE_NIC0",
         "afid": 12303,
-        "description": "OCP_NIC_7 ReadingAboveLowerFatalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_7"
+        "description": "EAM3_BE_NIC0 ReadingAboveLowerFatalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM3_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/NIC0_*_PWR_W": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_0",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/FE_NIC0_*_PWR_W": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/FE_NIC0",
         "afid": 12305,
-        "description": "OCP_NIC_0 ReadingAboveLowerFatalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_0"
+        "description": "FE_NIC0 ReadingAboveLowerFatalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/FE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/NIC0_*_VOLT_V": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_0",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/FE_NIC0_*_VOLT_V": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/FE_NIC0",
         "afid": 12307,
-        "description": "OCP_NIC_0 ReadingAboveLowerFatalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_0"
+        "description": "FE_NIC0 ReadingAboveLowerFatalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/FE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/NIC1_*_PWR_W": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_1",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/EAM0_BE_NIC0_*_PWR_W": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM0_BE_NIC0",
         "afid": 12302,
-        "description": "OCP_NIC_1 ReadingAboveLowerFatalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_1"
+        "description": "EAM0_BE_NIC0 ReadingAboveLowerFatalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM0_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/NIC1_*_VOLT_V": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_1",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/EAM0_BE_NIC0_*_VOLT_V": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM0_BE_NIC0",
         "afid": 12304,
-        "description": "OCP_NIC_1 ReadingAboveLowerFatalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_1"
+        "description": "EAM0_BE_NIC0 ReadingAboveLowerFatalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM0_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/NIC3_*_PWR_W": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_3",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/EAM1_BE_NIC0_*_PWR_W": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM1_BE_NIC0",
         "afid": 12302,
-        "description": "OCP_NIC_3 ReadingAboveLowerFatalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_3"
+        "description": "EAM1_BE_NIC0 ReadingAboveLowerFatalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM1_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/NIC3_*_VOLT_V": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_3",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/EAM1_BE_NIC0_*_VOLT_V": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM1_BE_NIC0",
         "afid": 12304,
-        "description": "OCP_NIC_3 ReadingAboveLowerFatalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_3"
+        "description": "EAM1_BE_NIC0 ReadingAboveLowerFatalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM1_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/NIC5_*_PWR_W": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_5",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/EAM2_BE_NIC0_*_PWR_W": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM2_BE_NIC0",
         "afid": 12302,
-        "description": "OCP_NIC_5 ReadingAboveLowerFatalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_5"
+        "description": "EAM2_BE_NIC0 ReadingAboveLowerFatalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM2_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/NIC5_*_VOLT_V": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_5",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/EAM2_BE_NIC0_*_VOLT_V": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM2_BE_NIC0",
         "afid": 12304,
-        "description": "OCP_NIC_5 ReadingAboveLowerFatalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_5"
+        "description": "EAM2_BE_NIC0 ReadingAboveLowerFatalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM2_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/NIC7_*_PWR_W": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_7",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/EAM3_BE_NIC0_*_PWR_W": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM3_BE_NIC0",
         "afid": 12302,
-        "description": "OCP_NIC_7 ReadingAboveLowerFatalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_7"
+        "description": "EAM3_BE_NIC0 ReadingAboveLowerFatalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM3_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/NIC7_*_VOLT_V": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_7",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/EAM3_BE_NIC0_*_VOLT_V": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM3_BE_NIC0",
         "afid": 12304,
-        "description": "OCP_NIC_7 ReadingAboveLowerFatalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_7"
+        "description": "EAM3_BE_NIC0 ReadingAboveLowerFatalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM3_BE_NIC0"
       },
       "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/BRB_R_*_TEMP_C": {
         "originOfCondition": "/xyz/openbmc_project/inventory/system/board/BRB_R",
@@ -703,95 +703,95 @@
         "description": "BRB_L ReadingAboveUpperCautionThreshold",
         "redfishMapping": "/redfish/v1/Chassis/BRB_L"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/NIC0_*_C": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_0",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/FE_NIC0_*_C": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/FE_NIC0",
         "afid": 12312,
-        "description": "OCP_NIC_0 ReadingAboveUpperCautionThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_0"
+        "description": "FE_NIC0 ReadingAboveUpperCautionThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/FE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/NIC1_*_C": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_1",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/EAM0_BE_NIC0_*_C": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM0_BE_NIC0",
         "afid": 12309,
-        "description": "OCP_NIC_1 ReadingAboveUpperCautionThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_1"
+        "description": "EAM0_BE_NIC0 ReadingAboveUpperCautionThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM0_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/NIC3_*_C": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_3",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/EAM1_BE_NIC0_*_C": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM1_BE_NIC0",
         "afid": 12309,
-        "description": "OCP_NIC_3 ReadingAboveUpperCautionThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_3"
+        "description": "EAM1_BE_NIC0 ReadingAboveUpperCautionThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM1_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/NIC5_*_C": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_5",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/EAM2_BE_NIC0_*_C": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM2_BE_NIC0",
         "afid": 12309,
-        "description": "OCP_NIC_5 ReadingAboveUpperCautionThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_5"
+        "description": "EAM2_BE_NIC0 ReadingAboveUpperCautionThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM2_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/NIC7_*_C": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_7",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/EAM3_BE_NIC0_*_C": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM3_BE_NIC0",
         "afid": 12309,
-        "description": "OCP_NIC_7 ReadingAboveUpperCautionThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_7"
+        "description": "EAM3_BE_NIC0 ReadingAboveUpperCautionThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM3_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/NIC0_*_PWR_W": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_0",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/FE_NIC0_*_PWR_W": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/FE_NIC0",
         "afid": 12311,
-        "description": "OCP_NIC_0 ReadingAboveUpperCautionThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_0"
+        "description": "FE_NIC0 ReadingAboveUpperCautionThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/FE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/NIC0_*_VOLT_V": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_0",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/FE_NIC0_*_VOLT_V": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/FE_NIC0",
         "afid": 12313,
-        "description": "OCP_NIC_0 ReadingAboveUpperCautionThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_0"
+        "description": "FE_NIC0 ReadingAboveUpperCautionThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/FE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/NIC1_*_PWR_W": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_1",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/EAM0_BE_NIC0_*_PWR_W": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM0_BE_NIC0",
         "afid": 12308,
-        "description": "OCP_NIC_1 ReadingAboveUpperCautionThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_1"
+        "description": "EAM0_BE_NIC0 ReadingAboveUpperCautionThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM0_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/NIC1_*_VOLT_V": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_1",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/EAM0_BE_NIC0_*_VOLT_V": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM0_BE_NIC0",
         "afid": 12310,
-        "description": "OCP_NIC_1 ReadingAboveUpperCautionThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_1"
+        "description": "EAM0_BE_NIC0 ReadingAboveUpperCautionThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM0_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/NIC3_*_PWR_W": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_3",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/EAM1_BE_NIC0_*_PWR_W": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM1_BE_NIC0",
         "afid": 12308,
-        "description": "OCP_NIC_3 ReadingAboveUpperCautionThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_3"
+        "description": "EAM1_BE_NIC0 ReadingAboveUpperCautionThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM1_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/NIC3_*_VOLT_V": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_3",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/EAM1_BE_NIC0_*_VOLT_V": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM1_BE_NIC0",
         "afid": 12310,
-        "description": "OCP_NIC_3 ReadingAboveUpperCautionThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_3"
+        "description": "EAM1_BE_NIC0 ReadingAboveUpperCautionThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM1_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/NIC5_*_PWR_W": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_5",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/EAM2_BE_NIC0_*_PWR_W": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM2_BE_NIC0",
         "afid": 12308,
-        "description": "OCP_NIC_5 ReadingAboveUpperCautionThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_5"
+        "description": "EAM2_BE_NIC0 ReadingAboveUpperCautionThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM2_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/NIC5_*_VOLT_V": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_5",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/EAM2_BE_NIC0_*_VOLT_V": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM2_BE_NIC0",
         "afid": 12310,
-        "description": "OCP_NIC_5 ReadingAboveUpperCautionThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_5"
+        "description": "EAM2_BE_NIC0 ReadingAboveUpperCautionThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM2_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/NIC7_*_PWR_W": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_7",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/EAM3_BE_NIC0_*_PWR_W": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM3_BE_NIC0",
         "afid": 12308,
-        "description": "OCP_NIC_7 ReadingAboveUpperCautionThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_7"
+        "description": "EAM3_BE_NIC0 ReadingAboveUpperCautionThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM3_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/NIC7_*_VOLT_V": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_7",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/EAM3_BE_NIC0_*_VOLT_V": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM3_BE_NIC0",
         "afid": 12310,
-        "description": "OCP_NIC_7 ReadingAboveUpperCautionThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_7"
+        "description": "EAM3_BE_NIC0 ReadingAboveUpperCautionThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM3_BE_NIC0"
       },
       "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/BRB_R_*_TEMP_C": {
         "originOfCondition": "/xyz/openbmc_project/inventory/system/board/BRB_R",
@@ -903,95 +903,95 @@
         "description": "BRB_L ReadingAboveUpperCautionThreshold",
         "redfishMapping": "/redfish/v1/Chassis/BRB_L"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/NIC0_*_C": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_0",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/FE_NIC0_*_C": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/FE_NIC0",
         "afid": 12312,
-        "description": "OCP_NIC_0 ReadingAboveUpperCautionThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_0"
+        "description": "FE_NIC0 ReadingAboveUpperCautionThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/FE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/NIC1_*_C": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_1",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/EAM0_BE_NIC0_*_C": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM0_BE_NIC0",
         "afid": 12309,
-        "description": "OCP_NIC_1 ReadingAboveUpperCautionThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_1"
+        "description": "EAM0_BE_NIC0 ReadingAboveUpperCautionThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM0_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/NIC3_*_C": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_3",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/EAM1_BE_NIC0_*_C": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM1_BE_NIC0",
         "afid": 12309,
-        "description": "OCP_NIC_3 ReadingAboveUpperCautionThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_3"
+        "description": "EAM1_BE_NIC0 ReadingAboveUpperCautionThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM1_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/NIC5_*_C": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_5",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/EAM2_BE_NIC0_*_C": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM2_BE_NIC0",
         "afid": 12309,
-        "description": "OCP_NIC_5 ReadingAboveUpperCautionThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_5"
+        "description": "EAM2_BE_NIC0 ReadingAboveUpperCautionThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM2_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/NIC7_*_C": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_7",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/EAM3_BE_NIC0_*_C": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM3_BE_NIC0",
         "afid": 12309,
-        "description": "OCP_NIC_7 ReadingAboveUpperCautionThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_7"
+        "description": "EAM3_BE_NIC0 ReadingAboveUpperCautionThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM3_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/NIC0_*_PWR_W": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_0",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/FE_NIC0_*_PWR_W": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/FE_NIC0",
         "afid": 12311,
-        "description": "OCP_NIC_0 ReadingAboveUpperCautionThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_0"
+        "description": "FE_NIC0 ReadingAboveUpperCautionThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/FE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/NIC0_*_VOLT_V": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_0",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/FE_NIC0_*_VOLT_V": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/FE_NIC0",
         "afid": 12313,
-        "description": "OCP_NIC_0 ReadingAboveUpperCautionThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_0"
+        "description": "FE_NIC0 ReadingAboveUpperCautionThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/FE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/NIC1_*_PWR_W": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_1",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/EAM0_BE_NIC0_*_PWR_W": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM0_BE_NIC0",
         "afid": 12308,
-        "description": "OCP_NIC_1 ReadingAboveUpperCautionThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_1"
+        "description": "EAM0_BE_NIC0 ReadingAboveUpperCautionThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM0_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/NIC1_*_VOLT_V": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_1",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/EAM0_BE_NIC0_*_VOLT_V": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM0_BE_NIC0",
         "afid": 12310,
-        "description": "OCP_NIC_1 ReadingAboveUpperCautionThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_1"
+        "description": "EAM0_BE_NIC0 ReadingAboveUpperCautionThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM0_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/NIC3_*_PWR_W": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_3",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/EAM1_BE_NIC0_*_PWR_W": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM1_BE_NIC0",
         "afid": 12308,
-        "description": "OCP_NIC_3 ReadingAboveUpperCautionThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_3"
+        "description": "EAM1_BE_NIC0 ReadingAboveUpperCautionThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM1_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/NIC3_*_VOLT_V": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_3",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/EAM1_BE_NIC0_*_VOLT_V": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM1_BE_NIC0",
         "afid": 12310,
-        "description": "OCP_NIC_3 ReadingAboveUpperCautionThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_3"
+        "description": "EAM1_BE_NIC0 ReadingAboveUpperCautionThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM1_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/NIC5_*_PWR_W": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_5",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/EAM2_BE_NIC0_*_PWR_W": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM2_BE_NIC0",
         "afid": 12308,
-        "description": "OCP_NIC_5 ReadingAboveUpperCautionThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_5"
+        "description": "EAM2_BE_NIC0 ReadingAboveUpperCautionThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM2_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/NIC5_*_VOLT_V": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_5",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/EAM2_BE_NIC0_*_VOLT_V": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM2_BE_NIC0",
         "afid": 12310,
-        "description": "OCP_NIC_5 ReadingAboveUpperCautionThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_5"
+        "description": "EAM2_BE_NIC0 ReadingAboveUpperCautionThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM2_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/NIC7_*_PWR_W": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_7",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/EAM3_BE_NIC0_*_PWR_W": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM3_BE_NIC0",
         "afid": 12308,
-        "description": "OCP_NIC_7 ReadingAboveUpperCautionThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_7"
+        "description": "EAM3_BE_NIC0 ReadingAboveUpperCautionThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM3_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/NIC7_*_VOLT_V": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_7",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/EAM3_BE_NIC0_*_VOLT_V": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM3_BE_NIC0",
         "afid": 12310,
-        "description": "OCP_NIC_7 ReadingAboveUpperCautionThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_7"
+        "description": "EAM3_BE_NIC0 ReadingAboveUpperCautionThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM3_BE_NIC0"
       },
       "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/BRB_R_*_TEMP_C": {
         "originOfCondition": "/xyz/openbmc_project/inventory/system/board/BRB_R",
@@ -1103,95 +1103,95 @@
         "description": "BRB_L ReadingAboveUpperCriticalThreshold",
         "redfishMapping": "/redfish/v1/Chassis/BRB_L"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/NIC0_*_C": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_0",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/FE_NIC0_*_C": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/FE_NIC0",
         "afid": 12318,
-        "description": "OCP_NIC_0 ReadingAboveUpperCriticalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_0"
+        "description": "FE_NIC0 ReadingAboveUpperCriticalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/FE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/NIC1_*_C": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_1",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/EAM0_BE_NIC0_*_C": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM0_BE_NIC0",
         "afid": 12315,
-        "description": "OCP_NIC_1 ReadingAboveUpperCriticalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_1"
+        "description": "EAM0_BE_NIC0 ReadingAboveUpperCriticalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM0_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/NIC3_*_C": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_3",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/EAM1_BE_NIC0_*_C": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM1_BE_NIC0",
         "afid": 12315,
-        "description": "OCP_NIC_3 ReadingAboveUpperCriticalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_3"
+        "description": "EAM1_BE_NIC0 ReadingAboveUpperCriticalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM1_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/NIC5_*_C": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_5",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/EAM2_BE_NIC0_*_C": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM2_BE_NIC0",
         "afid": 12315,
-        "description": "OCP_NIC_5 ReadingAboveUpperCriticalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_5"
+        "description": "EAM2_BE_NIC0 ReadingAboveUpperCriticalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM2_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/NIC7_*_C": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_7",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/EAM3_BE_NIC0_*_C": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM3_BE_NIC0",
         "afid": 12315,
-        "description": "OCP_NIC_7 ReadingAboveUpperCriticalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_7"
+        "description": "EAM3_BE_NIC0 ReadingAboveUpperCriticalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM3_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/NIC0_*_PWR_W": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_0",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/FE_NIC0_*_PWR_W": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/FE_NIC0",
         "afid": 12317,
-        "description": "OCP_NIC_0 ReadingAboveUpperCriticalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_0"
+        "description": "FE_NIC0 ReadingAboveUpperCriticalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/FE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/NIC0_*_VOLT_V": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_0",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/FE_NIC0_*_VOLT_V": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/FE_NIC0",
         "afid": 12319,
-        "description": "OCP_NIC_0 ReadingAboveUpperCriticalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_0"
+        "description": "FE_NIC0 ReadingAboveUpperCriticalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/FE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/NIC1_*_PWR_W": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_1",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/EAM0_BE_NIC0_*_PWR_W": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM0_BE_NIC0",
         "afid": 12314,
-        "description": "OCP_NIC_1 ReadingAboveUpperCriticalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_1"
+        "description": "EAM0_BE_NIC0 ReadingAboveUpperCriticalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM0_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/NIC1_*_VOLT_V": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_1",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/EAM0_BE_NIC0_*_VOLT_V": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM0_BE_NIC0",
         "afid": 12316,
-        "description": "OCP_NIC_1 ReadingAboveUpperCriticalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_1"
+        "description": "EAM0_BE_NIC0 ReadingAboveUpperCriticalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM0_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/NIC3_*_PWR_W": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_3",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/EAM1_BE_NIC0_*_PWR_W": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM1_BE_NIC0",
         "afid": 12314,
-        "description": "OCP_NIC_3 ReadingAboveUpperCriticalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_3"
+        "description": "EAM1_BE_NIC0 ReadingAboveUpperCriticalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM1_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/NIC3_*_VOLT_V": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_3",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/EAM1_BE_NIC0_*_VOLT_V": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM1_BE_NIC0",
         "afid": 12316,
-        "description": "OCP_NIC_3 ReadingAboveUpperCriticalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_3"
+        "description": "EAM1_BE_NIC0 ReadingAboveUpperCriticalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM1_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/NIC5_*_PWR_W": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_5",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/EAM2_BE_NIC0_*_PWR_W": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM2_BE_NIC0",
         "afid": 12314,
-        "description": "OCP_NIC_5 ReadingAboveUpperCriticalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_5"
+        "description": "EAM2_BE_NIC0 ReadingAboveUpperCriticalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM2_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/NIC5_*_VOLT_V": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_5",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/EAM2_BE_NIC0_*_VOLT_V": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM2_BE_NIC0",
         "afid": 12316,
-        "description": "OCP_NIC_5 ReadingAboveUpperCriticalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_5"
+        "description": "EAM2_BE_NIC0 ReadingAboveUpperCriticalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM2_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/NIC7_*_PWR_W": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_7",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/EAM3_BE_NIC0_*_PWR_W": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM3_BE_NIC0",
         "afid": 12314,
-        "description": "OCP_NIC_7 ReadingAboveUpperCriticalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_7"
+        "description": "EAM3_BE_NIC0 ReadingAboveUpperCriticalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM3_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/NIC7_*_VOLT_V": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_7",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/EAM3_BE_NIC0_*_VOLT_V": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM3_BE_NIC0",
         "afid": 12316,
-        "description": "OCP_NIC_7 ReadingAboveUpperCriticalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_7"
+        "description": "EAM3_BE_NIC0 ReadingAboveUpperCriticalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM3_BE_NIC0"
       },
       "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/BRB_R_*_TEMP_C": {
         "originOfCondition": "/xyz/openbmc_project/inventory/system/board/BRB_R",
@@ -1303,95 +1303,95 @@
         "description": "BRB_L ReadingAboveUpperFatalThreshold",
         "redfishMapping": "/redfish/v1/Chassis/BRB_L"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/NIC0_*_C": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_0",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/FE_NIC0_*_C": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/FE_NIC0",
         "afid": 12324,
-        "description": "OCP_NIC_0 ReadingAboveUpperFatalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_0"
+        "description": "FE_NIC0 ReadingAboveUpperFatalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/FE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/NIC1_*_C": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_1",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/EAM0_BE_NIC0_*_C": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM0_BE_NIC0",
         "afid": 12321,
-        "description": "OCP_NIC_1 ReadingAboveUpperFatalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_1"
+        "description": "EAM0_BE_NIC0 ReadingAboveUpperFatalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM0_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/NIC3_*_C": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_3",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/EAM1_BE_NIC0_*_C": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM1_BE_NIC0",
         "afid": 12321,
-        "description": "OCP_NIC_3 ReadingAboveUpperFatalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_3"
+        "description": "EAM1_BE_NIC0 ReadingAboveUpperFatalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM1_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/NIC5_*_C": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_5",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/EAM2_BE_NIC0_*_C": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM2_BE_NIC0",
         "afid": 12321,
-        "description": "OCP_NIC_5 ReadingAboveUpperFatalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_5"
+        "description": "EAM2_BE_NIC0 ReadingAboveUpperFatalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM2_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/NIC7_*_C": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_7",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/EAM3_BE_NIC0_*_C": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM3_BE_NIC0",
         "afid": 12321,
-        "description": "OCP_NIC_7 ReadingAboveUpperFatalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_7"
+        "description": "EAM3_BE_NIC0 ReadingAboveUpperFatalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM3_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/NIC0_*_PWR_W": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_0",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/FE_NIC0_*_PWR_W": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/FE_NIC0",
         "afid": 12323,
-        "description": "OCP_NIC_0 ReadingAboveUpperFatalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_0"
+        "description": "FE_NIC0 ReadingAboveUpperFatalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/FE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/NIC0_*_VOLT_V": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_0",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/FE_NIC0_*_VOLT_V": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/FE_NIC0",
         "afid": 12325,
-        "description": "OCP_NIC_0 ReadingAboveUpperFatalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_0"
+        "description": "FE_NIC0 ReadingAboveUpperFatalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/FE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/NIC1_*_PWR_W": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_1",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/EAM0_BE_NIC0_*_PWR_W": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM0_BE_NIC0",
         "afid": 12320,
-        "description": "OCP_NIC_1 ReadingAboveUpperFatalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_1"
+        "description": "EAM0_BE_NIC0 ReadingAboveUpperFatalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM0_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/NIC1_*_VOLT_V": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_1",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/EAM0_BE_NIC0_*_VOLT_V": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM0_BE_NIC0",
         "afid": 12322,
-        "description": "OCP_NIC_1 ReadingAboveUpperFatalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_1"
+        "description": "EAM0_BE_NIC0 ReadingAboveUpperFatalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM0_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/NIC3_*_PWR_W": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_3",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/EAM1_BE_NIC0_*_PWR_W": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM1_BE_NIC0",
         "afid": 12320,
-        "description": "OCP_NIC_3 ReadingAboveUpperFatalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_3"
+        "description": "EAM1_BE_NIC0 ReadingAboveUpperFatalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM1_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/NIC3_*_VOLT_V": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_3",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/EAM1_BE_NIC0_*_VOLT_V": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM1_BE_NIC0",
         "afid": 12322,
-        "description": "OCP_NIC_3 ReadingAboveUpperFatalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_3"
+        "description": "EAM1_BE_NIC0 ReadingAboveUpperFatalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM1_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/NIC5_*_PWR_W": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_5",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/EAM2_BE_NIC0_*_PWR_W": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM2_BE_NIC0",
         "afid": 12320,
-        "description": "OCP_NIC_5 ReadingAboveUpperFatalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_5"
+        "description": "EAM2_BE_NIC0 ReadingAboveUpperFatalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM2_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/NIC5_*_VOLT_V": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_5",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/EAM2_BE_NIC0_*_VOLT_V": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM2_BE_NIC0",
         "afid": 12322,
-        "description": "OCP_NIC_5 ReadingAboveUpperFatalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_5"
+        "description": "EAM2_BE_NIC0 ReadingAboveUpperFatalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM2_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/NIC7_*_PWR_W": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_7",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/EAM3_BE_NIC0_*_PWR_W": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM3_BE_NIC0",
         "afid": 12320,
-        "description": "OCP_NIC_7 ReadingAboveUpperFatalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_7"
+        "description": "EAM3_BE_NIC0 ReadingAboveUpperFatalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM3_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/NIC7_*_VOLT_V": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_7",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/EAM3_BE_NIC0_*_VOLT_V": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM3_BE_NIC0",
         "afid": 12322,
-        "description": "OCP_NIC_7 ReadingAboveUpperFatalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_7"
+        "description": "EAM3_BE_NIC0 ReadingAboveUpperFatalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM3_BE_NIC0"
       },
       "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/BRB_R_*_TEMP_C": {
         "originOfCondition": "/xyz/openbmc_project/inventory/system/board/BRB_R",
@@ -1503,95 +1503,95 @@
         "description": "BRB_L ReadingAboveUpperFatalThreshold",
         "redfishMapping": "/redfish/v1/Chassis/BRB_L"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/NIC0_*_C": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_0",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/FE_NIC0_*_C": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/FE_NIC0",
         "afid": 12324,
-        "description": "OCP_NIC_0 ReadingAboveUpperFatalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_0"
+        "description": "FE_NIC0 ReadingAboveUpperFatalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/FE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/NIC1_*_C": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_1",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/EAM0_BE_NIC0_*_C": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM0_BE_NIC0",
         "afid": 12321,
-        "description": "OCP_NIC_1 ReadingAboveUpperFatalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_1"
+        "description": "EAM0_BE_NIC0 ReadingAboveUpperFatalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM0_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/NIC3_*_C": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_3",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/EAM1_BE_NIC0_*_C": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM1_BE_NIC0",
         "afid": 12321,
-        "description": "OCP_NIC_3 ReadingAboveUpperFatalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_3"
+        "description": "EAM1_BE_NIC0 ReadingAboveUpperFatalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM1_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/NIC5_*_C": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_5",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/EAM2_BE_NIC0_*_C": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM2_BE_NIC0",
         "afid": 12321,
-        "description": "OCP_NIC_5 ReadingAboveUpperFatalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_5"
+        "description": "EAM2_BE_NIC0 ReadingAboveUpperFatalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM2_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/NIC7_*_C": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_7",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/EAM3_BE_NIC0_*_C": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM3_BE_NIC0",
         "afid": 12321,
-        "description": "OCP_NIC_7 ReadingAboveUpperFatalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_7"
+        "description": "EAM3_BE_NIC0 ReadingAboveUpperFatalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM3_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/NIC0_*_PWR_W": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_0",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/FE_NIC0_*_PWR_W": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/FE_NIC0",
         "afid": 12323,
-        "description": "OCP_NIC_0 ReadingAboveUpperFatalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_0"
+        "description": "FE_NIC0 ReadingAboveUpperFatalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/FE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/NIC0_*_VOLT_V": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_0",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/FE_NIC0_*_VOLT_V": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/FE_NIC0",
         "afid": 12325,
-        "description": "OCP_NIC_0 ReadingAboveUpperFatalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_0"
+        "description": "FE_NIC0 ReadingAboveUpperFatalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/FE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/NIC1_*_PWR_W": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_1",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/EAM0_BE_NIC0_*_PWR_W": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM0_BE_NIC0",
         "afid": 12320,
-        "description": "OCP_NIC_1 ReadingAboveUpperFatalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_1"
+        "description": "EAM0_BE_NIC0 ReadingAboveUpperFatalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM0_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/NIC1_*_VOLT_V": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_1",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/EAM0_BE_NIC0_*_VOLT_V": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM0_BE_NIC0",
         "afid": 12322,
-        "description": "OCP_NIC_1 ReadingAboveUpperFatalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_1"
+        "description": "EAM0_BE_NIC0 ReadingAboveUpperFatalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM0_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/NIC3_*_PWR_W": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_3",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/EAM1_BE_NIC0_*_PWR_W": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM1_BE_NIC0",
         "afid": 12320,
-        "description": "OCP_NIC_3 ReadingAboveUpperFatalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_3"
+        "description": "EAM1_BE_NIC0 ReadingAboveUpperFatalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM1_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/NIC3_*_VOLT_V": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_3",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/EAM1_BE_NIC0_*_VOLT_V": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM1_BE_NIC0",
         "afid": 12322,
-        "description": "OCP_NIC_3 ReadingAboveUpperFatalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_3"
+        "description": "EAM1_BE_NIC0 ReadingAboveUpperFatalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM1_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/NIC5_*_PWR_W": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_5",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/EAM2_BE_NIC0_*_PWR_W": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM2_BE_NIC0",
         "afid": 12320,
-        "description": "OCP_NIC_5 ReadingAboveUpperFatalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_5"
+        "description": "EAM2_BE_NIC0 ReadingAboveUpperFatalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM2_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/NIC5_*_VOLT_V": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_5",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/EAM2_BE_NIC0_*_VOLT_V": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM2_BE_NIC0",
         "afid": 12322,
-        "description": "OCP_NIC_5 ReadingAboveUpperFatalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_5"
+        "description": "EAM2_BE_NIC0 ReadingAboveUpperFatalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM2_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/NIC7_*_PWR_W": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_7",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/EAM3_BE_NIC0_*_PWR_W": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM3_BE_NIC0",
         "afid": 12320,
-        "description": "OCP_NIC_7 ReadingAboveUpperFatalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_7"
+        "description": "EAM3_BE_NIC0 ReadingAboveUpperFatalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM3_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/NIC7_*_VOLT_V": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_7",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/EAM3_BE_NIC0_*_VOLT_V": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM3_BE_NIC0",
         "afid": 12322,
-        "description": "OCP_NIC_7 ReadingAboveUpperFatalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_7"
+        "description": "EAM3_BE_NIC0 ReadingAboveUpperFatalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM3_BE_NIC0"
       },
       "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/BRB_R_*_TEMP_C": {
         "originOfCondition": "/xyz/openbmc_project/inventory/system/board/BRB_R",
@@ -1703,95 +1703,95 @@
         "description": "BRB_L ReadingBelowLowerCautionThreshold",
         "redfishMapping": "/redfish/v1/Chassis/BRB_L"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/NIC0_*_C": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_0",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/FE_NIC0_*_C": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/FE_NIC0",
         "afid": 12330,
-        "description": "OCP_NIC_0 ReadingBelowLowerCautionThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_0"
+        "description": "FE_NIC0 ReadingBelowLowerCautionThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/FE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/NIC1_*_C": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_1",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/EAM0_BE_NIC0_*_C": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM0_BE_NIC0",
         "afid": 12327,
-        "description": "OCP_NIC_1 ReadingBelowLowerCautionThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_1"
+        "description": "EAM0_BE_NIC0 ReadingBelowLowerCautionThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM0_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/NIC3_*_C": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_3",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/EAM1_BE_NIC0_*_C": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM1_BE_NIC0",
         "afid": 12327,
-        "description": "OCP_NIC_3 ReadingBelowLowerCautionThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_3"
+        "description": "EAM1_BE_NIC0 ReadingBelowLowerCautionThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM1_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/NIC5_*_C": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_5",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/EAM2_BE_NIC0_*_C": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM2_BE_NIC0",
         "afid": 12327,
-        "description": "OCP_NIC_5 ReadingBelowLowerCautionThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_5"
+        "description": "EAM2_BE_NIC0 ReadingBelowLowerCautionThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM2_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/NIC7_*_C": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_7",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/EAM3_BE_NIC0_*_C": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM3_BE_NIC0",
         "afid": 12327,
-        "description": "OCP_NIC_7 ReadingBelowLowerCautionThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_7"
+        "description": "EAM3_BE_NIC0 ReadingBelowLowerCautionThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM3_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/NIC0_*_PWR_W": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_0",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/FE_NIC0_*_PWR_W": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/FE_NIC0",
         "afid": 12329,
-        "description": "OCP_NIC_0 ReadingBelowLowerCautionThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_0"
+        "description": "FE_NIC0 ReadingBelowLowerCautionThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/FE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/NIC0_*_VOLT_V": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_0",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/FE_NIC0_*_VOLT_V": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/FE_NIC0",
         "afid": 12331,
-        "description": "OCP_NIC_0 ReadingBelowLowerCautionThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_0"
+        "description": "FE_NIC0 ReadingBelowLowerCautionThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/FE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/NIC1_*_PWR_W": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_1",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/EAM0_BE_NIC0_*_PWR_W": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM0_BE_NIC0",
         "afid": 12326,
-        "description": "OCP_NIC_1 ReadingBelowLowerCautionThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_1"
+        "description": "EAM0_BE_NIC0 ReadingBelowLowerCautionThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM0_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/NIC1_*_VOLT_V": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_1",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/EAM0_BE_NIC0_*_VOLT_V": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM0_BE_NIC0",
         "afid": 12328,
-        "description": "OCP_NIC_1 ReadingBelowLowerCautionThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_1"
+        "description": "EAM0_BE_NIC0 ReadingBelowLowerCautionThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM0_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/NIC3_*_PWR_W": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_3",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/EAM1_BE_NIC0_*_PWR_W": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM1_BE_NIC0",
         "afid": 12326,
-        "description": "OCP_NIC_3 ReadingBelowLowerCautionThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_3"
+        "description": "EAM1_BE_NIC0 ReadingBelowLowerCautionThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM1_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/NIC3_*_VOLT_V": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_3",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/EAM1_BE_NIC0_*_VOLT_V": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM1_BE_NIC0",
         "afid": 12328,
-        "description": "OCP_NIC_3 ReadingBelowLowerCautionThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_3"
+        "description": "EAM1_BE_NIC0 ReadingBelowLowerCautionThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM1_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/NIC5_*_PWR_W": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_5",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/EAM2_BE_NIC0_*_PWR_W": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM2_BE_NIC0",
         "afid": 12326,
-        "description": "OCP_NIC_5 ReadingBelowLowerCautionThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_5"
+        "description": "EAM2_BE_NIC0 ReadingBelowLowerCautionThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM2_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/NIC5_*_VOLT_V": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_5",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/EAM2_BE_NIC0_*_VOLT_V": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM2_BE_NIC0",
         "afid": 12328,
-        "description": "OCP_NIC_5 ReadingBelowLowerCautionThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_5"
+        "description": "EAM2_BE_NIC0 ReadingBelowLowerCautionThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM2_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/NIC7_*_PWR_W": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_7",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/EAM3_BE_NIC0_*_PWR_W": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM3_BE_NIC0",
         "afid": 12326,
-        "description": "OCP_NIC_7 ReadingBelowLowerCautionThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_7"
+        "description": "EAM3_BE_NIC0 ReadingBelowLowerCautionThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM3_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/NIC7_*_VOLT_V": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_7",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/EAM3_BE_NIC0_*_VOLT_V": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM3_BE_NIC0",
         "afid": 12328,
-        "description": "OCP_NIC_7 ReadingBelowLowerCautionThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_7"
+        "description": "EAM3_BE_NIC0 ReadingBelowLowerCautionThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM3_BE_NIC0"
       },
       "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/BRB_R_*_TEMP_C": {
         "originOfCondition": "/xyz/openbmc_project/inventory/system/board/BRB_R",
@@ -1903,95 +1903,95 @@
         "description": "BRB_L ReadingBelowLowerCautionThreshold",
         "redfishMapping": "/redfish/v1/Chassis/BRB_L"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/NIC0_*_C": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_0",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/FE_NIC0_*_C": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/FE_NIC0",
         "afid": 12330,
-        "description": "OCP_NIC_0 ReadingBelowLowerCautionThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_0"
+        "description": "FE_NIC0 ReadingBelowLowerCautionThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/FE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/NIC1_*_C": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_1",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/EAM0_BE_NIC0_*_C": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM0_BE_NIC0",
         "afid": 12327,
-        "description": "OCP_NIC_1 ReadingBelowLowerCautionThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_1"
+        "description": "EAM0_BE_NIC0 ReadingBelowLowerCautionThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM0_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/NIC3_*_C": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_3",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/EAM1_BE_NIC0_*_C": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM1_BE_NIC0",
         "afid": 12327,
-        "description": "OCP_NIC_3 ReadingBelowLowerCautionThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_3"
+        "description": "EAM1_BE_NIC0 ReadingBelowLowerCautionThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM1_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/NIC5_*_C": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_5",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/EAM2_BE_NIC0_*_C": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM2_BE_NIC0",
         "afid": 12327,
-        "description": "OCP_NIC_5 ReadingBelowLowerCautionThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_5"
+        "description": "EAM2_BE_NIC0 ReadingBelowLowerCautionThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM2_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/NIC7_*_C": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_7",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/EAM3_BE_NIC0_*_C": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM3_BE_NIC0",
         "afid": 12327,
-        "description": "OCP_NIC_7 ReadingBelowLowerCautionThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_7"
+        "description": "EAM3_BE_NIC0 ReadingBelowLowerCautionThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM3_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/NIC0_*_PWR_W": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_0",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/FE_NIC0_*_PWR_W": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/FE_NIC0",
         "afid": 12329,
-        "description": "OCP_NIC_0 ReadingBelowLowerCautionThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_0"
+        "description": "FE_NIC0 ReadingBelowLowerCautionThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/FE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/NIC0_*_VOLT_V": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_0",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/FE_NIC0_*_VOLT_V": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/FE_NIC0",
         "afid": 12331,
-        "description": "OCP_NIC_0 ReadingBelowLowerCautionThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_0"
+        "description": "FE_NIC0 ReadingBelowLowerCautionThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/FE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/NIC1_*_PWR_W": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_1",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/EAM0_BE_NIC0_*_PWR_W": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM0_BE_NIC0",
         "afid": 12326,
-        "description": "OCP_NIC_1 ReadingBelowLowerCautionThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_1"
+        "description": "EAM0_BE_NIC0 ReadingBelowLowerCautionThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM0_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/NIC1_*_VOLT_V": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_1",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/EAM0_BE_NIC0_*_VOLT_V": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM0_BE_NIC0",
         "afid": 12328,
-        "description": "OCP_NIC_1 ReadingBelowLowerCautionThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_1"
+        "description": "EAM0_BE_NIC0 ReadingBelowLowerCautionThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM0_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/NIC3_*_PWR_W": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_3",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/EAM1_BE_NIC0_*_PWR_W": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM1_BE_NIC0",
         "afid": 12326,
-        "description": "OCP_NIC_3 ReadingBelowLowerCautionThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_3"
+        "description": "EAM1_BE_NIC0 ReadingBelowLowerCautionThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM1_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/NIC3_*_VOLT_V": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_3",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/EAM1_BE_NIC0_*_VOLT_V": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM1_BE_NIC0",
         "afid": 12328,
-        "description": "OCP_NIC_3 ReadingBelowLowerCautionThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_3"
+        "description": "EAM1_BE_NIC0 ReadingBelowLowerCautionThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM1_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/NIC5_*_PWR_W": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_5",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/EAM2_BE_NIC0_*_PWR_W": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM2_BE_NIC0",
         "afid": 12326,
-        "description": "OCP_NIC_5 ReadingBelowLowerCautionThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_5"
+        "description": "EAM2_BE_NIC0 ReadingBelowLowerCautionThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM2_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/NIC5_*_VOLT_V": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_5",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/EAM2_BE_NIC0_*_VOLT_V": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM2_BE_NIC0",
         "afid": 12328,
-        "description": "OCP_NIC_5 ReadingBelowLowerCautionThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_5"
+        "description": "EAM2_BE_NIC0 ReadingBelowLowerCautionThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM2_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/NIC7_*_PWR_W": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_7",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/EAM3_BE_NIC0_*_PWR_W": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM3_BE_NIC0",
         "afid": 12326,
-        "description": "OCP_NIC_7 ReadingBelowLowerCautionThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_7"
+        "description": "EAM3_BE_NIC0 ReadingBelowLowerCautionThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM3_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/NIC7_*_VOLT_V": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_7",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/EAM3_BE_NIC0_*_VOLT_V": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM3_BE_NIC0",
         "afid": 12328,
-        "description": "OCP_NIC_7 ReadingBelowLowerCautionThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_7"
+        "description": "EAM3_BE_NIC0 ReadingBelowLowerCautionThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM3_BE_NIC0"
       },
       "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/BRB_R_*_TEMP_C": {
         "originOfCondition": "/xyz/openbmc_project/inventory/system/board/BRB_R",
@@ -2103,95 +2103,95 @@
         "description": "BRB_L ReadingBelowLowerCriticalThreshold",
         "redfishMapping": "/redfish/v1/Chassis/BRB_L"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/NIC0_*_C": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_0",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/FE_NIC0_*_C": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/FE_NIC0",
         "afid": 12336,
-        "description": "OCP_NIC_0 ReadingBelowLowerCriticalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_0"
+        "description": "FE_NIC0 ReadingBelowLowerCriticalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/FE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/NIC1_*_C": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_1",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/EAM0_BE_NIC0_*_C": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM0_BE_NIC0",
         "afid": 12333,
-        "description": "OCP_NIC_1 ReadingBelowLowerCriticalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_1"
+        "description": "EAM0_BE_NIC0 ReadingBelowLowerCriticalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM0_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/NIC3_*_C": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_3",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/EAM1_BE_NIC0_*_C": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM1_BE_NIC0",
         "afid": 12333,
-        "description": "OCP_NIC_3 ReadingBelowLowerCriticalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_3"
+        "description": "EAM1_BE_NIC0 ReadingBelowLowerCriticalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM1_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/NIC5_*_C": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_5",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/EAM2_BE_NIC0_*_C": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM2_BE_NIC0",
         "afid": 12333,
-        "description": "OCP_NIC_5 ReadingBelowLowerCriticalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_5"
+        "description": "EAM2_BE_NIC0 ReadingBelowLowerCriticalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM2_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/NIC7_*_C": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_7",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/EAM3_BE_NIC0_*_C": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM3_BE_NIC0",
         "afid": 12333,
-        "description": "OCP_NIC_7 ReadingBelowLowerCriticalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_7"
+        "description": "EAM3_BE_NIC0 ReadingBelowLowerCriticalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM3_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/NIC0_*_PWR_W": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_0",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/FE_NIC0_*_PWR_W": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/FE_NIC0",
         "afid": 12335,
-        "description": "OCP_NIC_0 ReadingBelowLowerCriticalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_0"
+        "description": "FE_NIC0 ReadingBelowLowerCriticalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/FE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/NIC0_*_VOLT_V": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_0",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/FE_NIC0_*_VOLT_V": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/FE_NIC0",
         "afid": 12337,
-        "description": "OCP_NIC_0 ReadingBelowLowerCriticalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_0"
+        "description": "FE_NIC0 ReadingBelowLowerCriticalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/FE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/NIC1_*_PWR_W": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_1",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/EAM0_BE_NIC0_*_PWR_W": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM0_BE_NIC0",
         "afid": 12332,
-        "description": "OCP_NIC_1 ReadingBelowLowerCriticalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_1"
+        "description": "EAM0_BE_NIC0 ReadingBelowLowerCriticalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM0_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/NIC1_*_VOLT_V": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_1",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/EAM0_BE_NIC0_*_VOLT_V": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM0_BE_NIC0",
         "afid": 12334,
-        "description": "OCP_NIC_1 ReadingBelowLowerCriticalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_1"
+        "description": "EAM0_BE_NIC0 ReadingBelowLowerCriticalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM0_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/NIC3_*_PWR_W": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_3",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/EAM1_BE_NIC0_*_PWR_W": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM1_BE_NIC0",
         "afid": 12332,
-        "description": "OCP_NIC_3 ReadingBelowLowerCriticalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_3"
+        "description": "EAM1_BE_NIC0 ReadingBelowLowerCriticalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM1_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/NIC3_*_VOLT_V": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_3",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/EAM1_BE_NIC0_*_VOLT_V": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM1_BE_NIC0",
         "afid": 12334,
-        "description": "OCP_NIC_3 ReadingBelowLowerCriticalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_3"
+        "description": "EAM1_BE_NIC0 ReadingBelowLowerCriticalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM1_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/NIC5_*_PWR_W": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_5",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/EAM2_BE_NIC0_*_PWR_W": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM2_BE_NIC0",
         "afid": 12332,
-        "description": "OCP_NIC_5 ReadingBelowLowerCriticalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_5"
+        "description": "EAM2_BE_NIC0 ReadingBelowLowerCriticalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM2_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/NIC5_*_VOLT_V": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_5",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/EAM2_BE_NIC0_*_VOLT_V": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM2_BE_NIC0",
         "afid": 12334,
-        "description": "OCP_NIC_5 ReadingBelowLowerCriticalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_5"
+        "description": "EAM2_BE_NIC0 ReadingBelowLowerCriticalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM2_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/NIC7_*_PWR_W": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_7",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/EAM3_BE_NIC0_*_PWR_W": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM3_BE_NIC0",
         "afid": 12332,
-        "description": "OCP_NIC_7 ReadingBelowLowerCriticalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_7"
+        "description": "EAM3_BE_NIC0 ReadingBelowLowerCriticalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM3_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/NIC7_*_VOLT_V": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_7",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/EAM3_BE_NIC0_*_VOLT_V": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM3_BE_NIC0",
         "afid": 12334,
-        "description": "OCP_NIC_7 ReadingBelowLowerCriticalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_7"
+        "description": "EAM3_BE_NIC0 ReadingBelowLowerCriticalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM3_BE_NIC0"
       },
       "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/BRB_R_*_TEMP_C": {
         "originOfCondition": "/xyz/openbmc_project/inventory/system/board/BRB_R",
@@ -2303,95 +2303,95 @@
         "description": "BRB_L ReadingBelowLowerFatalThreshold",
         "redfishMapping": "/redfish/v1/Chassis/BRB_L"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/NIC0_*_C": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_0",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/FE_NIC0_*_C": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/FE_NIC0",
         "afid": 12342,
-        "description": "OCP_NIC_0 ReadingBelowLowerFatalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_0"
+        "description": "FE_NIC0 ReadingBelowLowerFatalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/FE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/NIC1_*_C": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_1",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/EAM0_BE_NIC0_*_C": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM0_BE_NIC0",
         "afid": 12339,
-        "description": "OCP_NIC_1 ReadingBelowLowerFatalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_1"
+        "description": "EAM0_BE_NIC0 ReadingBelowLowerFatalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM0_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/NIC3_*_C": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_3",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/EAM1_BE_NIC0_*_C": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM1_BE_NIC0",
         "afid": 12339,
-        "description": "OCP_NIC_3 ReadingBelowLowerFatalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_3"
+        "description": "EAM1_BE_NIC0 ReadingBelowLowerFatalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM1_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/NIC5_*_C": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_5",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/EAM2_BE_NIC0_*_C": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM2_BE_NIC0",
         "afid": 12339,
-        "description": "OCP_NIC_5 ReadingBelowLowerFatalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_5"
+        "description": "EAM2_BE_NIC0 ReadingBelowLowerFatalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM2_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/NIC7_*_C": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_7",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/EAM3_BE_NIC0_*_C": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM3_BE_NIC0",
         "afid": 12339,
-        "description": "OCP_NIC_7 ReadingBelowLowerFatalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_7"
+        "description": "EAM3_BE_NIC0 ReadingBelowLowerFatalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM3_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/NIC0_*_PWR_W": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_0",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/FE_NIC0_*_PWR_W": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/FE_NIC0",
         "afid": 12341,
-        "description": "OCP_NIC_0 ReadingBelowLowerFatalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_0"
+        "description": "FE_NIC0 ReadingBelowLowerFatalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/FE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/NIC0_*_VOLT_V": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_0",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/FE_NIC0_*_VOLT_V": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/FE_NIC0",
         "afid": 12343,
-        "description": "OCP_NIC_0 ReadingBelowLowerFatalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_0"
+        "description": "FE_NIC0 ReadingBelowLowerFatalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/FE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/NIC1_*_PWR_W": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_1",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/EAM0_BE_NIC0_*_PWR_W": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM0_BE_NIC0",
         "afid": 12338,
-        "description": "OCP_NIC_1 ReadingBelowLowerFatalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_1"
+        "description": "EAM0_BE_NIC0 ReadingBelowLowerFatalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM0_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/NIC1_*_VOLT_V": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_1",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/EAM0_BE_NIC0_*_VOLT_V": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM0_BE_NIC0",
         "afid": 12340,
-        "description": "OCP_NIC_1 ReadingBelowLowerFatalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_1"
+        "description": "EAM0_BE_NIC0 ReadingBelowLowerFatalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM0_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/NIC3_*_PWR_W": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_3",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/EAM1_BE_NIC0_*_PWR_W": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM1_BE_NIC0",
         "afid": 12338,
-        "description": "OCP_NIC_3 ReadingBelowLowerFatalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_3"
+        "description": "EAM1_BE_NIC0 ReadingBelowLowerFatalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM1_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/NIC3_*_VOLT_V": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_3",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/EAM1_BE_NIC0_*_VOLT_V": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM1_BE_NIC0",
         "afid": 12340,
-        "description": "OCP_NIC_3 ReadingBelowLowerFatalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_3"
+        "description": "EAM1_BE_NIC0 ReadingBelowLowerFatalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM1_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/NIC5_*_PWR_W": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_5",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/EAM2_BE_NIC0_*_PWR_W": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM2_BE_NIC0",
         "afid": 12338,
-        "description": "OCP_NIC_5 ReadingBelowLowerFatalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_5"
+        "description": "EAM2_BE_NIC0 ReadingBelowLowerFatalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM2_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/NIC5_*_VOLT_V": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_5",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/EAM2_BE_NIC0_*_VOLT_V": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM2_BE_NIC0",
         "afid": 12340,
-        "description": "OCP_NIC_5 ReadingBelowLowerFatalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_5"
+        "description": "EAM2_BE_NIC0 ReadingBelowLowerFatalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM2_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/NIC7_*_PWR_W": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_7",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/EAM3_BE_NIC0_*_PWR_W": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM3_BE_NIC0",
         "afid": 12338,
-        "description": "OCP_NIC_7 ReadingBelowLowerFatalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_7"
+        "description": "EAM3_BE_NIC0 ReadingBelowLowerFatalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM3_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/NIC7_*_VOLT_V": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_7",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/EAM3_BE_NIC0_*_VOLT_V": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM3_BE_NIC0",
         "afid": 12340,
-        "description": "OCP_NIC_7 ReadingBelowLowerFatalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_7"
+        "description": "EAM3_BE_NIC0 ReadingBelowLowerFatalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM3_BE_NIC0"
       },
       "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/BRB_R_*_TEMP_C": {
         "originOfCondition": "/xyz/openbmc_project/inventory/system/board/BRB_R",
@@ -2503,95 +2503,95 @@
         "description": "BRB_L ReadingBelowLowerFatalThreshold",
         "redfishMapping": "/redfish/v1/Chassis/BRB_L"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/NIC0_*_C": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_0",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/FE_NIC0_*_C": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/FE_NIC0",
         "afid": 12342,
-        "description": "OCP_NIC_0 ReadingBelowLowerFatalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_0"
+        "description": "FE_NIC0 ReadingBelowLowerFatalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/FE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/NIC1_*_C": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_1",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/EAM0_BE_NIC0_*_C": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM0_BE_NIC0",
         "afid": 12339,
-        "description": "OCP_NIC_1 ReadingBelowLowerFatalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_1"
+        "description": "EAM0_BE_NIC0 ReadingBelowLowerFatalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM0_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/NIC3_*_C": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_3",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/EAM1_BE_NIC0_*_C": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM1_BE_NIC0",
         "afid": 12339,
-        "description": "OCP_NIC_3 ReadingBelowLowerFatalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_3"
+        "description": "EAM1_BE_NIC0 ReadingBelowLowerFatalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM1_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/NIC5_*_C": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_5",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/EAM2_BE_NIC0_*_C": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM2_BE_NIC0",
         "afid": 12339,
-        "description": "OCP_NIC_5 ReadingBelowLowerFatalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_5"
+        "description": "EAM2_BE_NIC0 ReadingBelowLowerFatalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM2_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/NIC7_*_C": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_7",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/EAM3_BE_NIC0_*_C": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM3_BE_NIC0",
         "afid": 12339,
-        "description": "OCP_NIC_7 ReadingBelowLowerFatalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_7"
+        "description": "EAM3_BE_NIC0 ReadingBelowLowerFatalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM3_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/NIC0_*_PWR_W": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_0",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/FE_NIC0_*_PWR_W": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/FE_NIC0",
         "afid": 12341,
-        "description": "OCP_NIC_0 ReadingBelowLowerFatalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_0"
+        "description": "FE_NIC0 ReadingBelowLowerFatalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/FE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/NIC0_*_VOLT_V": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_0",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/FE_NIC0_*_VOLT_V": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/FE_NIC0",
         "afid": 12343,
-        "description": "OCP_NIC_0 ReadingBelowLowerFatalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_0"
+        "description": "FE_NIC0 ReadingBelowLowerFatalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/FE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/NIC1_*_PWR_W": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_1",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/EAM0_BE_NIC0_*_PWR_W": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM0_BE_NIC0",
         "afid": 12338,
-        "description": "OCP_NIC_1 ReadingBelowLowerFatalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_1"
+        "description": "EAM0_BE_NIC0 ReadingBelowLowerFatalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM0_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/NIC1_*_VOLT_V": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_1",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/EAM0_BE_NIC0_*_VOLT_V": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM0_BE_NIC0",
         "afid": 12340,
-        "description": "OCP_NIC_1 ReadingBelowLowerFatalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_1"
+        "description": "EAM0_BE_NIC0 ReadingBelowLowerFatalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM0_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/NIC3_*_PWR_W": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_3",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/EAM1_BE_NIC0_*_PWR_W": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM1_BE_NIC0",
         "afid": 12338,
-        "description": "OCP_NIC_3 ReadingBelowLowerFatalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_3"
+        "description": "EAM1_BE_NIC0 ReadingBelowLowerFatalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM1_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/NIC3_*_VOLT_V": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_3",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/EAM1_BE_NIC0_*_VOLT_V": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM1_BE_NIC0",
         "afid": 12340,
-        "description": "OCP_NIC_3 ReadingBelowLowerFatalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_3"
+        "description": "EAM1_BE_NIC0 ReadingBelowLowerFatalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM1_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/NIC5_*_PWR_W": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_5",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/EAM2_BE_NIC0_*_PWR_W": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM2_BE_NIC0",
         "afid": 12338,
-        "description": "OCP_NIC_5 ReadingBelowLowerFatalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_5"
+        "description": "EAM2_BE_NIC0 ReadingBelowLowerFatalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM2_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/NIC5_*_VOLT_V": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_5",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/EAM2_BE_NIC0_*_VOLT_V": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM2_BE_NIC0",
         "afid": 12340,
-        "description": "OCP_NIC_5 ReadingBelowLowerFatalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_5"
+        "description": "EAM2_BE_NIC0 ReadingBelowLowerFatalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM2_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/NIC7_*_PWR_W": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_7",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/EAM3_BE_NIC0_*_PWR_W": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM3_BE_NIC0",
         "afid": 12338,
-        "description": "OCP_NIC_7 ReadingBelowLowerFatalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_7"
+        "description": "EAM3_BE_NIC0 ReadingBelowLowerFatalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM3_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/NIC7_*_VOLT_V": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_7",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/EAM3_BE_NIC0_*_VOLT_V": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM3_BE_NIC0",
         "afid": 12340,
-        "description": "OCP_NIC_7 ReadingBelowLowerFatalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_7"
+        "description": "EAM3_BE_NIC0 ReadingBelowLowerFatalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM3_BE_NIC0"
       },
       "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/BRB_R_*_TEMP_C": {
         "originOfCondition": "/xyz/openbmc_project/inventory/system/board/BRB_R",
@@ -2703,95 +2703,95 @@
         "description": "BRB_L ReadingBelowUpperCriticalThreshold",
         "redfishMapping": "/redfish/v1/Chassis/BRB_L"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/NIC0_*_C": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_0",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/FE_NIC0_*_C": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/FE_NIC0",
         "afid": 12348,
-        "description": "OCP_NIC_0 ReadingBelowUpperCriticalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_0"
+        "description": "FE_NIC0 ReadingBelowUpperCriticalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/FE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/NIC1_*_C": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_1",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/EAM0_BE_NIC0_*_C": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM0_BE_NIC0",
         "afid": 12345,
-        "description": "OCP_NIC_1 ReadingBelowUpperCriticalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_1"
+        "description": "EAM0_BE_NIC0 ReadingBelowUpperCriticalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM0_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/NIC3_*_C": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_3",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/EAM1_BE_NIC0_*_C": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM1_BE_NIC0",
         "afid": 12345,
-        "description": "OCP_NIC_3 ReadingBelowUpperCriticalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_3"
+        "description": "EAM1_BE_NIC0 ReadingBelowUpperCriticalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM1_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/NIC5_*_C": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_5",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/EAM2_BE_NIC0_*_C": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM2_BE_NIC0",
         "afid": 12345,
-        "description": "OCP_NIC_5 ReadingBelowUpperCriticalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_5"
+        "description": "EAM2_BE_NIC0 ReadingBelowUpperCriticalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM2_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/NIC7_*_C": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_7",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/EAM3_BE_NIC0_*_C": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM3_BE_NIC0",
         "afid": 12345,
-        "description": "OCP_NIC_7 ReadingBelowUpperCriticalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_7"
+        "description": "EAM3_BE_NIC0 ReadingBelowUpperCriticalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM3_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/NIC0_*_PWR_W": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_0",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/FE_NIC0_*_PWR_W": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/FE_NIC0",
         "afid": 12347,
-        "description": "OCP_NIC_0 ReadingBelowUpperCriticalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_0"
+        "description": "FE_NIC0 ReadingBelowUpperCriticalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/FE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/NIC0_*_VOLT_V": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_0",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/FE_NIC0_*_VOLT_V": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/FE_NIC0",
         "afid": 12349,
-        "description": "OCP_NIC_0 ReadingBelowUpperCriticalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_0"
+        "description": "FE_NIC0 ReadingBelowUpperCriticalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/FE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/NIC1_*_PWR_W": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_1",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/EAM0_BE_NIC0_*_PWR_W": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM0_BE_NIC0",
         "afid": 12344,
-        "description": "OCP_NIC_1 ReadingBelowUpperCriticalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_1"
+        "description": "EAM0_BE_NIC0 ReadingBelowUpperCriticalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM0_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/NIC1_*_VOLT_V": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_1",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/EAM0_BE_NIC0_*_VOLT_V": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM0_BE_NIC0",
         "afid": 12346,
-        "description": "OCP_NIC_1 ReadingBelowUpperCriticalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_1"
+        "description": "EAM0_BE_NIC0 ReadingBelowUpperCriticalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM0_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/NIC3_*_PWR_W": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_3",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/EAM1_BE_NIC0_*_PWR_W": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM1_BE_NIC0",
         "afid": 12344,
-        "description": "OCP_NIC_3 ReadingBelowUpperCriticalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_3"
+        "description": "EAM1_BE_NIC0 ReadingBelowUpperCriticalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM1_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/NIC3_*_VOLT_V": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_3",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/EAM1_BE_NIC0_*_VOLT_V": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM1_BE_NIC0",
         "afid": 12346,
-        "description": "OCP_NIC_3 ReadingBelowUpperCriticalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_3"
+        "description": "EAM1_BE_NIC0 ReadingBelowUpperCriticalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM1_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/NIC5_*_PWR_W": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_5",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/EAM2_BE_NIC0_*_PWR_W": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM2_BE_NIC0",
         "afid": 12344,
-        "description": "OCP_NIC_5 ReadingBelowUpperCriticalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_5"
+        "description": "EAM2_BE_NIC0 ReadingBelowUpperCriticalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM2_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/NIC5_*_VOLT_V": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_5",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/EAM2_BE_NIC0_*_VOLT_V": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM2_BE_NIC0",
         "afid": 12346,
-        "description": "OCP_NIC_5 ReadingBelowUpperCriticalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_5"
+        "description": "EAM2_BE_NIC0 ReadingBelowUpperCriticalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM2_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/NIC7_*_PWR_W": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_7",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/EAM3_BE_NIC0_*_PWR_W": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM3_BE_NIC0",
         "afid": 12344,
-        "description": "OCP_NIC_7 ReadingBelowUpperCriticalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_7"
+        "description": "EAM3_BE_NIC0 ReadingBelowUpperCriticalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM3_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/NIC7_*_VOLT_V": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_7",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/EAM3_BE_NIC0_*_VOLT_V": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM3_BE_NIC0",
         "afid": 12346,
-        "description": "OCP_NIC_7 ReadingBelowUpperCriticalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_7"
+        "description": "EAM3_BE_NIC0 ReadingBelowUpperCriticalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM3_BE_NIC0"
       },
       "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/BRB_R_*_TEMP_C": {
         "originOfCondition": "/xyz/openbmc_project/inventory/system/board/BRB_R",
@@ -2903,95 +2903,95 @@
         "description": "BRB_L ReadingBelowUpperFatalThreshold",
         "redfishMapping": "/redfish/v1/Chassis/BRB_L"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/NIC0_*_C": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_0",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/FE_NIC0_*_C": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/FE_NIC0",
         "afid": 12354,
-        "description": "OCP_NIC_0 ReadingBelowUpperFatalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_0"
+        "description": "FE_NIC0 ReadingBelowUpperFatalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/FE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/NIC1_*_C": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_1",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/EAM0_BE_NIC0_*_C": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM0_BE_NIC0",
         "afid": 12351,
-        "description": "OCP_NIC_1 ReadingBelowUpperFatalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_1"
+        "description": "EAM0_BE_NIC0 ReadingBelowUpperFatalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM0_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/NIC3_*_C": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_3",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/EAM1_BE_NIC0_*_C": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM1_BE_NIC0",
         "afid": 12351,
-        "description": "OCP_NIC_3 ReadingBelowUpperFatalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_3"
+        "description": "EAM1_BE_NIC0 ReadingBelowUpperFatalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM1_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/NIC5_*_C": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_5",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/EAM2_BE_NIC0_*_C": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM2_BE_NIC0",
         "afid": 12351,
-        "description": "OCP_NIC_5 ReadingBelowUpperFatalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_5"
+        "description": "EAM2_BE_NIC0 ReadingBelowUpperFatalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM2_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/NIC7_*_C": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_7",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/EAM3_BE_NIC0_*_C": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM3_BE_NIC0",
         "afid": 12351,
-        "description": "OCP_NIC_7 ReadingBelowUpperFatalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_7"
+        "description": "EAM3_BE_NIC0 ReadingBelowUpperFatalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM3_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/NIC0_*_PWR_W": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_0",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/FE_NIC0_*_PWR_W": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/FE_NIC0",
         "afid": 12353,
-        "description": "OCP_NIC_0 ReadingBelowUpperFatalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_0"
+        "description": "FE_NIC0 ReadingBelowUpperFatalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/FE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/NIC0_*_VOLT_V": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_0",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/FE_NIC0_*_VOLT_V": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/FE_NIC0",
         "afid": 12355,
-        "description": "OCP_NIC_0 ReadingBelowUpperFatalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_0"
+        "description": "FE_NIC0 ReadingBelowUpperFatalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/FE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/NIC1_*_PWR_W": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_1",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/EAM0_BE_NIC0_*_PWR_W": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM0_BE_NIC0",
         "afid": 12350,
-        "description": "OCP_NIC_1 ReadingBelowUpperFatalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_1"
+        "description": "EAM0_BE_NIC0 ReadingBelowUpperFatalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM0_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/NIC1_*_VOLT_V": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_1",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/EAM0_BE_NIC0_*_VOLT_V": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM0_BE_NIC0",
         "afid": 12352,
-        "description": "OCP_NIC_1 ReadingBelowUpperFatalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_1"
+        "description": "EAM0_BE_NIC0 ReadingBelowUpperFatalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM0_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/NIC3_*_PWR_W": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_3",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/EAM1_BE_NIC0_*_PWR_W": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM1_BE_NIC0",
         "afid": 12350,
-        "description": "OCP_NIC_3 ReadingBelowUpperFatalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_3"
+        "description": "EAM1_BE_NIC0 ReadingBelowUpperFatalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM1_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/NIC3_*_VOLT_V": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_3",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/EAM1_BE_NIC0_*_VOLT_V": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM1_BE_NIC0",
         "afid": 12352,
-        "description": "OCP_NIC_3 ReadingBelowUpperFatalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_3"
+        "description": "EAM1_BE_NIC0 ReadingBelowUpperFatalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM1_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/NIC5_*_PWR_W": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_5",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/EAM2_BE_NIC0_*_PWR_W": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM2_BE_NIC0",
         "afid": 12350,
-        "description": "OCP_NIC_5 ReadingBelowUpperFatalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_5"
+        "description": "EAM2_BE_NIC0 ReadingBelowUpperFatalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM2_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/NIC5_*_VOLT_V": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_5",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/EAM2_BE_NIC0_*_VOLT_V": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM2_BE_NIC0",
         "afid": 12352,
-        "description": "OCP_NIC_5 ReadingBelowUpperFatalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_5"
+        "description": "EAM2_BE_NIC0 ReadingBelowUpperFatalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM2_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/NIC7_*_PWR_W": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_7",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/EAM3_BE_NIC0_*_PWR_W": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM3_BE_NIC0",
         "afid": 12350,
-        "description": "OCP_NIC_7 ReadingBelowUpperFatalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_7"
+        "description": "EAM3_BE_NIC0 ReadingBelowUpperFatalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM3_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/NIC7_*_VOLT_V": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_7",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/EAM3_BE_NIC0_*_VOLT_V": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM3_BE_NIC0",
         "afid": 12352,
-        "description": "OCP_NIC_7 ReadingBelowUpperFatalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_7"
+        "description": "EAM3_BE_NIC0 ReadingBelowUpperFatalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM3_BE_NIC0"
       },
       "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/BRB_R_*_TEMP_C": {
         "originOfCondition": "/xyz/openbmc_project/inventory/system/board/BRB_R",
@@ -3103,95 +3103,95 @@
         "description": "BRB_L ReadingBelowUpperFatalThreshold",
         "redfishMapping": "/redfish/v1/Chassis/BRB_L"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/NIC0_*_C": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_0",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/FE_NIC0_*_C": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/FE_NIC0",
         "afid": 12354,
-        "description": "OCP_NIC_0 ReadingBelowUpperFatalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_0"
+        "description": "FE_NIC0 ReadingBelowUpperFatalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/FE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/NIC1_*_C": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_1",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/EAM0_BE_NIC0_*_C": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM0_BE_NIC0",
         "afid": 12351,
-        "description": "OCP_NIC_1 ReadingBelowUpperFatalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_1"
+        "description": "EAM0_BE_NIC0 ReadingBelowUpperFatalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM0_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/NIC3_*_C": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_3",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/EAM1_BE_NIC0_*_C": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM1_BE_NIC0",
         "afid": 12351,
-        "description": "OCP_NIC_3 ReadingBelowUpperFatalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_3"
+        "description": "EAM1_BE_NIC0 ReadingBelowUpperFatalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM1_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/NIC5_*_C": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_5",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/EAM2_BE_NIC0_*_C": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM2_BE_NIC0",
         "afid": 12351,
-        "description": "OCP_NIC_5 ReadingBelowUpperFatalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_5"
+        "description": "EAM2_BE_NIC0 ReadingBelowUpperFatalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM2_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/NIC7_*_C": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_7",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/EAM3_BE_NIC0_*_C": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM3_BE_NIC0",
         "afid": 12351,
-        "description": "OCP_NIC_7 ReadingBelowUpperFatalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_7"
+        "description": "EAM3_BE_NIC0 ReadingBelowUpperFatalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM3_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/NIC0_*_PWR_W": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_0",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/FE_NIC0_*_PWR_W": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/FE_NIC0",
         "afid": 12353,
-        "description": "OCP_NIC_0 ReadingBelowUpperFatalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_0"
+        "description": "FE_NIC0 ReadingBelowUpperFatalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/FE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/NIC0_*_VOLT_V": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_0",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/FE_NIC0_*_VOLT_V": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/FE_NIC0",
         "afid": 12355,
-        "description": "OCP_NIC_0 ReadingBelowUpperFatalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_0"
+        "description": "FE_NIC0 ReadingBelowUpperFatalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/FE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/NIC1_*_PWR_W": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_1",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/EAM0_BE_NIC0_*_PWR_W": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM0_BE_NIC0",
         "afid": 12350,
-        "description": "OCP_NIC_1 ReadingBelowUpperFatalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_1"
+        "description": "EAM0_BE_NIC0 ReadingBelowUpperFatalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM0_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/NIC1_*_VOLT_V": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_1",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/EAM0_BE_NIC0_*_VOLT_V": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM0_BE_NIC0",
         "afid": 12352,
-        "description": "OCP_NIC_1 ReadingBelowUpperFatalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_1"
+        "description": "EAM0_BE_NIC0 ReadingBelowUpperFatalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM0_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/NIC3_*_PWR_W": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_3",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/EAM1_BE_NIC0_*_PWR_W": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM1_BE_NIC0",
         "afid": 12350,
-        "description": "OCP_NIC_3 ReadingBelowUpperFatalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_3"
+        "description": "EAM1_BE_NIC0 ReadingBelowUpperFatalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM1_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/NIC3_*_VOLT_V": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_3",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/EAM1_BE_NIC0_*_VOLT_V": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM1_BE_NIC0",
         "afid": 12352,
-        "description": "OCP_NIC_3 ReadingBelowUpperFatalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_3"
+        "description": "EAM1_BE_NIC0 ReadingBelowUpperFatalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM1_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/NIC5_*_PWR_W": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_5",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/EAM2_BE_NIC0_*_PWR_W": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM2_BE_NIC0",
         "afid": 12350,
-        "description": "OCP_NIC_5 ReadingBelowUpperFatalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_5"
+        "description": "EAM2_BE_NIC0 ReadingBelowUpperFatalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM2_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/NIC5_*_VOLT_V": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_5",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/EAM2_BE_NIC0_*_VOLT_V": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM2_BE_NIC0",
         "afid": 12352,
-        "description": "OCP_NIC_5 ReadingBelowUpperFatalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_5"
+        "description": "EAM2_BE_NIC0 ReadingBelowUpperFatalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM2_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/NIC7_*_PWR_W": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_7",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/power/EAM3_BE_NIC0_*_PWR_W": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM3_BE_NIC0",
         "afid": 12350,
-        "description": "OCP_NIC_7 ReadingBelowUpperFatalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_7"
+        "description": "EAM3_BE_NIC0 ReadingBelowUpperFatalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM3_BE_NIC0"
       },
-      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/NIC7_*_VOLT_V": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_7",
+      "SENSOR_NAME=/xyz/openbmc_project/sensors/voltage/EAM3_BE_NIC0_*_VOLT_V": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM3_BE_NIC0",
         "afid": 12352,
-        "description": "OCP_NIC_7 ReadingBelowUpperFatalThreshold",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_7"
+        "description": "EAM3_BE_NIC0 ReadingBelowUpperFatalThreshold",
+        "redfishMapping": "/redfish/v1/Chassis/EAM3_BE_NIC0"
       },
       "SENSOR_NAME=/xyz/openbmc_project/sensors/temperature/BRB_R_*_TEMP_C": {
         "originOfCondition": "/xyz/openbmc_project/inventory/system/board/BRB_R",
@@ -3285,35 +3285,35 @@
         "description": "MB ActivateFailed",
         "redfishMapping": "/redfish/v1/Chassis/MB"
       },
-      "TARGET_NAME=OCP_NIC_0": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_0",
+      "TARGET_NAME=FE_NIC0": {
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/FE_NIC0",
         "afid": 12295,
-        "description": "OCP_NIC_0 ActivateFailed",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_0"
+        "description": "FE_NIC0 ActivateFailed",
+        "redfishMapping": "/redfish/v1/Chassis/FE_NIC0"
       },
       "TARGET_NAME=/xyz/openbmc_project/software/PLDM_Device_Firmware_Device_9_*": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_1",
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM0_BE_NIC0",
         "afid": 12294,
-        "description": "OCP_NIC_1 ActivateFailed",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_1"
+        "description": "EAM0_BE_NIC0 ActivateFailed",
+        "redfishMapping": "/redfish/v1/Chassis/EAM0_BE_NIC0"
       },
       "TARGET_NAME=/xyz/openbmc_project/software/PLDM_Device_Firmware_Device_11_*": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_3",
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM1_BE_NIC0",
         "afid": 12294,
-        "description": "OCP_NIC_3 ActivateFailed",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_3"
+        "description": "EAM1_BE_NIC0 ActivateFailed",
+        "redfishMapping": "/redfish/v1/Chassis/EAM1_BE_NIC0"
       },
       "TARGET_NAME=/xyz/openbmc_project/software/PLDM_Device_Firmware_Device_13_*": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_5",
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM2_BE_NIC0",
         "afid": 12294,
-        "description": "OCP_NIC_5 ActivateFailed",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_5"
+        "description": "EAM2_BE_NIC0 ActivateFailed",
+        "redfishMapping": "/redfish/v1/Chassis/EAM2_BE_NIC0"
       },
       "TARGET_NAME=/xyz/openbmc_project/software/PLDM_Device_Firmware_Device_15_*": {
-        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/OCP_NIC_7",
+        "originOfCondition": "/xyz/openbmc_project/inventory/system/board/EAM3_BE_NIC0",
         "afid": 12294,
-        "description": "OCP_NIC_7 ActivateFailed",
-        "redfishMapping": "/redfish/v1/Chassis/OCP_NIC_7"
+        "description": "EAM3_BE_NIC0 ActivateFailed",
+        "redfishMapping": "/redfish/v1/Chassis/EAM3_BE_NIC0"
       }
     },
     "com.meta.IPMI.UnifiedSEL.UnifiedSELEvent": {

@@ -1,0 +1,350 @@
+From ea7156cdb30af4bf27b588f7198d59ab737bba03 Mon Sep 17 00:00:00 2001
+From: Andy Chung <Andy.Chung@amd.com>
+Date: Tue, 15 Dec 2026 11:22:50 +0800
+Subject: [PATCH] configurations: anacapa: align FSC inputs with NIC sensor
+ names
+
+Use the FE and per-EAM BE sensor names in PID and stepwise inputs
+so the fan controllers can resolve the renamed temperature sensors.
+Keep the existing fan curves and tuning parameters.
+
+Gerrit: https://gerrit.openbmc.org/c/openbmc/entity-manager/+/98301
+
+Signed-off-by: Andy Chung <Andy.Chung@amd.com>
+---
+ ...s_socvr_rns_pvdd33vr_inf_pvdd18vr_inf.json | 36 +++++++++----------
+ ...s_socvr_mps_pvdd33vr_mps_pvdd18vr_mps.json | 36 +++++++++----------
+ ...s_socvr_rns_pvdd33vr_inf_pvdd18vr_inf.json | 36 +++++++++----------
+ .../meta/anacapa/anacapa_mb_evt2.json         | 36 +++++++++----------
+ 4 files changed, 72 insertions(+), 72 deletions(-)
+
+diff --git a/configurations/meta/anacapa/anacapa_mb_adc_pj_memvr_rns_cpuvr_rns_socvr_rns_pvdd33vr_inf_pvdd18vr_inf.json b/configurations/meta/anacapa/anacapa_mb_adc_pj_memvr_rns_cpuvr_rns_socvr_rns_pvdd33vr_inf_pvdd18vr_inf.json
+index 187b347c..0461e501 100644
+--- a/configurations/meta/anacapa/anacapa_mb_adc_pj_memvr_rns_cpuvr_rns_socvr_rns_pvdd33vr_inf_pvdd18vr_inf.json
++++ b/configurations/meta/anacapa/anacapa_mb_adc_pj_memvr_rns_cpuvr_rns_socvr_rns_pvdd33vr_inf_pvdd18vr_inf.json
+@@ -601,7 +601,7 @@
+             "ILimitMax": 100.0,
+             "ILimitMin": -5.0,
+             "Inputs": [
+-                "NIC0_TEMP_C"
++                "FE_NIC0_TEMP_C"
+             ],
+             "Name": "PID_FE_NIC_TEMP",
+             "OutLimitMax": 100.0,
+@@ -647,10 +647,10 @@
+             "ILimitMax": 100.0,
+             "ILimitMin": -5.0,
+             "Inputs": [
+-                "NIC1_TEMP_C",
+-                "NIC3_TEMP_C",
+-                "NIC5_TEMP_C",
+-                "NIC7_TEMP_C"
++                "EAM0_BE_NIC0_TEMP_C",
++                "EAM1_BE_NIC0_TEMP_C",
++                "EAM2_BE_NIC0_TEMP_C",
++                "EAM3_BE_NIC0_TEMP_C"
+             ],
+             "Name": "PID_NIC_TEMP",
+             "OutLimitMax": 100.0,
+@@ -2869,7 +2869,7 @@
+         {
+             "Class": "temp",
+             "Inputs": [
+-                "NIC0_TEMP_C"
++                "FE_NIC0_TEMP_C"
+             ],
+             "Name": "Stepwise_FE_NIC_TEMP",
+             "NegativeHysteresis": 6.0,
+@@ -2947,10 +2947,10 @@
+         {
+             "Class": "temp",
+             "Inputs": [
+-                "NIC1_VR_TEMP_C",
+-                "NIC3_VR_TEMP_C",
+-                "NIC5_VR_TEMP_C",
+-                "NIC7_VR_TEMP_C"
++                "EAM0_BE_NIC0_VR_TEMP_C",
++                "EAM1_BE_NIC0_VR_TEMP_C",
++                "EAM2_BE_NIC0_VR_TEMP_C",
++                "EAM3_BE_NIC0_VR_TEMP_C"
+             ],
+             "Name": "Stepwise_BE_NIC_VR_TEMP",
+             "NegativeHysteresis": 2,
+@@ -2989,10 +2989,10 @@
+         {
+             "Class": "temp",
+             "Inputs": [
+-                "NIC1_TEMP_C",
+-                "NIC3_TEMP_C",
+-                "NIC5_TEMP_C",
+-                "NIC7_TEMP_C"
++                "EAM0_BE_NIC0_TEMP_C",
++                "EAM1_BE_NIC0_TEMP_C",
++                "EAM2_BE_NIC0_TEMP_C",
++                "EAM3_BE_NIC0_TEMP_C"
+             ],
+             "Name": "Stepwise_BE_NIC_TEMP",
+             "NegativeHysteresis": 4,
+@@ -3031,10 +3031,10 @@
+         {
+             "Class": "temp",
+             "Inputs": [
+-                "NIC1_OSFP_TEMP_C",
+-                "NIC3_OSFP_TEMP_C",
+-                "NIC5_OSFP_TEMP_C",
+-                "NIC7_OSFP_TEMP_C"
++                "EAM0_BE_NIC0_OSFP_TEMP_C",
++                "EAM1_BE_NIC0_OSFP_TEMP_C",
++                "EAM2_BE_NIC0_OSFP_TEMP_C",
++                "EAM3_BE_NIC0_OSFP_TEMP_C"
+             ],
+             "Name": "Stepwise_NIC_OSFP_TEMP",
+             "NegativeHysteresis": 2,
+diff --git a/configurations/meta/anacapa/anacapa_mb_adc_ti_memvr_mps_cpuvr_mps_socvr_mps_pvdd33vr_mps_pvdd18vr_mps.json b/configurations/meta/anacapa/anacapa_mb_adc_ti_memvr_mps_cpuvr_mps_socvr_mps_pvdd33vr_mps_pvdd18vr_mps.json
+index b9acf71c..8c162664 100644
+--- a/configurations/meta/anacapa/anacapa_mb_adc_ti_memvr_mps_cpuvr_mps_socvr_mps_pvdd33vr_mps_pvdd18vr_mps.json
++++ b/configurations/meta/anacapa/anacapa_mb_adc_ti_memvr_mps_cpuvr_mps_socvr_mps_pvdd33vr_mps_pvdd18vr_mps.json
+@@ -1504,7 +1504,7 @@
+             "ILimitMax": 100.0,
+             "ILimitMin": -5.0,
+             "Inputs": [
+-                "NIC0_TEMP_C"
++                "FE_NIC0_TEMP_C"
+             ],
+             "Name": "PID_FE_NIC_TEMP",
+             "OutLimitMax": 100.0,
+@@ -1550,10 +1550,10 @@
+             "ILimitMax": 100.0,
+             "ILimitMin": -5.0,
+             "Inputs": [
+-                "NIC1_TEMP_C",
+-                "NIC3_TEMP_C",
+-                "NIC5_TEMP_C",
+-                "NIC7_TEMP_C"
++                "EAM0_BE_NIC0_TEMP_C",
++                "EAM1_BE_NIC0_TEMP_C",
++                "EAM2_BE_NIC0_TEMP_C",
++                "EAM3_BE_NIC0_TEMP_C"
+             ],
+             "Name": "PID_BE_NIC_TEMP",
+             "OutLimitMax": 100.0,
+@@ -3219,7 +3219,7 @@
+         {
+             "Class": "temp",
+             "Inputs": [
+-                "NIC0_TEMP_C"
++                "FE_NIC0_TEMP_C"
+             ],
+             "Name": "Stepwise_FE_NIC_TEMP",
+             "NegativeHysteresis": 6.0,
+@@ -3297,10 +3297,10 @@
+         {
+             "Class": "temp",
+             "Inputs": [
+-                "NIC1_VR_TEMP_C",
+-                "NIC3_VR_TEMP_C",
+-                "NIC5_VR_TEMP_C",
+-                "NIC7_VR_TEMP_C"
++                "EAM0_BE_NIC0_VR_TEMP_C",
++                "EAM1_BE_NIC0_VR_TEMP_C",
++                "EAM2_BE_NIC0_VR_TEMP_C",
++                "EAM3_BE_NIC0_VR_TEMP_C"
+             ],
+             "Name": "Stepwise_BE_NIC_VR_TEMP",
+             "NegativeHysteresis": 2,
+@@ -3339,10 +3339,10 @@
+         {
+             "Class": "temp",
+             "Inputs": [
+-                "NIC1_TEMP_C",
+-                "NIC3_TEMP_C",
+-                "NIC5_TEMP_C",
+-                "NIC7_TEMP_C"
++                "EAM0_BE_NIC0_TEMP_C",
++                "EAM1_BE_NIC0_TEMP_C",
++                "EAM2_BE_NIC0_TEMP_C",
++                "EAM3_BE_NIC0_TEMP_C"
+             ],
+             "Name": "Stepwise_BE_NIC_TEMP",
+             "NegativeHysteresis": 4,
+@@ -3381,10 +3381,10 @@
+         {
+             "Class": "temp",
+             "Inputs": [
+-                "NIC1_OSFP_TEMP_C",
+-                "NIC3_OSFP_TEMP_C",
+-                "NIC5_OSFP_TEMP_C",
+-                "NIC7_OSFP_TEMP_C"
++                "EAM0_BE_NIC0_OSFP_TEMP_C",
++                "EAM1_BE_NIC0_OSFP_TEMP_C",
++                "EAM2_BE_NIC0_OSFP_TEMP_C",
++                "EAM3_BE_NIC0_OSFP_TEMP_C"
+             ],
+             "Name": "Stepwise_NIC_OSFP_TEMP",
+             "NegativeHysteresis": 2,
+diff --git a/configurations/meta/anacapa/anacapa_mb_adc_ti_memvr_rns_cpuvr_rns_socvr_rns_pvdd33vr_inf_pvdd18vr_inf.json b/configurations/meta/anacapa/anacapa_mb_adc_ti_memvr_rns_cpuvr_rns_socvr_rns_pvdd33vr_inf_pvdd18vr_inf.json
+index ee88935f..2e44791f 100644
+--- a/configurations/meta/anacapa/anacapa_mb_adc_ti_memvr_rns_cpuvr_rns_socvr_rns_pvdd33vr_inf_pvdd18vr_inf.json
++++ b/configurations/meta/anacapa/anacapa_mb_adc_ti_memvr_rns_cpuvr_rns_socvr_rns_pvdd33vr_inf_pvdd18vr_inf.json
+@@ -601,7 +601,7 @@
+             "ILimitMax": 100.0,
+             "ILimitMin": -5.0,
+             "Inputs": [
+-                "NIC0_TEMP_C"
++                "FE_NIC0_TEMP_C"
+             ],
+             "Name": "PID_FE_NIC_TEMP",
+             "OutLimitMax": 100.0,
+@@ -647,10 +647,10 @@
+             "ILimitMax": 100.0,
+             "ILimitMin": -5.0,
+             "Inputs": [
+-                "NIC1_TEMP_C",
+-                "NIC3_TEMP_C",
+-                "NIC5_TEMP_C",
+-                "NIC7_TEMP_C"
++                "EAM0_BE_NIC0_TEMP_C",
++                "EAM1_BE_NIC0_TEMP_C",
++                "EAM2_BE_NIC0_TEMP_C",
++                "EAM3_BE_NIC0_TEMP_C"
+             ],
+             "Name": "PID_NIC_TEMP",
+             "OutLimitMax": 100.0,
+@@ -2869,7 +2869,7 @@
+         {
+             "Class": "temp",
+             "Inputs": [
+-                "NIC0_TEMP_C"
++                "FE_NIC0_TEMP_C"
+             ],
+             "Name": "Stepwise_FE_NIC_TEMP",
+             "NegativeHysteresis": 6.0,
+@@ -2947,10 +2947,10 @@
+         {
+             "Class": "temp",
+             "Inputs": [
+-                "NIC1_VR_TEMP_C",
+-                "NIC3_VR_TEMP_C",
+-                "NIC5_VR_TEMP_C",
+-                "NIC7_VR_TEMP_C"
++                "EAM0_BE_NIC0_VR_TEMP_C",
++                "EAM1_BE_NIC0_VR_TEMP_C",
++                "EAM2_BE_NIC0_VR_TEMP_C",
++                "EAM3_BE_NIC0_VR_TEMP_C"
+             ],
+             "Name": "Stepwise_BE_NIC_VR_TEMP",
+             "NegativeHysteresis": 2,
+@@ -2989,10 +2989,10 @@
+         {
+             "Class": "temp",
+             "Inputs": [
+-                "NIC1_TEMP_C",
+-                "NIC3_TEMP_C",
+-                "NIC5_TEMP_C",
+-                "NIC7_TEMP_C"
++                "EAM0_BE_NIC0_TEMP_C",
++                "EAM1_BE_NIC0_TEMP_C",
++                "EAM2_BE_NIC0_TEMP_C",
++                "EAM3_BE_NIC0_TEMP_C"
+             ],
+             "Name": "Stepwise_BE_NIC_TEMP",
+             "NegativeHysteresis": 4,
+@@ -3031,10 +3031,10 @@
+         {
+             "Class": "temp",
+             "Inputs": [
+-                "NIC1_OSFP_TEMP_C",
+-                "NIC3_OSFP_TEMP_C",
+-                "NIC5_OSFP_TEMP_C",
+-                "NIC7_OSFP_TEMP_C"
++                "EAM0_BE_NIC0_OSFP_TEMP_C",
++                "EAM1_BE_NIC0_OSFP_TEMP_C",
++                "EAM2_BE_NIC0_OSFP_TEMP_C",
++                "EAM3_BE_NIC0_OSFP_TEMP_C"
+             ],
+             "Name": "Stepwise_NIC_OSFP_TEMP",
+             "NegativeHysteresis": 2,
+diff --git a/configurations/meta/anacapa/anacapa_mb_evt2.json b/configurations/meta/anacapa/anacapa_mb_evt2.json
+index 970a52bc..4fe80066 100644
+--- a/configurations/meta/anacapa/anacapa_mb_evt2.json
++++ b/configurations/meta/anacapa/anacapa_mb_evt2.json
+@@ -1504,7 +1504,7 @@
+             "ILimitMax": 100.0,
+             "ILimitMin": -5.0,
+             "Inputs": [
+-                "NIC0_TEMP_C"
++                "FE_NIC0_TEMP_C"
+             ],
+             "Name": "PID_FE_NIC_TEMP",
+             "OutLimitMax": 100.0,
+@@ -1550,10 +1550,10 @@
+             "ILimitMax": 100.0,
+             "ILimitMin": -5.0,
+             "Inputs": [
+-                "NIC1_TEMP_C",
+-                "NIC3_TEMP_C",
+-                "NIC5_TEMP_C",
+-                "NIC7_TEMP_C"
++                "EAM0_BE_NIC0_TEMP_C",
++                "EAM1_BE_NIC0_TEMP_C",
++                "EAM2_BE_NIC0_TEMP_C",
++                "EAM3_BE_NIC0_TEMP_C"
+             ],
+             "Name": "PID_BE_NIC_TEMP",
+             "OutLimitMax": 100.0,
+@@ -3219,7 +3219,7 @@
+         {
+             "Class": "temp",
+             "Inputs": [
+-                "NIC0_TEMP_C"
++                "FE_NIC0_TEMP_C"
+             ],
+             "Name": "Stepwise_FE_NIC_TEMP",
+             "NegativeHysteresis": 6.0,
+@@ -3297,10 +3297,10 @@
+         {
+             "Class": "temp",
+             "Inputs": [
+-                "NIC1_VR_TEMP_C",
+-                "NIC3_VR_TEMP_C",
+-                "NIC5_VR_TEMP_C",
+-                "NIC7_VR_TEMP_C"
++                "EAM0_BE_NIC0_VR_TEMP_C",
++                "EAM1_BE_NIC0_VR_TEMP_C",
++                "EAM2_BE_NIC0_VR_TEMP_C",
++                "EAM3_BE_NIC0_VR_TEMP_C"
+             ],
+             "Name": "Stepwise_BE_NIC_VR_TEMP",
+             "NegativeHysteresis": 2,
+@@ -3339,10 +3339,10 @@
+         {
+             "Class": "temp",
+             "Inputs": [
+-                "NIC1_TEMP_C",
+-                "NIC3_TEMP_C",
+-                "NIC5_TEMP_C",
+-                "NIC7_TEMP_C"
++                "EAM0_BE_NIC0_TEMP_C",
++                "EAM1_BE_NIC0_TEMP_C",
++                "EAM2_BE_NIC0_TEMP_C",
++                "EAM3_BE_NIC0_TEMP_C"
+             ],
+             "Name": "Stepwise_BE_NIC_TEMP",
+             "NegativeHysteresis": 4,
+@@ -3381,10 +3381,10 @@
+         {
+             "Class": "temp",
+             "Inputs": [
+-                "NIC1_OSFP_TEMP_C",
+-                "NIC3_OSFP_TEMP_C",
+-                "NIC5_OSFP_TEMP_C",
+-                "NIC7_OSFP_TEMP_C"
++                "EAM0_BE_NIC0_OSFP_TEMP_C",
++                "EAM1_BE_NIC0_OSFP_TEMP_C",
++                "EAM2_BE_NIC0_OSFP_TEMP_C",
++                "EAM3_BE_NIC0_OSFP_TEMP_C"
+             ],
+             "Name": "Stepwise_NIC_OSFP_TEMP",
+             "NegativeHysteresis": 2,
+--
+2.34.1

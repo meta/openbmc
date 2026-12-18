@@ -16,10 +16,10 @@
 # Boston, MA 02110-1301 USA
 
 FILESEXTRAPATHS:prepend := "${THISDIR}/${PN}:"
-FILESEXTRAPATHS:prepend:aristabmc := "${THISDIR}/../../../../common/lfopenbmc/zephyrcore/recipes-kernel/zephyr-aspeed/zephyr-aspeed-bootmcu:"
 
 SRC_URI:append:aristabmc = " \
     file://ast2700_aristabmc_bootmcu.overlay \
+    file://0001-mcu-runtime-spi-Set-eDAF-mode-only-when-the-bridge-i.patch;patchdir=aspeed-zephyr-project \
 "
 
 EXTRA_OECMAKE:append:aristabmc = " -DEXTRA_DTC_OVERLAY_FILE=${UNPACKDIR}/ast2700_aristabmc_bootmcu.overlay"

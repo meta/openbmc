@@ -1,4 +1,4 @@
-From 68f346b66da3b50b359a98e348c8976bbc09ed6e Mon Sep 17 00:00:00 2001
+From 8122e3ba7e4941f6cf80b5f9442b9ad4b26e7da9 Mon Sep 17 00:00:00 2001
 From: Zinc Lim <zinclim@meta.com>
 Date: Thu, 1 Oct 2026 18:30:00 -0700
 Subject: [PATCH] hw/i2c/aspeed_i2c: hold the target RX ACK until the ISR acks
@@ -97,5 +97,5 @@ index 1a35579423..2a8b2d87dd 100644
  
  struct AspeedI2CState {
 -- 
-2.53.0-Meta
+2.53.1-Meta
 

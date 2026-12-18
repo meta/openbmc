@@ -1,4 +1,4 @@
-From 019582ef5a638746eec29b999e74e044903addd4 Mon Sep 17 00:00:00 2001
+From c328b8c17daf3a52c3b8bfd449fdaeb8abdc7bfd Mon Sep 17 00:00:00 2001
 From: Zinc Lim <zinclim@meta.com>
 Date: Tue, 21 Jul 2026 14:04:45 -0700
 Subject: [PATCH] hw/i2c/aspeed: mask I2CS slave address to 7 bits
@@ -30,5 +30,5 @@ index b346da0b34..304caff7c0 100644
      case A_I2CS_INTR_CTRL:
          bus->regs[R_I2CS_INTR_CTRL] = value;
 -- 
-2.53.0-Meta
+2.53.1-Meta
 

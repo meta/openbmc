@@ -1,4 +1,4 @@
-From 885a480731b4d52b85eb827a10d0633f9c798f4d Mon Sep 17 00:00:00 2001
+From b1ca347e47f8d1af9cf164bad34e45fc604055d6 Mon Sep 17 00:00:00 2001
 From: Rick Yazwinski <rickyaz@meta.com>
 Date: Thu, 4 Jun 2026 08:21:12 -0700
 Subject: [PATCH] hw/ssi/aspeed_smc: don't bus-fault on flash window access in
@@ -28,7 +28,7 @@ fbtp (AST2500) image; boots to Linux with this change, loops without it.
  1 file changed, 16 insertions(+), 2 deletions(-)
 
 diff --git a/hw/ssi/aspeed_smc.c b/hw/ssi/aspeed_smc.c
-index bf596f7b2d..b616e614a8 100644
+index f82947e752..2bfb210a55 100644
 --- a/hw/ssi/aspeed_smc.c
 +++ b/hw/ssi/aspeed_smc.c
 @@ -534,8 +534,15 @@ static MemTxResult aspeed_smc_flash_read(void *opaque, hwaddr addr,
@@ -66,5 +66,5 @@ index bf596f7b2d..b616e614a8 100644
  
      return MEMTX_OK;
 -- 
-2.53.0-Meta
+2.53.1-Meta
 

@@ -1,4 +1,4 @@
-From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From bf950572e79ba2868083f32c696242ff262fae9d Mon Sep 17 00:00:00 2001
 From: Andrei Kozlov <akozlov@meta.com>
 Date: Wed, 11 Nov 2026 14:13:39 -0800
 Subject: [PATCH] hw/i2c/aspeed_i2c: serialize bus accesses across vCPUs
@@ -153,5 +153,5 @@ index 2a8b2d87dd..4a3d188a9f 100644
      I2CBus *bus;
      char *name;
 -- 
-2.53.0-Meta
+2.53.1-Meta
 

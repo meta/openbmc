@@ -1,4 +1,4 @@
-From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From 670357e3a7e8c08830017658ff020e2c7bd50598 Mon Sep 17 00:00:00 2001
 From: Andrei Kozlov <akozlov@meta.com>
 Date: Wed, 11 Nov 2026 14:13:39 -0800
 Subject: [PATCH] hw/misc/i2c-netdev2: bridge several targets and master reads
@@ -386,5 +386,5 @@ index 1c7f7449cb..67587b5f57 100644
      sc->recv = i2c_netdev2_handle_recv;
      sc->send = i2c_netdev2_handle_send;
 -- 
-2.53.0-Meta
+2.53.1-Meta
 

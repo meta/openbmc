@@ -1,4 +1,4 @@
-From 048bc8f190c266977f06ff5c798f47e1d78aa018 Mon Sep 17 00:00:00 2001
+From 6c94505fe2548cc84413c22ba8becb661fdc531c Mon Sep 17 00:00:00 2001
 From: OpenBMC QEMU Builder <openbmc@meta.com>
 Date: Fri, 24 Jul 2026 12:00:00 -0700
 Subject: [PATCH] add usbredir subproject for QEMU usb-redir
@@ -32,5 +32,5 @@ index 0000000000..1d89834010
 +[provide]
 +libusbredirparser-0.5 = usbredir_parser_lib_dep
 -- 
-2.53.0-Meta
+2.53.1-Meta
 

@@ -1,4 +1,4 @@
-From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From 1cf8a5bb52744851694ef380658c73ff8eb0ad75 Mon Sep 17 00:00:00 2001
 From: Zinc Lim <zinclim@meta.com>
 Date: Thu, 19 Nov 2026 14:27:14 -0800
 Subject: [PATCH] hw/misc/i2c-netdev2: opt out of short-frame padding

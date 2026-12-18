@@ -1,4 +1,4 @@
-From e93addfbd17d0b16936044877b7b7269e6275508 Mon Sep 17 00:00:00 2001
+From 92f0a54ad261d993a45c9cf0714513ff08a0b816 Mon Sep 17 00:00:00 2001
 From: Zinc Lim <zinclim@meta.com>
 Date: Wed, 19 Aug 2026 23:00:38 -0700
 Subject: [PATCH] hw/i2c/aspeed_i2c: only raise the target IRQ for enabled
@@ -72,5 +72,5 @@ index 90ca216098..aa3f8fa5d8 100644
  
      case A_I2CS_INTR_STS:
 -- 
-2.53.0-Meta
+2.53.1-Meta
 

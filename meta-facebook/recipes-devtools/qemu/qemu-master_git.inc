@@ -28,7 +28,7 @@ LIC_FILES_CHKSUM = "file://COPYING;md5=a3b50d8b88dcc0eb3d7d39b760b9e821 \
 #   git ls-remote https://github.com/qemu/qemu.git refs/heads/master | cut -f1
 # This is normally updated by the daily yocto sync job when
 # --refresh-patches is enabled
-QEMU_REF ?= "7d4a0db378a08964c9926612835471bc32e33b29"
+QEMU_REF ?= "fed0d8d56bfb507efe66c757cd0b8e41dac3e61f"
 
 # Use git protocol (required by BitBake QA)
 SRC_URI = "git://github.com/qemu/qemu.git;protocol=https;branch=master;lfs=0 \
@@ -84,19 +84,19 @@ SRC_URI:append = " \
            file://0528-aspeed-Add-grandteton-bmc.patch \
            file://0529-aspeed-Add-greatlakes-bmc.patch \
            file://0530-aspeed-Add-Sandia.patch \
-           file://0533-hw-ssi-aspeed_smc-don-t-bus-fault-on-flash-window-ac.patch \
-           file://0534-hw-i2c-aspeed-mask-I2CS-slave-address-to-7-bits.patch \
-           file://0535-add-usbredir-subproject-for-QEMU-usb-redir.patch \
-           file://0536-hw-i2c-aspeed-add-target-buffer-mode-RX-support.patch \
-           file://0537-hw-i2c-aspeed_i2c-only-raise-the-target-IRQ-for-enab.patch \
-           file://0538-hw-i2c-aspeed_i2c-only-clear-target-status-the-ISR-h.patch \
-           file://0539-hw-i2c-aspeed_i2c-model-AST2700-I2CC_SIRQ_LOG-target.patch \
-           file://0540-hw-i2c-aspeed_i2c-fix-AST2700-target-buffer-mode-rec.patch \
-           file://0541-slirp-pin-the-guest-address-with-a-static-DHCP-lease.patch \
-           file://0542-hw-i2c-aspeed_i2c-hold-the-target-RX-ACK-until-the-I.patch \
-           file://0543-hw-i2c-aspeed_i2c-serialize-bus-accesses-across-vCPU.patch \
-           file://0544-hw-misc-i2c-netdev2-bridge-several-targets-and-maste.patch \
-           file://0545-hw-misc-i2c-netdev2-opt-out-of-short-frame-padding.patch \
+           file://0531-hw-ssi-aspeed_smc-don-t-bus-fault-on-flash-window-ac.patch \
+           file://0532-hw-i2c-aspeed-mask-I2CS-slave-address-to-7-bits.patch \
+           file://0533-add-usbredir-subproject-for-QEMU-usb-redir.patch \
+           file://0534-hw-i2c-aspeed-add-target-buffer-mode-RX-support.patch \
+           file://0535-hw-i2c-aspeed_i2c-only-raise-the-target-IRQ-for-enab.patch \
+           file://0536-hw-i2c-aspeed_i2c-only-clear-target-status-the-ISR-h.patch \
+           file://0537-hw-i2c-aspeed_i2c-model-AST2700-I2CC_SIRQ_LOG-target.patch \
+           file://0538-hw-i2c-aspeed_i2c-fix-AST2700-target-buffer-mode-rec.patch \
+           file://0539-slirp-pin-the-guest-address-with-a-static-DHCP-lease.patch \
+           file://0540-hw-i2c-aspeed_i2c-hold-the-target-RX-ACK-until-the-I.patch \
+           file://0541-hw-i2c-aspeed_i2c-serialize-bus-accesses-across-vCPU.patch \
+           file://0542-hw-misc-i2c-netdev2-bridge-several-targets-and-maste.patch \
+           file://0543-hw-misc-i2c-netdev2-opt-out-of-short-frame-padding.patch \
            "
 
 # Upstreamed, not yet merged: 0600-0799

@@ -1,4 +1,4 @@
-From d5a16104493338851666a29d90eef3ebad65350f Mon Sep 17 00:00:00 2001
+From 923e855868379209eabcf058fa8dc77e31b873b3 Mon Sep 17 00:00:00 2001
 From: Zinc Lim <zinclim@meta.com>
 Date: Wed, 12 Aug 2026 00:21:10 -0700
 Subject: [PATCH] hw/i2c/aspeed: add target buffer mode RX support
@@ -256,5 +256,5 @@ index 1d22b5aa22..3d5bf4aeb3 100644
      FIELD(I2CS_INTR_STS, SLAVE_ADDR2_NAK, 21, 1)
      FIELD(I2CS_INTR_STS, SLAVE_ADDR1_NAK, 20, 1)
 -- 
-2.53.0-Meta
+2.53.1-Meta
 

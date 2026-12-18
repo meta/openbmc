@@ -1,4 +1,4 @@
-From e73ca22ea2d36804cc351d2d403fe4b86129736c Mon Sep 17 00:00:00 2001
+From 90100220e767fd965f5325faaab516d70e2c284b Mon Sep 17 00:00:00 2001
 From: Zinc Lim <zinclim@meta.com>
 Date: Thu, 20 Aug 2026 19:02:02 -0700
 Subject: [PATCH] hw/i2c/aspeed_i2c: only clear target status the ISR has seen
@@ -149,5 +149,5 @@ index 3d5bf4aeb3..ece92897e0 100644
  
  struct AspeedI2CState {
 -- 
-2.53.0-Meta
+2.53.1-Meta
 

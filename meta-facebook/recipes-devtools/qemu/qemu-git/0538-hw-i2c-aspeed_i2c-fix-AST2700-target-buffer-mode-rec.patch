@@ -1,4 +1,4 @@
-From 271313ca67f2c64c421c9b4c7f4f3112c4f856d6 Mon Sep 17 00:00:00 2001
+From a70a86f0a30a17769b753f1721b474774d09471a Mon Sep 17 00:00:00 2001
 From: Zinc Lim <zinclim@meta.com>
 Date: Fri, 28 Aug 2026 11:59:33 -0700
 Subject: [PATCH] hw/i2c/aspeed_i2c: fix AST2700 target buffer-mode receive
@@ -215,5 +215,5 @@ index e00991b069..ef974c8472 100644
      } else {
          aspeed_i2c_bus_slave_buff_rx_store(bus, data);
 -- 
-2.53.0-Meta
+2.53.1-Meta
 

@@ -1,4 +1,4 @@
-From f8cce87b74a7303826d353b7460df9b4b6225a0c Mon Sep 17 00:00:00 2001
+From cdfbbc2080d431320dd6eb794c1c0d54f044f20a Mon Sep 17 00:00:00 2001
 From: Emmanuel Blot <emmanuel.blot@free.fr>
 Date: Tue, 1 Sep 2026 12:00:00 +0200
 Subject: [PATCH] slirp: pin the guest address with a static DHCP lease

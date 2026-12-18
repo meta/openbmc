@@ -1,0 +1,82 @@
+From 87a01db868d82357af1db172bb086379b5b165a0 Mon Sep 17 00:00:00 2001
+From: Amithash Prasad <amithash@meta.com>
+Date: Thu, 17 Dec 2026 15:16:07 -0800
+Subject: [PATCH] spdmd: initialize the MCTP transport before first use
+
+SPDMDBusResponder creates an SpdmMctpTransport for each MCTP responder
+and hands it to ComponentIntegrity, but nothing calls initialize() on
+it. The libspdm context is never allocated, so every GetSignedMeasurements
+call fails immediately with "SPDM context is null".
+
+Initialize the transport on the first request instead of at
+construction. Setting up the context does not talk to the device, but
+creating the MCTP socket can fail, and doing it per request lets a
+failed attempt be retried on the next call rather than leaving the
+responder unusable until spdmd restarts.
+---
+ requester/component_integrity_dbus.cpp | 23 +++++++++++++++++++++++
+ requester/component_integrity_dbus.hpp |  7 +++++++
+ 2 files changed, 30 insertions(+)
+
+diff --git a/requester/component_integrity_dbus.cpp b/requester/component_integrity_dbus.cpp
+index 6112651..ca8aef4 100644
+--- a/requester/component_integrity_dbus.cpp
++++ b/requester/component_integrity_dbus.cpp
+@@ -209,6 +209,27 @@ void ComponentIntegrity::checkForDuplicateIndices(
+     }
+ }
+ 
++void ComponentIntegrity::ensureTransportInitialized()
++{
++    if (!transport)
++    {
++        lg2::error("Transport is null");
++        throw std::runtime_error("SPDM transport not initialized");
++    }
++
++    if (transport->spdmContext)
++    {
++        return;
++    }
++
++    if (!transport->initialize())
++    {
++        lg2::error("Failed to initialize SPDM transport for {PATH}", "PATH",
++                   path);
++        throw std::runtime_error("SPDM transport initialization failed");
++    }
++}
++
+ /**
+  * @brief Initialize SPDM connection
+  * @throws std::runtime_error if initialization fails
+@@ -522,6 +543,8 @@ auto ComponentIntegrity::method_call(spdm_get_signed_measurements_t,
+ 
+     try
+     {
++        ensureTransportInitialized();
++
+         const size_t requestCount =
+             std::max<size_t>(measurementIndices.size(), 1);
+ 
+diff --git a/requester/component_integrity_dbus.hpp b/requester/component_integrity_dbus.hpp
+index 6f55dba..8cb9a12 100644
+--- a/requester/component_integrity_dbus.hpp
++++ b/requester/component_integrity_dbus.hpp
+@@ -172,6 +172,13 @@ class ComponentIntegrity : public ComponentIntegrityServer
+     void checkForDuplicateIndices(
+         const std::vector<size_t>& measurementIndices);
+ 
++    /**
++     * @brief Set up the transport's libspdm context if it is not set up yet
++     * @details A failed attempt is retried on the next request.
++     * @throws std::runtime_error if there is no transport or setup fails
++     */
++    void ensureTransportInitialized();
++
+     /**
+      * @brief Initialize SPDM connection
+      * @throws std::runtime_error if initialization fails
+-- 
+2.53.1-Meta
+

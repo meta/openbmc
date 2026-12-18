@@ -1,0 +1,79 @@
+From f24928b071f19cd7bd51cbb585a04f9248b5535c Mon Sep 17 00:00:00 2001
+From: Amithash Prasad <amithash@meta.com>
+Date: Thu, 17 Dec 2026 17:15:53 -0800
+Subject: [PATCH] spdmd: log libspdm status codes in hex
+
+lg2 has no printf-style format specifiers, so "0x{STATUS:X}" is printed
+literally and the status value is dropped. Every libspdm failure in
+ComponentIntegrity shows up as "status: 0x{STATUS:X}", which hides why
+the request failed.
+
+Pass the values with lg2::hex instead, and include the slot in the
+GET_CERTIFICATE failure.
+---
+ requester/component_integrity_dbus.cpp | 21 +++++++++++----------
+ 1 file changed, 11 insertions(+), 10 deletions(-)
+
+diff --git a/requester/component_integrity_dbus.cpp b/requester/component_integrity_dbus.cpp
+index ca8aef4..8510070 100644
+--- a/requester/component_integrity_dbus.cpp
++++ b/requester/component_integrity_dbus.cpp
+@@ -253,8 +253,8 @@ void ComponentIntegrity::initializeSpdmConnection()
+ 
+     if (LIBSPDM_STATUS_IS_ERROR(initStatus))
+     {
+-        lg2::error("Failed to initialize SPDM connection, status: 0x{STATUS:x}",
+-                   "STATUS", initStatus);
++        lg2::error("Failed to initialize SPDM connection, status: {STATUS}",
++                   "STATUS", lg2::hex, initStatus);
+         throw std::runtime_error("SPDM connection initialization failed");
+     }
+ }
+@@ -294,8 +294,8 @@ std::tuple<uint8_t, std::vector<uint8_t>, size_t>
+ 
+     if (LIBSPDM_STATUS_IS_ERROR(status))
+     {
+-        lg2::error("libspdm_get_digest failed, status: 0x{STATUS:X}", "STATUS",
+-                   status);
++        lg2::error("libspdm_get_digest failed, status: {STATUS}", "STATUS",
++                   lg2::hex, status);
+         throw std::runtime_error("Failed to get certificate digests");
+     }
+ 
+@@ -308,8 +308,8 @@ std::tuple<uint8_t, std::vector<uint8_t>, size_t>
+     size_t totalDigestSize = std::min(numSlots * hashSize, digestBuffer.size());
+ 
+     lg2::debug(
+-        "libspdm_get_digest completed, slotMask: 0x{MASK:X}, slots: {SLOTS}, size: {SIZE}",
+-        "MASK", static_cast<unsigned>(slotMask), "SLOTS", numSlots, "SIZE",
++        "libspdm_get_digest completed, slotMask: {MASK}, slots: {SLOTS}, size: {SIZE}",
++        "MASK", lg2::hex, static_cast<unsigned>(slotMask), "SLOTS", numSlots, "SIZE",
+         totalDigestSize);
+ 
+     return {slotMask, digestBuffer, totalDigestSize};
+@@ -487,8 +487,8 @@ std::pair<std::vector<uint8_t>, uint8_t>
+     if (LIBSPDM_STATUS_IS_ERROR(status))
+     {
+         lg2::error(
+-            "libspdm_get_measurement failed for index {INDEX}, status: 0x{STATUS:X}",
+-            "INDEX", measurementIndex, "STATUS", status);
++            "libspdm_get_measurement failed for index {INDEX}, status: {STATUS}",
++            "INDEX", measurementIndex, "STATUS", lg2::hex, status);
+         throw std::runtime_error("Failed to get signed measurements");
+     }
+ 
+@@ -689,8 +689,9 @@ std::tuple<std::string, std::vector<uint8_t>, std::vector<uint8_t>>
+ 
+     if (LIBSPDM_STATUS_IS_ERROR(status))
+     {
+-        lg2::error("libspdm_get_certificate failed, status: 0x{STATUS:X}",
+-                   "STATUS", status);
++        lg2::error(
++            "libspdm_get_certificate failed for slot {SLOT}, status: {STATUS}",
++            "SLOT", slotId, "STATUS", lg2::hex, status);
+         throw std::runtime_error("Failed to get certificate chain");
+     }
+     certChain.resize(certChainSize);
+-- 
+2.52.1
+

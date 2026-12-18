@@ -1,0 +1,135 @@
+From bc5d4c1bc4a669fbde4b5d14ae297213d899420d Mon Sep 17 00:00:00 2001
+From: Amithash Prasad <amithash@meta.com>
+Date: Thu, 17 Dec 2026 17:53:49 -0800
+Subject: [PATCH] spdmd: size cert chain buffer for the largest SPDM chain
+
+getCertificate() sized its buffer with LIBSPDM_MAX_CERT_CHAIN_SIZE,
+libspdm's 4 KiB default for the chains it stores itself. libspdm
+refuses any chain whose total length (portion_length + remainder_length
+in the first CERTIFICATE response) exceeds the caller's buffer, so
+devices with larger chains fail with:
+
+  libspdm_get_certificate failed for slot 0, status: 0x8001000d
+
+0x8001000d is LIBSPDM_STATUS_BUFFER_TOO_SMALL. libspdm is built without
+LIBSPDM_RECORD_TRANSCRIPT_DATA_SUPPORT, so it only hashes the peer
+chain and imposes no size limit of its own on this path. The
+CERTIFICATE offset and length fields are 16 bits, so a 0xFFFF buffer
+holds any chain.
+
+Make the libspdm_get_certificate mock return BUFFER_TOO_SMALL like the
+real function rather than silently truncating, and add a test with a
+chain larger than 4 KiB.
+---
+ requester/component_integrity_dbus.cpp |  8 ++++-
+ tests/mock_libspdm.cpp                 | 12 ++++---
+ tests/test_component_integrity.cpp     | 49 ++++++++++++++++++++++++++
+ 3 files changed, 64 insertions(+), 5 deletions(-)
+
+diff --git a/requester/component_integrity_dbus.cpp b/requester/component_integrity_dbus.cpp
+index 8510070..192bd1f 100644
+--- a/requester/component_integrity_dbus.cpp
++++ b/requester/component_integrity_dbus.cpp
+@@ -680,7 +680,13 @@ std::tuple<std::string, std::vector<uint8_t>, std::vector<uint8_t>>
+         lg2::error("SPDM context is null");
+         throw std::runtime_error("SPDM context not initialized");
+     }
+-    std::vector<uint8_t> certChain(LIBSPDM_MAX_CERT_CHAIN_SIZE);
++    // libspdm fails GET_CERTIFICATE with BUFFER_TOO_SMALL when the chain the
++    // responder reports does not fit in the caller's buffer.
++    // LIBSPDM_MAX_CERT_CHAIN_SIZE is libspdm's 4 KiB default for chains it
++    // stores itself, and real chains are often larger. The CERTIFICATE
++    // offset and length fields are 16 bits, so 0xFFFF holds any chain.
++    constexpr size_t maxSpdmCertChainSize = 0xFFFF;
++    std::vector<uint8_t> certChain(maxSpdmCertChainSize);
+     size_t certChainSize = certChain.size();
+ 
+     libspdm_return_t status =
+diff --git a/tests/mock_libspdm.cpp b/tests/mock_libspdm.cpp
+index 3995bd5..f6c1fd8 100644
+--- a/tests/mock_libspdm.cpp
++++ b/tests/mock_libspdm.cpp
+@@ -180,12 +180,16 @@ extern "C" libspdm_return_t __wrap_libspdm_get_certificate(
+     {
+         if (cert_chain && cert_chain_size)
+         {
+-            size_t to_copy =
+-                std::min(*cert_chain_size, g_mockData.mockCertChain.size());
++            // Like libspdm, refuse a chain that does not fit in the caller's
++            // buffer instead of truncating it.
++            if (*cert_chain_size < g_mockData.mockCertChain.size())
++            {
++                return LIBSPDM_STATUS_BUFFER_TOO_SMALL;
++            }
+             std::copy(g_mockData.mockCertChain.begin(),
+-                      g_mockData.mockCertChain.begin() + to_copy,
++                      g_mockData.mockCertChain.end(),
+                       static_cast<uint8_t*>(cert_chain));
+-            *cert_chain_size = to_copy;
++            *cert_chain_size = g_mockData.mockCertChain.size();
+         }
+         return g_mockData.getCertStatus;
+     }
+diff --git a/tests/test_component_integrity.cpp b/tests/test_component_integrity.cpp
+index 5a05e09..b203954 100644
+--- a/tests/test_component_integrity.cpp
++++ b/tests/test_component_integrity.cpp
+@@ -929,6 +929,55 @@ TEST_F(ComponentIntegrityTest, GetCertificateMultipleDerCertsTest)
+     EXPECT_EQ(rawBytes.size(), mockTransport->mockCertChain.size());
+ }
+ 
++// A chain larger than libspdm's 4 KiB LIBSPDM_MAX_CERT_CHAIN_SIZE default must
++// still be retrieved whole.
++TEST_F(ComponentIntegrityTest, GetCertificateLargerThan4KiBTest)
++{
++    void* dummyContextBuffer = makeDummyContext();
++    reinterpret_cast<libspdm_context_t*>(dummyContextBuffer)
++        ->connection_info.algorithm.base_hash_algo =
++        SPDM_ALGORITHMS_BASE_HASH_ALGO_TPM_ALG_SHA_384;
++    mockTransport->setSpdmContext(dummyContextBuffer);
++    mockTransport->getCertStatus = LIBSPDM_STATUS_SUCCESS;
++
++    std::vector<uint8_t> chain = makeMockSpdmCertChain();
++    size_t certCount = 3;
++    while (chain.size() <= 0x1000)
++    {
++        chain.insert(chain.end(), std::begin(spdmCert1), std::end(spdmCert1));
++        chain.insert(chain.end(), std::begin(spdmCert2), std::end(spdmCert2));
++        chain.insert(chain.end(), std::begin(spdmCert3), std::end(spdmCert3));
++        certCount += 3;
++    }
++    chain[0] = static_cast<uint8_t>(chain.size() & 0xFF);
++    chain[1] = static_cast<uint8_t>(chain.size() >> 8);
++    mockTransport->mockCertChain = chain;
++    mockTransport->setAsCurrentMock();
++
++    std::string pemChain;
++    std::vector<uint8_t> rawBytes;
++    std::vector<uint8_t> leafCert;
++    try
++    {
++        std::tie(pemChain, rawBytes, leafCert) = getCertificate(0);
++    }
++    catch (const std::exception& ex)
++    {
++        FAIL() << "getCertificate threw exception: " << ex.what();
++    }
++
++    EXPECT_EQ(rawBytes, chain);
++
++    size_t pemBlocks = 0;
++    for (size_t pos = pemChain.find("-----BEGIN CERTIFICATE-----");
++         pos != std::string::npos;
++         pos = pemChain.find("-----BEGIN CERTIFICATE-----", pos + 1))
++    {
++        ++pemBlocks;
++    }
++    EXPECT_EQ(pemBlocks, certCount);
++}
++
+ // A failed SPDM exchange must be reported as the InternalFailure error that
+ // MeasurementSet declares, not as a successful reply with empty fields.
+ TEST_F(ComponentIntegrityTest, SignedMeasurementsFailureReturnsInternalFailure)
+-- 
+2.52.1
+

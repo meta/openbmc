@@ -15,4 +15,7 @@ SRC_URI:append = " \
     file://0012-tests-wrap-mocked-libspdm-functions.patch \
     file://0013-spdmd-return-the-signed-measurement-transcript.patch \
     file://0014-spdmd-associate-ComponentIntegrity-with-its-inventor.patch \
+    file://0015-spdmd-initialize-the-MCTP-transport-before-first-use.patch \
+    file://0016-spdmd-log-libspdm-status-codes-in-hex.patch \
+    file://0017-spdmd-size-cert-chain-buffer-for-the-largest-SPDM-ch.patch \
 "

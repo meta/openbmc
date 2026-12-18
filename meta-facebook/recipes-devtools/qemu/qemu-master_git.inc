@@ -211,6 +211,7 @@ SRC_URI:append = " \
            file://0831-hw-arm-catalina-attach-a-USB-Ethernet-device.patch \
            file://0832-tests-functional-arm-catalina-cover-the-USB-Ethernet.patch \
            file://0833-hw-arm-anacapa-fix-the-I-O-expanders-add-the-TMP75-s.patch \
+           file://0834-hw-arm-build-the-Facebook-BMC-Lite-board.patch \
            "
 
 # slirp is a subproject: its patches need a patchdir, or they hit QEMU's tree.
@@ -487,3 +488,13 @@ do_apply_packagefiles() {
     done
 }
 addtask apply_packagefiles after do_unpack before do_patch
+
+# The Facebook BMC-Lite (AST2620) board is kept as a plain source file rather
+# than a patch, so each new BMC-Lite platform is an edit to this one file.
+# Patch 0834 adds it to hw/arm/meson.build.
+SRC_URI:append = " file://aspeed_ast2600_fblite.c"
+
+do_add_fblite_board() {
+    install -m 0644 ${UNPACKDIR}/aspeed_ast2600_fblite.c ${S}/hw/arm/
+}
+addtask add_fblite_board after do_unpack before do_patch

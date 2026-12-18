@@ -1,0 +1,27 @@
+From a2bddba5e3a81006d55500a85a9728acecee7a95 Mon Sep 17 00:00:00 2001
+From: Uchenna Mark Ezeobi <uezeobi@meta.com>
+Date: Thu, 17 Dec 2026 16:52:14 -0800
+Subject: [PATCH] hw/arm: build the Facebook BMC-Lite board
+
+Add aspeed_ast2600_fblite.c to the Aspeed board list. The file itself is
+not a patch: the recipe copies it from qemu-git/ into hw/arm/ before
+do_patch, so each BMC-Lite platform is added by editing that one file.
+---
+ hw/arm/meson.build | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/hw/arm/meson.build b/hw/arm/meson.build
+index 9ef791f..1be6f77 100644
+--- a/hw/arm/meson.build
++++ b/hw/arm/meson.build
+@@ -61,6 +61,7 @@ arm_common_ss.add(when: 'CONFIG_ASPEED_SOC', if_true: files(
+   'aspeed_ast2600_catalina.c',
+   'aspeed_ast2600_clemente.c',
+   'aspeed_ast2600_evb.c',
++  'aspeed_ast2600_fblite.c',
+   'aspeed_ast2600_fby35.c',
+   'aspeed_ast2600_fuji.c',
+   'aspeed_ast2600_gb200nvl.c',
+-- 
+2.53.1-Meta
+

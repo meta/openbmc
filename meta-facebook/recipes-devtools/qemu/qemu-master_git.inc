@@ -84,7 +84,6 @@ SRC_URI:append = " \
            file://0528-aspeed-Add-grandteton-bmc.patch \
            file://0529-aspeed-Add-greatlakes-bmc.patch \
            file://0530-aspeed-Add-Sandia.patch \
-           file://0531-aspeed-add-montblanc-bmc-reference-from-fuji.patch \
            file://0533-hw-ssi-aspeed_smc-don-t-bus-fault-on-flash-window-ac.patch \
            file://0534-hw-i2c-aspeed-mask-I2CS-slave-address-to-7-bits.patch \
            file://0535-add-usbredir-subproject-for-QEMU-usb-redir.patch \

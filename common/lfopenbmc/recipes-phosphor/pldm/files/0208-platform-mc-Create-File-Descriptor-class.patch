@@ -1,4 +1,4 @@
-From fa9d4e259497531605fbf6068a18faca06a6dfaa Mon Sep 17 00:00:00 2001
+From 37d2d03c9328580aaf96d7f673f6b26762f5d952 Mon Sep 17 00:00:00 2001
 From: Chau Ly <chaul@amperecomputing.com>
 Date: Thu, 26 Jun 2025 04:03:02 +0000
 Subject: [PATCH] platform-mc: Create File Descriptor class
@@ -808,7 +808,7 @@ index 0000000..161d55b
 +} // namespace platform_mc
 +} // namespace pldm
 diff --git a/platform-mc/terminus.cpp b/platform-mc/terminus.cpp
-index 80b040f..d4922f7 100644
+index 9f54636..53d7b53 100644
 --- a/platform-mc/terminus.cpp
 +++ b/platform-mc/terminus.cpp
 @@ -21,10 +21,12 @@ static const std::regex objPathAntiPattern("[^a-zA-Z0-9_/]+");
@@ -826,7 +826,7 @@ index 80b040f..d4922f7 100644
  {}
  
  bool Terminus::doesSupportType(uint8_t type)
-@@ -1221,8 +1223,21 @@ void Terminus::buildFileHierarchy()
+@@ -1193,8 +1195,21 @@ void Terminus::buildFileHierarchy()
              continue;
          }
  

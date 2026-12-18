@@ -1,4 +1,4 @@
-From c5b3cdae4e8eff0418fac4bc729cb955ca027d68 Mon Sep 17 00:00:00 2001
+From a5ae42b782054b1072bc4099002026d98e28dfd4 Mon Sep 17 00:00:00 2001
 From: Avenash Asai Thambi <aasaitha@amd.com>
 Date: Sun, 6 Dec 2026 04:37:11 +0000
 Subject: [PATCH] fw-update: time the wait for the first RequestFirmwareData
@@ -43,7 +43,7 @@ Upstream-Status: Submitted [https://gerrit.openbmc.org/c/openbmc/pldm/+/98112]
  3 files changed, 161 insertions(+), 7 deletions(-)
 
 diff --git a/fw-update/device_updater.cpp b/fw-update/device_updater.cpp
-index ad1d293..4d08118 100644
+index a7f9f34..a65931c 100644
 --- a/fw-update/device_updater.cpp
 +++ b/fw-update/device_updater.cpp
 @@ -566,20 +566,31 @@ bool DeviceUpdater::updateComponent(mctp_eid_t eid, const pldm_msg* response,
@@ -95,10 +95,10 @@ index ad1d293..4d08118 100644
      else
      {
 diff --git a/fw-update/device_updater.hpp b/fw-update/device_updater.hpp
-index f91dbe6..c013853 100644
+index b1b08f1..e69e298 100644
 --- a/fw-update/device_updater.hpp
 +++ b/fw-update/device_updater.hpp
-@@ -364,6 +364,12 @@ class DeviceUpdater
+@@ -395,6 +395,12 @@ class DeviceUpdater
       */
      void createRequestFwDataTimer();
  
@@ -111,7 +111,7 @@ index f91dbe6..c013853 100644
      /**
       * @brief Whether a request of the firmware device is a retry of the
       *        TransferComplete, VerifyComplete or ApplyComplete request that
-@@ -496,6 +502,13 @@ class DeviceUpdater
+@@ -527,6 +533,13 @@ class DeviceUpdater
       *
       */
      std::unique_ptr<sdbusplus::Timer> reqFwDataTimer;
@@ -126,10 +126,10 @@ index f91dbe6..c013853 100644
       * @brief a list of UpdateProgress objects, one for each firmware component
       *         applicable to this device
 diff --git a/fw-update/test/device_updater_test.cpp b/fw-update/test/device_updater_test.cpp
-index 63a529c..67eb8ca 100644
+index 5b437d5..8df8451 100644
 --- a/fw-update/test/device_updater_test.cpp
 +++ b/fw-update/test/device_updater_test.cpp
-@@ -90,6 +90,48 @@ class DeviceUpdaterTest : public testing::Test
+@@ -89,6 +89,48 @@ class DeviceUpdaterTest : public testing::Test
          return deviceUpdater.componentIndex;
      }
  
@@ -178,7 +178,7 @@ index 63a529c..67eb8ca 100644
      // Send a firmware device request with the given instance ID and payload
      // through DeviceUpdater::handleRequest; returns the completion code
      static uint8_t sendRequest(DeviceUpdater& deviceUpdater, uint8_t command,
-@@ -790,3 +832,91 @@ TEST_F(DeviceUpdaterTest, RefusedCancelUpdateComponentAbandonsTheUpdate)
+@@ -832,3 +874,91 @@ TEST_F(DeviceUpdaterTest, RefusedCancelUpdateComponentAbandonsTheUpdate)
      while (sd_event_run(event.get(), 0) > 0)
      {}
  }

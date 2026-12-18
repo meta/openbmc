@@ -1,4 +1,4 @@
-From 6109dcea4d570484e080f75e59562b652107b3e6 Mon Sep 17 00:00:00 2001
+From cfc3812ef58155d92ca83572acf5883fae884943 Mon Sep 17 00:00:00 2001
 From: Avenash Asai Thambi <aasaitha@amd.com>
 Date: Sun, 6 Dec 2026 05:52:16 +0000
 Subject: [PATCH] fw-update: report a failed component after canceling it
@@ -61,7 +61,7 @@ Upstream-Status: Submitted [https://gerrit.openbmc.org/c/openbmc/pldm/+/98113]
  4 files changed, 206 insertions(+), 14 deletions(-)
 
 diff --git a/fw-update/device_updater.cpp b/fw-update/device_updater.cpp
-index 91641f7..ad1d293 100644
+index aa044e3..a7f9f34 100644
 --- a/fw-update/device_updater.cpp
 +++ b/fw-update/device_updater.cpp
 @@ -572,10 +572,11 @@ bool DeviceUpdater::updateComponent(mctp_eid_t eid, const pldm_msg* response,
@@ -101,7 +101,7 @@ index 91641f7..ad1d293 100644
      }
  
      rc = encode_verify_complete_resp(request->hdr.instance_id, completionCode,
-@@ -969,9 +966,7 @@ Response DeviceUpdater::applyComplete(const pldm_msg* request,
+@@ -958,9 +955,7 @@ Response DeviceUpdater::applyComplete(const pldm_msg* request,
              "EID", eid, "COMPONENT_VERSION", componentVersion, "ERROR",
              applyResult);
          events::generateActivateFailed(targetPath, pkgVersion);
@@ -112,7 +112,7 @@ index 91641f7..ad1d293 100644
      }
  
      rc = encode_apply_complete_resp(request->hdr.instance_id, completionCode,
-@@ -1072,7 +1067,15 @@ void DeviceUpdater::activateFirmware(mctp_eid_t eid, const pldm_msg* response,
+@@ -1108,7 +1103,15 @@ void DeviceUpdater::activateFirmware(mctp_eid_t eid, const pldm_msg* response,
  
      activationComplete = true;
      updateManager->updateActivationProgress();
@@ -128,8 +128,8 @@ index 91641f7..ad1d293 100644
 +    updateManager->updateDeviceCompletion(eid, !componentFailed);
  }
  
- void DeviceUpdater::sendCancelUpdateComponentRequest()
-@@ -1095,6 +1098,7 @@ void DeviceUpdater::sendCancelUpdateComponentRequest()
+ int DeviceUpdater::sendGetStatusRequest()
+@@ -1198,6 +1201,7 @@ void DeviceUpdater::sendCancelUpdateComponentRequest()
          error(
              "Failed to encode cancel update component request for endpoint ID '{EID}', component index '{COMPONENT_INDEX}', response code '{RC}'",
              "EID", eid, "COMPONENT_INDEX", componentIndex, "RC", rc);
@@ -137,7 +137,7 @@ index 91641f7..ad1d293 100644
          return;
      }
  
-@@ -1106,6 +1110,7 @@ void DeviceUpdater::sendCancelUpdateComponentRequest()
+@@ -1209,6 +1213,7 @@ void DeviceUpdater::sendCancelUpdateComponentRequest()
          error(
              "Failed to send cancel update component request for endpoint ID '{EID}', component index '{COMPONENT_INDEX}', response code '{RC}'",
              "EID", eid, "COMPONENT_INDEX", componentIndex, "RC", rc);
@@ -145,7 +145,7 @@ index 91641f7..ad1d293 100644
      }
  }
  
-@@ -1118,6 +1123,7 @@ void DeviceUpdater::cancelUpdateComponent(
+@@ -1221,6 +1226,7 @@ void DeviceUpdater::cancelUpdateComponent(
          error(
              "No response received for cancel update component for endpoint ID '{EID}'",
              "EID", eid);
@@ -153,7 +153,7 @@ index 91641f7..ad1d293 100644
          return;
      }
  
-@@ -1130,6 +1136,7 @@ void DeviceUpdater::cancelUpdateComponent(
+@@ -1233,6 +1239,7 @@ void DeviceUpdater::cancelUpdateComponent(
              "Failed to decode cancel update component response for endpoint ID '{EID}', component index '{COMPONENT_INDEX}', completion code '{CC}'",
              "EID", eid, "COMPONENT_INDEX", componentIndex, "CC",
              completionCode);
@@ -161,7 +161,7 @@ index 91641f7..ad1d293 100644
          return;
      }
      if (completionCode)
-@@ -1138,6 +1145,7 @@ void DeviceUpdater::cancelUpdateComponent(
+@@ -1241,6 +1248,7 @@ void DeviceUpdater::cancelUpdateComponent(
              "Failed to cancel update component for endpoint ID '{EID}', component index '{COMPONENT_INDEX}', completion code '{CC}'",
              "EID", eid, "COMPONENT_INDEX", componentIndex, "CC",
              completionCode);
@@ -169,7 +169,7 @@ index 91641f7..ad1d293 100644
          return;
      }
  
-@@ -1174,6 +1182,27 @@ void DeviceUpdater::cancelUpdateComponent(
+@@ -1277,6 +1285,27 @@ void DeviceUpdater::cancelUpdateComponent(
      }
  }
  
@@ -197,7 +197,7 @@ index 91641f7..ad1d293 100644
  void DeviceUpdater::failAndCancelUpdate()
  {
      // The update is abandoned after the firmware device has entered update
-@@ -1182,6 +1211,11 @@ void DeviceUpdater::failAndCancelUpdate()
+@@ -1285,6 +1314,11 @@ void DeviceUpdater::failAndCancelUpdate()
      // CancelUpdate; the device completion is reported when the CancelUpdate
      // response is received.
      componentUpdateStatus[componentIndex] = ComponentUpdateStatus::Failed;
@@ -210,10 +210,10 @@ index 91641f7..ad1d293 100644
          updateManager->event,
          std::bind(&DeviceUpdater::sendCancelUpdateRequest, this));
 diff --git a/fw-update/device_updater.hpp b/fw-update/device_updater.hpp
-index ad8354b..f91dbe6 100644
+index c627324..b1b08f1 100644
 --- a/fw-update/device_updater.hpp
 +++ b/fw-update/device_updater.hpp
-@@ -353,6 +353,12 @@ class DeviceUpdater
+@@ -384,6 +384,12 @@ class DeviceUpdater
       */
      void failAndCancelUpdate();
  
@@ -226,7 +226,7 @@ index ad8354b..f91dbe6 100644
      /**
       * @brief Create a timer to handle RequestFirmwareData timeout (UA_T2)
       */
-@@ -509,6 +515,9 @@ class DeviceUpdater
+@@ -540,6 +546,9 @@ class DeviceUpdater
       *        the device level
       */
      bool activationComplete;
@@ -237,10 +237,10 @@ index ad8354b..f91dbe6 100644
  
  } // namespace fw_update
 diff --git a/fw-update/test/device_updater_test.cpp b/fw-update/test/device_updater_test.cpp
-index 49b38de..63a529c 100644
+index d125e42..5b437d5 100644
 --- a/fw-update/test/device_updater_test.cpp
 +++ b/fw-update/test/device_updater_test.cpp
-@@ -643,3 +643,150 @@ TEST_F(DeviceUpdaterTest, RequestThatFailedIsHandledAgain)
+@@ -685,3 +685,150 @@ TEST_F(DeviceUpdaterTest, RequestThatFailedIsHandledAgain)
                PLDM_SUCCESS);
      EXPECT_EQ(componentIndexOf(deviceUpdater), 1);
  }

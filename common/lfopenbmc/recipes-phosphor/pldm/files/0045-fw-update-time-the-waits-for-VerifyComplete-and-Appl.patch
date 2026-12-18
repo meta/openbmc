@@ -1,4 +1,4 @@
-From a4e44d39feb415529a889a51cacee273d505c5d2 Mon Sep 17 00:00:00 2001
+From ae9ab10c07f772a3f064b4b471dcfe9ef0f782a9 Mon Sep 17 00:00:00 2001
 From: Avenash Asai Thambi <aasaitha@amd.com>
 Date: Sun, 6 Dec 2026 04:51:26 +0000
 Subject: [PATCH] fw-update: time the waits for VerifyComplete and
@@ -39,7 +39,7 @@ Upstream-Status: Submitted [https://gerrit.openbmc.org/c/openbmc/pldm/+/98116]
  3 files changed, 95 insertions(+)
 
 diff --git a/fw-update/device_updater.cpp b/fw-update/device_updater.cpp
-index efb0bd7..24f24dd 100644
+index 642d423..3644726 100644
 --- a/fw-update/device_updater.cpp
 +++ b/fw-update/device_updater.cpp
 @@ -593,6 +593,27 @@ void DeviceUpdater::reqFwDataTimedOut()
@@ -107,7 +107,7 @@ index efb0bd7..24f24dd 100644
      if (applyResult == PLDM_FWUP_APPLY_SUCCESS ||
          applyResult == PLDM_FWUP_APPLY_SUCCESS_WITH_ACTIVATION_METHOD)
      {
-@@ -1213,6 +1243,11 @@ void DeviceUpdater::cancelComponentUpdate()
+@@ -1316,6 +1346,11 @@ void DeviceUpdater::cancelComponentUpdate()
          // Stopped, not freed: this can run from the timer's own callback
          reqFwDataTimer->stop();
      }
@@ -119,7 +119,7 @@ index efb0bd7..24f24dd 100644
      pldmRequest = std::make_unique<sdeventplus::source::Defer>(
          updateManager->event,
          std::bind(&DeviceUpdater::sendCancelUpdateComponentRequest, this));
-@@ -1231,6 +1266,11 @@ void DeviceUpdater::failAndCancelUpdate()
+@@ -1334,6 +1369,11 @@ void DeviceUpdater::failAndCancelUpdate()
          // Stopped, not freed: this can run from the timer's own callback
          reqFwDataTimer->stop();
      }
@@ -132,10 +132,10 @@ index efb0bd7..24f24dd 100644
          updateManager->event,
          std::bind(&DeviceUpdater::sendCancelUpdateRequest, this));
 diff --git a/fw-update/device_updater.hpp b/fw-update/device_updater.hpp
-index c013853..bf62f2f 100644
+index e69e298..0ecda5f 100644
 --- a/fw-update/device_updater.hpp
 +++ b/fw-update/device_updater.hpp
-@@ -370,6 +370,14 @@ class DeviceUpdater
+@@ -401,6 +401,14 @@ class DeviceUpdater
       */
      void reqFwDataTimedOut();
  
@@ -150,7 +150,7 @@ index c013853..bf62f2f 100644
      /**
       * @brief Whether a request of the firmware device is a retry of the
       *        TransferComplete, VerifyComplete or ApplyComplete request that
-@@ -509,6 +517,18 @@ class DeviceUpdater
+@@ -540,6 +548,18 @@ class DeviceUpdater
       *        the UpdateComponent response before the first one
       */
      std::chrono::seconds reqFwDataTimeout{updateTimeoutSeconds};
@@ -170,10 +170,10 @@ index c013853..bf62f2f 100644
       * @brief a list of UpdateProgress objects, one for each firmware component
       *         applicable to this device
 diff --git a/fw-update/test/device_updater_test.cpp b/fw-update/test/device_updater_test.cpp
-index e1d9902..211c873 100644
+index 70bc6f9..69ed1f8 100644
 --- a/fw-update/test/device_updater_test.cpp
 +++ b/fw-update/test/device_updater_test.cpp
-@@ -95,6 +95,12 @@ class DeviceUpdaterTest : public testing::Test
+@@ -94,6 +94,12 @@ class DeviceUpdaterTest : public testing::Test
          deviceUpdater.sendUpdateComponentRequest(0);
      }
  
@@ -186,7 +186,7 @@ index e1d9902..211c873 100644
      static bool fwDataTimerRunning(const DeviceUpdater& deviceUpdater)
      {
          return deviceUpdater.reqFwDataTimer &&
-@@ -944,3 +950,32 @@ TEST_F(DeviceUpdaterTest, UpdateComponentNotSentCancelsTheUpdate)
+@@ -986,3 +992,32 @@ TEST_F(DeviceUpdaterTest, UpdateComponentNotSentCancelsTheUpdate)
      EXPECT_CALL(updateManager, updateDeviceCompletion(0, false));
      EXPECT_GT(sd_event_run(event.get(), 0), 0);
  }

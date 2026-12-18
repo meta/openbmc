@@ -1,4 +1,4 @@
-From 4f7758bd8baa794c870470edd3c2f860abb887f5 Mon Sep 17 00:00:00 2001
+From 8990b896a76ecdd18b1912b52e5fc3699802b36f Mon Sep 17 00:00:00 2001
 From: Avenash Asai Thambi <aasaitha@amd.com>
 Date: Sun, 6 Dec 2026 04:27:52 +0000
 Subject: [PATCH] fw-update: answer a retried Transfer/Verify/ApplyComplete
@@ -50,7 +50,7 @@ Upstream-Status: Submitted [https://gerrit.openbmc.org/c/openbmc/pldm/+/98111]
  3 files changed, 171 insertions(+), 5 deletions(-)
 
 diff --git a/fw-update/device_updater.cpp b/fw-update/device_updater.cpp
-index 6e6011b..91641f7 100644
+index 54f7f3a..aa044e3 100644
 --- a/fw-update/device_updater.cpp
 +++ b/fw-update/device_updater.cpp
 @@ -582,20 +582,61 @@ void DeviceUpdater::createRequestFwDataTimer()
@@ -121,7 +121,7 @@ index 6e6011b..91641f7 100644
  
  Response DeviceUpdater::requestFwData(const pldm_msg* request,
 diff --git a/fw-update/device_updater.hpp b/fw-update/device_updater.hpp
-index a6ff7c7..ad8354b 100644
+index 186acf3..c627324 100644
 --- a/fw-update/device_updater.hpp
 +++ b/fw-update/device_updater.hpp
 @@ -10,6 +10,7 @@
@@ -132,7 +132,7 @@ index a6ff7c7..ad8354b 100644
  #include <expected>
  #include <memory>
  #include <optional>
-@@ -357,6 +358,22 @@ class DeviceUpdater
+@@ -388,6 +389,22 @@ class DeviceUpdater
       */
      void createRequestFwDataTimer();
  
@@ -155,7 +155,7 @@ index a6ff7c7..ad8354b 100644
      /** @brief Response handler for a request of this updater that drops
       *         the response once the updater is gone. A released updater can
       *         still have a request outstanding, for example the
-@@ -442,6 +459,19 @@ class DeviceUpdater
+@@ -473,6 +490,19 @@ class DeviceUpdater
      /** @brief To send a PLDM request after the current command handling */
      std::unique_ptr<sdeventplus::source::Defer> pldmRequest;
  
@@ -176,7 +176,7 @@ index a6ff7c7..ad8354b 100644
       * @brief Map to hold component update status. True - success, False -
       *        cancelled
 diff --git a/fw-update/test/device_updater_test.cpp b/fw-update/test/device_updater_test.cpp
-index 6ced869..49b38de 100644
+index f9c0f57..d125e42 100644
 --- a/fw-update/test/device_updater_test.cpp
 +++ b/fw-update/test/device_updater_test.cpp
 @@ -11,6 +11,7 @@
@@ -187,7 +187,7 @@ index 6ced869..49b38de 100644
  
  #include <gmock/gmock.h>
  #include <gtest/gtest.h>
-@@ -84,6 +85,27 @@ class DeviceUpdaterTest : public testing::Test
+@@ -83,6 +84,27 @@ class DeviceUpdaterTest : public testing::Test
          return deviceUpdater.guarded(&DeviceUpdater::cancelUpdateComponent);
      }
  
@@ -215,10 +215,10 @@ index 6ced869..49b38de 100644
      int fd = -1;
      std::vector<uint8_t> compImage;
      std::ifstream package;
-@@ -548,3 +570,76 @@ static_assert(!std::is_copy_constructible_v<DeviceUpdater>);
- static_assert(!std::is_move_constructible_v<DeviceUpdater>);
- static_assert(!std::is_copy_assignable_v<DeviceUpdater>);
- static_assert(!std::is_move_assignable_v<DeviceUpdater>);
+@@ -590,3 +612,76 @@ TEST_F(DeviceUpdaterTest, ParseGetStatusResponseErrors)
+     respMsg = reinterpret_cast<const pldm_msg*>(truncated.data());
+     EXPECT_FALSE(DeviceUpdater::parseGetStatusResponse(0, respMsg, 4));
+ }
 +
 +TEST_F(DeviceUpdaterTest, RetriedCompleteRequestsAreAnsweredWithoutEffect)
 +{

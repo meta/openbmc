@@ -1,4 +1,4 @@
-From 6cd4dbdecc15ca20624382e0c78999353d02c46a Mon Sep 17 00:00:00 2001
+From d3da87369738ed430d6249150765b8f1180d5997 Mon Sep 17 00:00:00 2001
 From: Avenash Asai Thambi <aasaitha@amd.com>
 Date: Mon, 7 Dec 2026 04:57:56 +0000
 Subject: [PATCH] fw-update: fail the update when a request cannot be sent
@@ -29,7 +29,7 @@ Upstream-Status: Submitted [https://gerrit.openbmc.org/c/openbmc/pldm/+/98114]
  2 files changed, 28 insertions(+)
 
 diff --git a/fw-update/device_updater.cpp b/fw-update/device_updater.cpp
-index 4d08118..efb0bd7 100644
+index a65931c..642d423 100644
 --- a/fw-update/device_updater.cpp
 +++ b/fw-update/device_updater.cpp
 @@ -323,6 +323,7 @@ void DeviceUpdater::sendPassCompTableRequest(size_t offset)
@@ -48,7 +48,7 @@ index 4d08118..efb0bd7 100644
      }
  }
  
-@@ -1027,6 +1029,8 @@ void DeviceUpdater::sendActivateFirmwareRequest()
+@@ -1063,6 +1065,8 @@ void DeviceUpdater::sendActivateFirmwareRequest()
          error(
              "Failed to send activate firmware request for endpoint ID '{EID}', response code '{RC}'",
              "EID", eid, "RC", rc);
@@ -58,10 +58,10 @@ index 4d08118..efb0bd7 100644
  }
  
 diff --git a/fw-update/test/device_updater_test.cpp b/fw-update/test/device_updater_test.cpp
-index 67eb8ca..e1d9902 100644
+index 8df8451..70bc6f9 100644
 --- a/fw-update/test/device_updater_test.cpp
 +++ b/fw-update/test/device_updater_test.cpp
-@@ -90,6 +90,11 @@ class DeviceUpdaterTest : public testing::Test
+@@ -89,6 +89,11 @@ class DeviceUpdaterTest : public testing::Test
          return deviceUpdater.componentIndex;
      }
  
@@ -73,7 +73,7 @@ index 67eb8ca..e1d9902 100644
      static bool fwDataTimerRunning(const DeviceUpdater& deviceUpdater)
      {
          return deviceUpdater.reqFwDataTimer &&
-@@ -920,3 +925,22 @@ TEST_F(DeviceUpdaterTest, NoFirstRequestFwDataEndsTheUpdateOnce)
+@@ -962,3 +967,22 @@ TEST_F(DeviceUpdaterTest, NoFirstRequestFwDataEndsTheUpdateOnce)
      while (sd_event_run(event.get(), 0) > 0)
      {}
  }

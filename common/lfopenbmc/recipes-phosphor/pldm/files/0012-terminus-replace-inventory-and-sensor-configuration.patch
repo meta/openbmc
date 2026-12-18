@@ -1,4 +1,4 @@
-From e60fa77f34f2daa86977a28f1a9fafe87289c00c Mon Sep 17 00:00:00 2001
+From 3119a7c309f5d183aaf042cd5f75a037f46dd647 Mon Sep 17 00:00:00 2001
 From: Peter Yin <peter.yin@quantatw.com>
 Date: Tue, 31 Mar 2026 20:37:28 +0800
 Subject: [PATCH] terminus: replace inventory and sensor configuration
@@ -97,7 +97,7 @@ index a6af82c..44be2a2 100644
  
      Event event(sdeventplus::Event::get_default());
 diff --git a/platform-mc/terminus.cpp b/platform-mc/terminus.cpp
-index 5685785..508ef9f 100644
+index ebbc1db..fc7e5d4 100644
 --- a/platform-mc/terminus.cpp
 +++ b/platform-mc/terminus.cpp
 @@ -2,6 +2,7 @@
@@ -147,7 +147,7 @@ index 5685785..508ef9f 100644
      }
  
      addNextSensorFromPDRs();
-@@ -881,5 +900,127 @@ std::vector<std::string> Terminus::getSensorNames(const SensorID& sensorId)
+@@ -853,5 +872,127 @@ std::vector<std::string> Terminus::getSensorNames(const SensorID& sensorId)
      return sensorNames;
  }
  

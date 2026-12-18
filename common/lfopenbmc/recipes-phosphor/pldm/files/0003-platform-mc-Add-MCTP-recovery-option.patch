@@ -1,4 +1,4 @@
-From 77a179e99ae292845e805635fb955b439bc01eda Mon Sep 17 00:00:00 2001
+From 5ea5aab288d595844f9bf6850df5b370f3ef7c18 Mon Sep 17 00:00:00 2001
 From: Eric Yang <eric.yang.wiwynn@gmail.com>
 Date: Thu, 6 Mar 2025 16:48:20 +0800
 Subject: [PATCH] platform-mc: Add MCTP recovery option
@@ -17,10 +17,10 @@ Upstream-Status: Pending
  4 files changed, 16 insertions(+)
 
 diff --git a/common/utils.cpp b/common/utils.cpp
-index b6f95ac..4badc4b 100644
+index 87c9ce2..2030f05 100644
 --- a/common/utils.cpp
 +++ b/common/utils.cpp
-@@ -589,6 +589,7 @@ int emitStateSensorEventSignal(uint8_t tid, uint16_t sensorId,
+@@ -592,6 +592,7 @@ int emitStateSensorEventSignal(uint8_t tid, uint16_t sensorId,
  
  void recoverMctpEndpoint(const std::string& endpointObjPath)
  {
@@ -28,7 +28,7 @@ index b6f95ac..4badc4b 100644
      auto& bus = DBusHandler::getBus();
      try
      {
-@@ -606,6 +607,9 @@ void recoverMctpEndpoint(const std::string& endpointObjPath)
+@@ -609,6 +610,9 @@ void recoverMctpEndpoint(const std::string& endpointObjPath)
              "failed to make a D-Bus call to recover MCTP Endpoint, ERROR {ERR_EXCEP}",
              "ERR_EXCEP", e);
      }

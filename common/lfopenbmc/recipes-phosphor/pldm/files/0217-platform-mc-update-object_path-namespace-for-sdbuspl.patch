@@ -1,4 +1,4 @@
-From d5d08a45d215b0c2f5555600fa39f7a4411fd491 Mon Sep 17 00:00:00 2001
+From 5ebc6cee9a759a437800c4aecc0e3aeeb5220c63 Mon Sep 17 00:00:00 2001
 From: Neil Cheng <Neil.Cheng@quantatw.com>
 Date: Thu, 15 Oct 2026 15:28:43 +0800
 Subject: [PATCH] platform-mc: update object_path namespace for sdbusplus
@@ -15,10 +15,10 @@ Signed-off-by: Neil Cheng <Neil.Cheng@quantatw.com>
  2 files changed, 4 insertions(+), 4 deletions(-)
 
 diff --git a/platform-mc/terminus.cpp b/platform-mc/terminus.cpp
-index d4922f7..885721e 100644
+index 53d7b53..f20063f 100644
 --- a/platform-mc/terminus.cpp
 +++ b/platform-mc/terminus.cpp
-@@ -1079,7 +1079,7 @@ std::shared_ptr<pldm_platform_file_descriptor_pdr>
+@@ -1051,7 +1051,7 @@ std::shared_ptr<pldm_platform_file_descriptor_pdr>
  
  void Terminus::constructFilePathRecursive(
      std::shared_ptr<FileInfoStruct> file,
@@ -27,7 +27,7 @@ index d4922f7..885721e 100644
  {
      if (!file)
      {
-@@ -1192,7 +1192,7 @@ void Terminus::buildFileHierarchy()
+@@ -1164,7 +1164,7 @@ void Terminus::buildFileHierarchy()
      }
  
      // Recursively construct file hierarchy

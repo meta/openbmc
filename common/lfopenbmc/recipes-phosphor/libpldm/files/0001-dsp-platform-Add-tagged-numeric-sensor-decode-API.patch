@@ -1,4 +1,4 @@
-From 03dedf331f5208bb7d6cb2392fbb2a47404da3ae Mon Sep 17 00:00:00 2001
+From 69c9a40f4ae8d270225a81f85c0522870320a10b Mon Sep 17 00:00:00 2001
 From: Manoj Kumar Prabakaran <manojkumar.prabakaran@arm.com>
 Date: Fri, 7 Aug 2026 18:33:11 +0530
 Subject: [PATCH] dsp: platform: Add tagged numeric sensor decode API
@@ -24,10 +24,10 @@ Signed-off-by: Manoj Kumar Prabakaran <manojkumar.prabakaran@arm.com>
  7 files changed, 335 insertions(+), 85 deletions(-)
 
 diff --git a/CHANGELOG.md b/CHANGELOG.md
-index 7ad38cf..eaceddf 100644
+index 4387a33..4a42674 100644
 --- a/CHANGELOG.md
 +++ b/CHANGELOG.md
-@@ -109,6 +109,7 @@ Change categories:
+@@ -121,6 +121,7 @@ Change categories:
  ### Added
  
  - fru: New constants for additional bound on GetFRURecordTable payload size
@@ -144,10 +144,10 @@ index 9bec375..37933db 100644
   *
   *  @param[in] pdr_data - pdr data for numeric sensor
 diff --git a/src/dsp/platform.c b/src/dsp/platform.c
-index e7dfb32..c191782 100644
+index 09982b6..c969b47 100644
 --- a/src/dsp/platform.c
 +++ b/src/dsp/platform.c
-@@ -1723,93 +1723,98 @@ int decode_numeric_sensor_data(const uint8_t *sensor_data,
+@@ -1725,93 +1725,98 @@ int decode_numeric_sensor_data(const uint8_t *sensor_data,
  			       uint8_t *previous_event_state,
  			       uint8_t *sensor_data_size,
  			       uint32_t *present_reading)
@@ -305,7 +305,7 @@ index e7dfb32..c191782 100644
  }
  
  LIBPLDM_ABI_STABLE
-@@ -2456,7 +2461,7 @@ int decode_get_sensor_reading_resp(
+@@ -2468,7 +2473,7 @@ int decode_get_sensor_reading_resp(
  		return pldm_xlate_errno(pldm_msgbuf_discard(buf, rc));
  	}
  
@@ -314,8 +314,8 @@ index e7dfb32..c191782 100644
  		return pldm_msgbuf_discard(buf, PLDM_ERROR_INVALID_DATA);
  	}
  
-@@ -2491,7 +2496,7 @@ int encode_get_sensor_reading_resp(uint8_t instance_id, uint8_t completion_code,
- 		return PLDM_ERROR_INVALID_DATA;
+@@ -2509,7 +2514,7 @@ int encode_get_sensor_reading_resp(uint8_t instance_id, uint8_t completion_code,
+ 		return PLDM_ERROR_INVALID_LENGTH;
  	}
  
 -	if (sensor_data_size > PLDM_EFFECTER_DATA_SIZE_SINT32) {
@@ -323,7 +323,7 @@ index e7dfb32..c191782 100644
  		return PLDM_ERROR_INVALID_DATA;
  	}
  
-@@ -2517,15 +2522,15 @@ int encode_get_sensor_reading_resp(uint8_t instance_id, uint8_t completion_code,
+@@ -2533,15 +2538,15 @@ int encode_get_sensor_reading_resp(uint8_t instance_id, uint8_t completion_code,
  	response->previous_state = previous_state;
  	response->event_state = event_state;
  
@@ -343,7 +343,7 @@ index e7dfb32..c191782 100644
  		if (payload_length !=
  		    PLDM_GET_SENSOR_READING_MIN_RESP_BYTES + 1) {
  			return PLDM_ERROR_INVALID_LENGTH;
-@@ -2535,8 +2540,8 @@ int encode_get_sensor_reading_resp(uint8_t instance_id, uint8_t completion_code,
+@@ -2551,8 +2556,8 @@ int encode_get_sensor_reading_resp(uint8_t instance_id, uint8_t completion_code,
  		val = htole16(val);
  		memcpy(response->present_reading, &val, 2);
  
@@ -354,7 +354,7 @@ index e7dfb32..c191782 100644
  		if (payload_length !=
  		    PLDM_GET_SENSOR_READING_MIN_RESP_BYTES + 3) {
  			return PLDM_ERROR_INVALID_LENGTH;
-@@ -2545,6 +2550,16 @@ int encode_get_sensor_reading_resp(uint8_t instance_id, uint8_t completion_code,
+@@ -2561,6 +2566,16 @@ int encode_get_sensor_reading_resp(uint8_t instance_id, uint8_t completion_code,
  		memcpy(&val, present_reading, sizeof(val));
  		val = htole32(val);
  		memcpy(response->present_reading, &val, 4);
@@ -371,7 +371,7 @@ index e7dfb32..c191782 100644
  	}
  
  	return PLDM_SUCCESS;
-@@ -3095,7 +3110,7 @@ int decode_numeric_effecter_pdr_data(
+@@ -3111,7 +3126,7 @@ int decode_numeric_effecter_pdr_data(
  	if (rc) {
  		return pldm_xlate_errno(pldm_msgbuf_discard(buf, rc));
  	}

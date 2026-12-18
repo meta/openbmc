@@ -1,4 +1,4 @@
-From 7c41275364c33ec8e39c80df5ad35979a0b54e71 Mon Sep 17 00:00:00 2001
+From ff1acb185e12ca4e31ececeeeaff8bdf2e5867b0 Mon Sep 17 00:00:00 2001
 From: Chau Ly <chaul@amperecomputing.com>
 Date: Mon, 5 May 2025 03:28:40 +0000
 Subject: [PATCH] platform-mc: Parse File Descriptor PDR
@@ -52,7 +52,7 @@ index 3aa51b6..2ad6e88 100644
 +
  } // namespace pldm
 diff --git a/platform-mc/terminus.cpp b/platform-mc/terminus.cpp
-index 991d5ad..80b040f 100644
+index a6a294a..9f54636 100644
 --- a/platform-mc/terminus.cpp
 +++ b/platform-mc/terminus.cpp
 @@ -10,12 +10,16 @@
@@ -104,7 +104,7 @@ index 991d5ad..80b040f 100644
      addNextSensorFromPDRs();
  }
  
-@@ -1032,5 +1054,176 @@ int Terminus::fetchEntityManagerConfiguration()
+@@ -1004,5 +1026,176 @@ int Terminus::fetchEntityManagerConfiguration()
      return 0;
  }
  

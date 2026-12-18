@@ -1,4 +1,4 @@
-From 59004f51e8a32ed6e9f351a8482f27669a04c319 Mon Sep 17 00:00:00 2001
+From a492ff456b2bad11ac2e02e7802c2ae499c49cab Mon Sep 17 00:00:00 2001
 From: Carl Lee <carl.lee@amd.com>
 Date: Mon, 19 Oct 2026 11:42:17 +0800
 Subject: [PATCH] platform-mc: Add option to control terminus D-Bus objects
@@ -57,7 +57,7 @@ index 636e79f..27c923a 100644
  option(
      'sensor-polling-time',
 diff --git a/platform-mc/terminus.cpp b/platform-mc/terminus.cpp
-index 508ef9f..991d5ad 100644
+index fc7e5d4..a6a294a 100644
 --- a/platform-mc/terminus.cpp
 +++ b/platform-mc/terminus.cpp
 @@ -302,11 +302,13 @@ void Terminus::parseTerminusPDRs()
@@ -92,7 +92,7 @@ index 508ef9f..991d5ad 100644
  }
  
  std::shared_ptr<SensorAuxiliaryNames> Terminus::getSensorAuxiliaryNames(
-@@ -693,8 +699,10 @@ std::shared_ptr<NumericSensor> Terminus::getSensorObject(SensorID id)
+@@ -665,8 +671,10 @@ std::shared_ptr<NumericSensor> Terminus::getSensorObject(SensorID id)
      }
      if (!numericSensors.size())
      {
@@ -103,7 +103,7 @@ index 508ef9f..991d5ad 100644
          return nullptr;
      }
  
-@@ -738,13 +746,15 @@ void Terminus::updateInventoryWithFru(const uint8_t* fruData,
+@@ -710,13 +718,15 @@ void Terminus::updateInventoryWithFru(const uint8_t* fruData,
              "TID", tid);
          return;
      }

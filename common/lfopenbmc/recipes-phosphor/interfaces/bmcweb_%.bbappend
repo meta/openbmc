@@ -107,6 +107,11 @@ SRC_URI:append = " \
     file://0461-sensors-fill-expanded-sensors-from-all-interfaces.patch \
 "
 
+# Component integrity interfaces
+SRC_URI:append = " \
+    file://0500-Add-Redfish-ComponentIntegrity-resource.patch \
+"
+
 # Resolve firmware inventory RelatedItem links through D-Bus associations.
 SRC_URI:append = " \
 "

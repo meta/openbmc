@@ -110,7 +110,7 @@ class BaseWedgePowerTest(unittest.TestCase):
             return 0
         return 1
 
-    def execute_power_cmd_thread(self, cmd, results, index):
+    def execute_power_cmd_thread(self, cmd, results, index, start_barrier):
         """
         Executes a power control command in a threaded context and stores its exit code.
 
@@ -120,25 +120,26 @@ class BaseWedgePowerTest(unittest.TestCase):
 
         Args:
             cmd (str): Command to execute.
-            results (list): List to store exit codes from each thread.
+            results (list): List to store command results from each thread.
             index (int): Position in the results list for this thread's exit code.
+            start_barrier (threading.Barrier): Synchronizes command starts.
         """
         try:
-            exit_code, _ = self.run_power_cmd(cmd)
-            results[index] = exit_code
+            start_barrier.wait()
+            results[index] = self.run_power_cmd(cmd)
         except Exception as e:
-            results[index] = str(e)
+            results[index] = (None, str(e))
 
     def run_concurrent_power_command_test(self, cmd):
-        """
-        Test multiple instances running a specified power command concurrently.
-        """
+        """Test multiple instances running a power command concurrently."""
         threads = []
         results = [None] * self.NUM_INSTANCES
+        start_barrier = threading.Barrier(self.NUM_INSTANCES)
 
         for i in range(self.NUM_INSTANCES):
             thread = threading.Thread(
-                target=self.execute_power_cmd_thread, args=(cmd, results, i)
+                target=self.execute_power_cmd_thread,
+                args=(cmd, results, i, start_barrier),
             )
             threads.append(thread)
             thread.start()
@@ -146,8 +147,27 @@ class BaseWedgePowerTest(unittest.TestCase):
         for thread in threads:
             thread.join()
 
-        success_count = results.count(0)
-        busy_count = results.count(self.EBUSY_ERR)
+        return_codes = [return_code for return_code, _ in results]
+
+        if cmd == "reset":
+            self.assertTrue(
+                all(code in (0, self.EBUSY_ERR) for code in return_codes),
+                f"Unexpected concurrent reset results: {results}",
+            )
+            completed_resets = sum(
+                return_code == 0
+                and output.strip() == "Power reset x86 (userver) ... Done"
+                for return_code, output in results
+            )
+            self.assertEqual(
+                completed_resets,
+                1,
+                f"Only one command should complete the reset: {results}",
+            )
+            return
+
+        success_count = return_codes.count(0)
+        busy_count = return_codes.count(self.EBUSY_ERR)
 
         # Assert that only one instance succeeded and others received the EBUSY_ERR
         self.assertEqual(success_count, 1, "Only one instance should succeed")
@@ -220,3 +240,4 @@ class WedgePowerTest(BaseWedgePowerTest):
         if "off" in status:
             self.run_power_cmd("on")
         self.run_concurrent_power_command_test("reset")
+        self.assertIn("on", self.power_status(), "Microserver should remain on")

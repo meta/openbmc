@@ -14,6 +14,7 @@ SRC_URI:append = " \
     file://0011-Metric-Value-add-RDMA-TX-request-counters.patch \
     file://0012-Metric-Value-add-NIC-TX-error-RX-discard-and-PFC-cou.patch \
     file://0013-CXL-add-CXL-device-events.patch \
+    file://0014-inventory-define-TrustedComponent-namespace-path.patch \
 "
 
 do_write_config[depends] = ""

@@ -1,0 +1,31 @@
+From ea101529781cc89f00148cdf7b5c339fbf7f5b25 Mon Sep 17 00:00:00 2001
+From: Ankita Gawade <angawade@nvidia.com>
+Date: Thu, 19 Nov 2026 19:02:22 +0530
+Subject: [PATCH] inventory: define TrustedComponent namespace path
+
+TrustedComponent objects are hosted under
+/xyz/openbmc_project/inventory/trusted_components [1]. Define the
+namespace path in the interface so that applications can reference it.
+
+[1]: https://gerrit.openbmc.org/c/openbmc/docs/+/97752
+
+Change-Id: I7c486458b12094b94600d20378b17910b1cc6936
+Signed-off-by: Ankita Gawade <angawade@nvidia.com>
+---
+ .../Inventory/Item/TrustedComponent.interface.yaml             | 3 +++
+ 1 file changed, 3 insertions(+)
+
+diff --git a/yaml/xyz/openbmc_project/Inventory/Item/TrustedComponent.interface.yaml b/yaml/xyz/openbmc_project/Inventory/Item/TrustedComponent.interface.yaml
+index f99f4c7..c18622a 100644
+--- a/yaml/xyz/openbmc_project/Inventory/Item/TrustedComponent.interface.yaml
++++ b/yaml/xyz/openbmc_project/Inventory/Item/TrustedComponent.interface.yaml
+@@ -47,3 +47,6 @@ enumerations:
+           - name: Unknown
+             description: >
+                 Attach type not known yet.
++
++paths:
++    - namespace: /xyz/openbmc_project/inventory/trusted_components
+-- 
+2.53.1-Meta
+

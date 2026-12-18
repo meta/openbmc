@@ -1,0 +1,359 @@
+From 72fbfb77363f0e5b73dceafde6985aa8554d7223 Mon Sep 17 00:00:00 2001
+From: Amithash Prasad <amithash@meta.com>
+Date: Fri, 11 Dec 2026 11:26:47 -0800
+Subject: [PATCH 14/14] spdmd: associate ComponentIntegrity with its inventory
+ object
+
+Redfish ComponentIntegrity reports the resource it attests in
+TargetComponentURI, which bmcweb derives from an "authenticating"
+association on the ComponentIntegrity object. spdmd does not create
+this association, so clients cannot tell which component a
+ComponentIntegrity entry belongs to.
+
+Look up the board that holds the responder's Entity Manager record
+when a device is discovered:
+- TCP: the parent of the SpdmTcpResponder record
+- MCTP: the parent of the record reached through the endpoint's
+  configured_by association
+
+Add the xyz.openbmc_project.Association.Definitions interface to the
+ComponentIntegrity object with an authenticating/authenticated_by
+association to that board.
+
+mctpreactor adds the configured_by association at the endpoint path
+only after mctpd has added the endpoint, so the association is usually
+missing when spdmd discovers an MCTP device. Create the
+ComponentIntegrity object right away, and set the association when it
+appears: watch for InterfacesAdded with the Association.Definitions
+interface at the endpoint path, and look the association up once in
+case it already exists. Until then the object has no association.
+
+Change-Id: I880dce3da39234cfebdf67fbe33b2d68da11ddeb
+Signed-off-by: Amithash Prasad <amithash@meta.com>
+---
+ requester/component_integrity_dbus.hpp |  29 ++++-
+ requester/spdm_dbus_responder.cpp      | 143 ++++++++++++++++++++++++-
+ requester/spdm_dbus_responder.hpp      |  30 +++++-
+ 3 files changed, 194 insertions(+), 8 deletions(-)
+
+diff --git a/requester/component_integrity_dbus.hpp b/requester/component_integrity_dbus.hpp
+index 44d8f9f..6f55dba 100644
+--- a/requester/component_integrity_dbus.hpp
++++ b/requester/component_integrity_dbus.hpp
+@@ -4,6 +4,7 @@
+ #pragma once
+ 
+ #include "certificate_dbus.hpp"
++#include "xyz/openbmc_project/Association/Definitions/aserver.hpp"
+ #include "xyz/openbmc_project/Attestation/ComponentIntegrity/aserver.hpp"
+ #include "xyz/openbmc_project/Attestation/IdentityAuthentication/aserver.hpp"
+ #include "xyz/openbmc_project/Attestation/MeasurementSet/aserver.hpp"
+@@ -14,6 +15,7 @@
+ #include <sdbusplus/server/object.hpp>
+ 
+ #include <chrono>
++#include <optional>
+ 
+ namespace spdm
+ {
+@@ -26,13 +28,14 @@ class ComponentIntegrityTest;
+ 
+ class ComponentIntegrity;
+ 
+-/** @brief One D-Bus server for the three attestation interfaces. */
++/** @brief One D-Bus server for the attestation and association interfaces. */
+ using ComponentIntegrityServer = sdbusplus::async::server_t<
+     ComponentIntegrity,
+     sdbusplus::aserver::xyz::openbmc_project::attestation::ComponentIntegrity,
+     sdbusplus::aserver::xyz::openbmc_project::attestation::MeasurementSet,
+     sdbusplus::aserver::xyz::openbmc_project::attestation::
+-        IdentityAuthentication>;
++        IdentityAuthentication,
++    sdbusplus::aserver::xyz::openbmc_project::association::Definitions>;
+ 
+ /** @class ComponentIntegrity
+  *  @brief OpenBMC ComponentIntegrity entry implementation.
+@@ -54,14 +57,21 @@ class ComponentIntegrity : public ComponentIntegrityServer
+      * @brief Construct a new ComponentIntegrity from a bus reference
+      * @param ctx Async context for D-Bus operations
+      * @param path Object path for this component
++     * @param authenticating Inventory object this component attests, if known
+      */
+-    ComponentIntegrity(sdbusplus::async::context& ctx,
+-                       const std::string& path) :
++    ComponentIntegrity(sdbusplus::async::context& ctx, const std::string& path,
++                       const std::optional<sdbusplus::object_path>&
++                           authenticating = std::nullopt) :
+         ComponentIntegrityServer(ctx, path.c_str(),
+                                  sdbusplus::async::signal_action::defer_emit),
+         path(path)
+     {
+         initializeProperties();
++        if (authenticating)
++        {
++            associations<false>(
++                {{"authenticating", "authenticated_by", authenticating->str}});
++        }
+         emit_object_added();
+     }
+ 
+@@ -79,6 +89,17 @@ class ComponentIntegrity : public ComponentIntegrityServer
+         transport = transportIn;
+     }
+ 
++    /**
++     * @brief Associate this component with the inventory object it attests
++     * @details Emits PropertiesChanged only if the association changes.
++     * @param authenticating Inventory object this component attests
++     */
++    void setAuthenticating(const sdbusplus::object_path& authenticating)
++    {
++        associations(
++            {{"authenticating", "authenticated_by", authenticating.str}});
++    }
++
+     /**
+      * @brief Update the last updated timestamp
+      */
+diff --git a/requester/spdm_dbus_responder.cpp b/requester/spdm_dbus_responder.cpp
+index fcee5b1..75d441f 100644
+--- a/requester/spdm_dbus_responder.cpp
++++ b/requester/spdm_dbus_responder.cpp
+@@ -6,35 +6,74 @@
+ #include "libspdm_mctp_transport.hpp"
+ 
+ #include <phosphor-logging/lg2.hpp>
++#include <xyz/openbmc_project/Association/client.hpp>
++#include <xyz/openbmc_project/ObjectMapper/client.hpp>
+ 
+ #include <format>
++#include <map>
++#include <optional>
+ #include <stdexcept>
++#include <tuple>
++#include <vector>
+ 
+ PHOSPHOR_LOG2_USING;
+ 
+ namespace spdm
+ {
+ 
++namespace
++{
++
++using Associations =
++    std::vector<std::tuple<std::string, std::string, std::string>>;
++
++/** @brief The board that holds the Entity Manager record of an MCTP endpoint,
++ *         from the endpoint's configured_by association. */
++std::optional<sdbusplus::object_path> boardFromConfiguredBy(
++    const Associations& associations)
++{
++    for (const auto& [forward, reverse, endpoint] : associations)
++    {
++        if (forward == "configured_by")
++        {
++            return sdbusplus::object_path(endpoint).parent_path();
++        }
++    }
++    return std::nullopt;
++}
++
++} // namespace
++
+ SPDMDBusResponder::SPDMDBusResponder(sdbusplus::async::context& ctx,
+                                      const ResponderInfo& responderInfo) :
+     responder(responderInfo)
+ {
+     const auto devName = name();
+ 
++    // A TCP responder is discovered from its Entity Manager record, so the
++    // board that holds the record is known now. An MCTP responder's board is
++    // found through the configured_by association; see watchConfiguredBy().
++    std::optional<sdbusplus::object_path> authenticating;
++    if (std::holds_alternative<TcpResponderInfo>(responder.info))
++    {
++        authenticating = responder.path.parent_path();
++    }
++
+     const auto componentIntegrityPath =
+         std::format("{}/{}",
+                     sdbusplus::common::xyz::openbmc_project::attestation::
+                         ComponentIntegrity::namespace_path,
+                     devName);
+-    componentIntegrity =
+-        std::make_unique<ComponentIntegrity>(ctx, componentIntegrityPath);
++    componentIntegrity = std::make_shared<ComponentIntegrity>(
++        ctx, componentIntegrityPath, authenticating);
+     std::visit(
+-        [this](const auto& info) {
++        [this, &ctx](const auto& info) {
+             using T = std::decay_t<decltype(info)>;
+             if constexpr (std::is_same_v<T, MctpResponderInfo>)
+             {
+                 componentIntegrity->setTransport(
+                     std::make_shared<SpdmMctpTransport>(info.eid));
++                watchConfiguredBy(ctx);
+             }
+         },
+         responderInfo.info);
+@@ -51,6 +90,104 @@ SPDMDBusResponder::SPDMDBusResponder(sdbusplus::async::context& ctx,
+          devName, "PATH", responder.path);
+ }
+ 
++void SPDMDBusResponder::watchConfiguredBy(sdbusplus::async::context& ctx)
++{
++    using Definitions =
++        sdbusplus::common::xyz::openbmc_project::association::Definitions;
++
++    // Register the match before the lookup so that an association added
++    // while the lookup is in flight is not missed. The match is owned by this
++    // object, so the callback never runs after it is destroyed.
++    configuredByMatch = std::make_unique<sdbusplus::bus::match_t>(
++        ctx.get_bus(),
++        sdbusplus::bus::match::rules::interfacesAddedAtPath(responder.path.str),
++        [this](sdbusplus::message_t& msg) {
++            // Values of other interfaces' properties at this path, such as
++            // mctpd's endpoint interfaces, are skipped by the read.
++            sdbusplus::object_path path;
++            std::map<std::string,
++                     std::map<std::string, Definitions::PropertiesVariant>>
++                interfaces;
++            try
++            {
++                msg.read(path, interfaces);
++            }
++            catch (const sdbusplus::exception_t& e)
++            {
++                debug("Failed to read InterfacesAdded for {PATH}: {ERR}",
++                      "PATH", responder.path, "ERR", e);
++                return;
++            }
++            if (path != responder.path)
++            {
++                return;
++            }
++
++            auto intf = interfaces.find(Definitions::interface);
++            if (intf == interfaces.end())
++            {
++                return;
++            }
++            auto prop =
++                intf->second.find(Definitions::property_names::associations);
++            if (prop == intf->second.end())
++            {
++                return;
++            }
++            const auto* associations = std::get_if<Associations>(&prop->second);
++            if (associations == nullptr)
++            {
++                return;
++            }
++            if (auto board = boardFromConfiguredBy(*associations))
++            {
++                info("Associating SPDM device at {PATH} with {BOARD}", "PATH",
++                     responder.path, "BOARD", *board);
++                componentIntegrity->setAuthenticating(*board);
++            }
++        });
++
++    ctx.spawn(lookupConfiguredBy(ctx, responder.path, componentIntegrity));
++}
++
++auto SPDMDBusResponder::lookupConfiguredBy(
++    sdbusplus::async::context& ctx, sdbusplus::object_path endpoint,
++    std::weak_ptr<ComponentIntegrity> componentIntegrity)
++    -> sdbusplus::async::task<>
++{
++    using Association = sdbusplus::client::xyz::openbmc_project::Association<>;
++    using Mapper = sdbusplus::client::xyz::openbmc_project::ObjectMapper<>;
++
++    auto configuredBy = endpoint.str + "/configured_by";
++    std::vector<sdbusplus::object_path> records;
++    try
++    {
++        records = co_await Association(ctx)
++                      .service(Mapper::default_service)
++                      .path(configuredBy)
++                      .endpoints();
++    }
++    catch (const sdbusplus::exception_t& e)
++    {
++        // The association is usually added after the endpoint; the match in
++        // watchConfiguredBy() handles that case.
++        debug("No configured_by association for {PATH} yet: {ERR}", "PATH",
++              endpoint, "ERR", e);
++        co_return;
++    }
++
++    // The responder may have been destroyed while the lookup was in flight.
++    auto target = componentIntegrity.lock();
++    if (!target || records.empty())
++    {
++        co_return;
++    }
++    auto board = records.front().parent_path();
++    info("Associating SPDM device at {PATH} with {BOARD}", "PATH", endpoint,
++         "BOARD", board);
++    target->setAuthenticating(board);
++}
++
+ std::string SPDMDBusResponder::name() const
+ {
+     return std::visit(
+diff --git a/requester/spdm_dbus_responder.hpp b/requester/spdm_dbus_responder.hpp
+index b62d091..142e92e 100644
+--- a/requester/spdm_dbus_responder.hpp
++++ b/requester/spdm_dbus_responder.hpp
+@@ -8,7 +8,9 @@
+ #include "trusted_component_dbus.hpp"
+ 
+ #include <sdbusplus/async.hpp>
++#include <sdbusplus/bus/match.hpp>
+ 
++#include <memory>
+ #include <string>
+ 
+ namespace spdm
+@@ -46,10 +48,36 @@ class SPDMDBusResponder
+     }
+ 
+   private:
++    /**
++     * @brief Associate an MCTP device with the inventory object it attests.
++     * @details mctpreactor adds the configured_by association at the endpoint
++     *          path after mctpd has added the endpoint, so the association is
++     *          often missing when the device is discovered. Watch for it to
++     *          be added, and look it up once in case it already exists.
++     * @param ctx Async context for D-Bus operations
++     */
++    void watchConfiguredBy(sdbusplus::async::context& ctx);
++
++    /**
++     * @brief Look up the configured_by association of an MCTP endpoint and
++     *        associate the ComponentIntegrity object with the board that
++     *        holds the Entity Manager record.
++     * @param ctx Async context for D-Bus operations
++     * @param endpoint mctpd endpoint path
++     * @param componentIntegrity Object to update, if it still exists when the
++     *        lookup completes
++     */
++    static auto lookupConfiguredBy(
++        sdbusplus::async::context& ctx, sdbusplus::object_path endpoint,
++        std::weak_ptr<ComponentIntegrity> componentIntegrity)
++        -> sdbusplus::async::task<>;
++
+     ResponderInfo responder;
+ 
+     /** @brief D-Bus ComponentIntegrity interface object for this device. */
+-    std::unique_ptr<ComponentIntegrity> componentIntegrity;
++    std::shared_ptr<ComponentIntegrity> componentIntegrity;
++    /** @brief Match for mctpreactor adding the configured_by association. */
++    std::unique_ptr<sdbusplus::bus::match_t> configuredByMatch;
+     /** @brief D-Bus TrustedComponent interface object for this device. */
+     std::unique_ptr<TrustedComponent> trustedComponent;
+ };
+-- 
+2.53.1-Meta
+

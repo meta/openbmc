@@ -1,0 +1,582 @@
+From 3512f63465245fa1c2c500032018b8894579e268 Mon Sep 17 00:00:00 2001
+From: Ratan Gupta <ratankgupta31@gmail.com>
+Date: Thu, 25 Sep 2025 15:24:01 +0530
+Subject: [PATCH 10/14] spdm: Implement Get Signed Measurements functionality
+
+- Add spdmGetSignedMeasurements D-Bus method
+- Implement measurement index validation
+- Support individual and bulk measurement retrieval
+- Add certificate management integration for measurement signing
+
+Change-Id: I69e609f79c0b983e4ad4e47300e01502de104eb4
+Signed-off-by: Ratan Gupta <ratankgupta31@gmail.com>
+---
+ requester/component_integrity_dbus.cpp | 230 ++++++++++++++++++++++++-
+ requester/component_integrity_dbus.hpp |  54 ++++++
+ requester/utils/base64.hpp             |  48 ++++++
+ tests/test_component_integrity.cpp     |  62 ++++++-
+ tests/test_spdm_discovery.cpp          |  20 +--
+ 5 files changed, 391 insertions(+), 23 deletions(-)
+ create mode 100644 requester/utils/base64.hpp
+
+diff --git a/requester/component_integrity_dbus.cpp b/requester/component_integrity_dbus.cpp
+index 5829ef2..dc1cdb9 100644
+--- a/requester/component_integrity_dbus.cpp
++++ b/requester/component_integrity_dbus.cpp
+@@ -4,6 +4,8 @@
+ #include "component_integrity_dbus.hpp"
+ 
+ #include "libspdm_transport.hpp"
++#include "utils/base64.hpp"
++#include "utils/mapper.hpp"
+ 
+ extern "C"
+ {
+@@ -15,6 +17,8 @@ extern "C"
+ 
+ #include <phosphor-logging/lg2.hpp>
+ 
++#include <set>
++
+ namespace spdm
+ {
+ 
+@@ -31,26 +35,122 @@ void ComponentIntegrity::initializeProperties()
+     enabled<false>(true);
+ }
+ 
+-/**
+- * @brief Validate measurement indices
+- * @param measurementIndices Vector of measurement indices to validate
+- * @throws InvalidArgument if any index is invalid
+- */
+ void ComponentIntegrity::validateMeasurementIndices(
+     const std::vector<size_t>& measurementIndices)
++{
++    // Handle empty vector - treat as get all measurements
++    if (measurementIndices.empty())
++    {
++        lg2::debug(
++            "No measurement indices specified, requesting all measurements (0xFF)");
++        return;
++    }
++
++    // Handle special cases
++    if (measurementIndices.size() == 1)
++    {
++        if (measurementIndices[0] == 0)
++        {
++            lg2::debug("Requesting total number of measurements (0)");
++            return;
++        }
++        else if (measurementIndices[0] == 255)
++        {
++            lg2::debug("Requesting all measurements (255)");
++            return;
++        }
++    }
++
++    // Validate special value combinations
++    validateSpecialValueCombinations(measurementIndices);
++
++    // Validate regular indices (1-254)
++    validateRegularIndices(measurementIndices);
++
++    // Check for duplicate indices
++    checkForDuplicateIndices(measurementIndices);
++
++    lg2::debug("Validated {COUNT} unique measurement indices in range 1-254",
++               "COUNT", measurementIndices.size());
++}
++
++void ComponentIntegrity::validateSpecialValueCombinations(
++    const std::vector<size_t>& measurementIndices)
+ {
+     using namespace sdbusplus::xyz::openbmc_project::Common::Error;
+ 
++    // Check for special values that cannot be mixed with others
++    bool hasZero = false;
++    bool has255 = false;
++    bool hasRegularIndices = false;
++
+     for (const auto& idx : measurementIndices)
+     {
+-        if (idx > 255)
++        if (idx == 0)
++            hasZero = true;
++        else if (idx == 255)
++            has255 = true;
++        else if (idx >= 1 && idx <= 254)
++            hasRegularIndices = true;
++    }
++
++    // Validate special value combinations
++    if (hasZero && has255)
++    {
++        lg2::error(
++            "Cannot mix index 0 (total count) and 255 (all measurements)");
++        throw InvalidArgument();
++    }
++
++    if (hasZero && hasRegularIndices)
++    {
++        lg2::error(
++            "Cannot mix index 0 (total count) with specific measurement indices");
++        throw InvalidArgument();
++    }
++
++    if (has255 && hasRegularIndices)
++    {
++        lg2::error(
++            "Cannot mix index 255 (all measurements) with specific measurement indices");
++        throw InvalidArgument();
++    }
++}
++
++void ComponentIntegrity::validateRegularIndices(
++    const std::vector<size_t>& measurementIndices)
++{
++    using namespace sdbusplus::xyz::openbmc_project::Common::Error;
++
++    // Validate regular indices (1-254)
++    for (const auto& idx : measurementIndices)
++    {
++        if (idx < 1 || idx > 254)
+         {
+-            lg2::error("Invalid measurement index: {INDEX}", "INDEX", idx);
++            lg2::error(
++                "Invalid measurement index: {INDEX}. Must be between 1-254",
++                "INDEX", idx);
+             throw InvalidArgument();
+         }
+     }
+ }
+ 
++void ComponentIntegrity::checkForDuplicateIndices(
++    const std::vector<size_t>& measurementIndices)
++{
++    using namespace sdbusplus::xyz::openbmc_project::Common::Error;
++
++    // Check for duplicate indices
++    std::set<size_t> uniqueIndices(measurementIndices.begin(),
++                                   measurementIndices.end());
++    if (uniqueIndices.size() != measurementIndices.size())
++    {
++        lg2::error(
++            "Duplicate measurement indices found. All indices must be unique");
++        throw InvalidArgument();
++    }
++}
++
+ /**
+  * @brief Initialize SPDM connection
+  * @throws std::runtime_error if initialization fails
+@@ -136,6 +236,117 @@ std::tuple<uint8_t, std::vector<uint8_t>, size_t>
+     return {slotMask, digestBuffer, totalDigestSize};
+ }
+ 
++std::string ComponentIntegrity::getSignedMeasurements(
++    const std::vector<size_t>& measurementIndices, const std::string& nonce,
++    size_t slotId)
++{
++    lg2::debug(
++        "Getting signed measurements for slot {SLOTID}, nonce length: {NONCE_LEN}",
++        "SLOTID", slotId, "NONCE_LEN", nonce.length());
++
++    if (!transport)
++    {
++        lg2::error("Transport is null");
++        throw std::runtime_error("SPDM transport not initialized");
++    }
++
++    if (!transport->spdmContext)
++    {
++        lg2::error("SPDM context is null");
++        throw std::runtime_error("SPDM context not initialized");
++    }
++
++    // If no specific indices requested, get all measurements
++    std::vector<size_t> indicesToProcess = measurementIndices;
++    if (indicesToProcess.empty())
++    {
++        lg2::debug(
++            "No measurement indices specified, requesting all measurements");
++        indicesToProcess = {255}; // Request all measurements
++    }
++
++    // Buffer to collect all measurements
++    std::vector<uint8_t> allMeasurements;
++
++    // Loop through each measurement index and get measurements individually
++    for (const auto& idx : indicesToProcess)
++    {
++        auto [measurementData,
++              numberOfBlocks] = getSingleMeasurement(idx, slotId);
++        processMeasurementData(idx, measurementData, allMeasurements,
++                               numberOfBlocks);
++    }
++
++    // Convert combined measurements to base64 for D-Bus transport
++    std::string base64Measurement = spdm::base64Encode(allMeasurements);
++
++    lg2::debug(
++        "Successfully retrieved {COUNT} measurements, total size: {SIZE} bytes",
++        "COUNT", indicesToProcess.size(), "SIZE", allMeasurements.size());
++
++    return base64Measurement;
++}
++
++std::pair<std::vector<uint8_t>, uint8_t>
++    ComponentIntegrity::getSingleMeasurement(size_t measurementIndex,
++                                             size_t slotId)
++{
++    uint8_t measurementOperation = static_cast<uint8_t>(measurementIndex);
++
++    // Buffer for single measurement response
++    constexpr size_t MAX_MEASUREMENT_SIZE = 4096;
++    std::vector<uint8_t> measurementBuffer(MAX_MEASUREMENT_SIZE);
++    uint32_t measurementSize = measurementBuffer.size();
++    uint8_t contentChanged = 0;
++    uint8_t numberOfBlocks = 0;
++
++    // Call libspdm to get single measurement
++    libspdm_return_t status = libspdm_get_measurement(
++        transport->spdmContext.get(),
++        nullptr, // No session
++        0,       // request_attribute
++        measurementOperation, static_cast<uint8_t>(slotId), &contentChanged,
++        &numberOfBlocks, &measurementSize, measurementBuffer.data());
++
++    if (LIBSPDM_STATUS_IS_ERROR(status))
++    {
++        lg2::error(
++            "libspdm_get_measurement failed for index {INDEX}, status: 0x{STATUS:X}",
++            "INDEX", measurementIndex, "STATUS", status);
++        throw std::runtime_error("Failed to get signed measurements");
++    }
++
++    // Resize buffer to actual measurement size
++    measurementBuffer.resize(measurementSize);
++
++    return {measurementBuffer, numberOfBlocks};
++}
++
++void ComponentIntegrity::processMeasurementData(
++    size_t measurementIndex, const std::vector<uint8_t>& measurementData,
++    std::vector<uint8_t>& allMeasurements, uint8_t numberOfBlocks)
++{
++    // For index 0 (total count), we only get the count, not actual measurements
++    if (measurementIndex == 0)
++    {
++        lg2::debug("Retrieved measurement count: {COUNT} blocks", "COUNT",
++                   numberOfBlocks);
++        // For count-only requests, we might want to return just the count info
++        // or handle it differently based on requirements
++    }
++    else
++    {
++        // Append this measurement to the combined buffer
++        allMeasurements.insert(allMeasurements.end(), measurementData.begin(),
++                               measurementData.end());
++
++        lg2::debug(
++            "Retrieved measurement {INDEX}, size: {SIZE} bytes, blocks: {BLOCKS}",
++            "INDEX", measurementIndex, "SIZE", measurementData.size(), "BLOCKS",
++            numberOfBlocks);
++    }
++}
++
+ /**
+  * @brief Async D-Bus method that handles SPDM signed measurements requests
+  *
+@@ -160,7 +371,10 @@ auto ComponentIntegrity::method_call(
+               totalDigestSize] = getCertificateDigests();
+         auto [certPem, certRaw, certLeaf] = getCertificate(slotId);
+ 
+-        std::string signedMeas{};
++        // Get signed measurements using libspdm
++        std::string signedMeas =
++            getSignedMeasurements(measurementIndices, nonce, slotId);
++
+         std::string chassisId = sdbusplus::object_path(path).filename();
+         auto objectPath = updateCertificateObject(chassisId, certPem, certLeaf);
+         auto* spdmCtx =
+diff --git a/requester/component_integrity_dbus.hpp b/requester/component_integrity_dbus.hpp
+index f1f6172..7e6d8b6 100644
+--- a/requester/component_integrity_dbus.hpp
++++ b/requester/component_integrity_dbus.hpp
+@@ -122,6 +122,29 @@ class ComponentIntegrity : public ComponentIntegrityServer
+     void validateMeasurementIndices(
+         const std::vector<size_t>& measurementIndices);
+ 
++    /**
++     * @brief Check for special value combinations in measurement indices
++     * @param measurementIndices Vector of measurement indices to check
++     * @throws InvalidArgument if invalid combinations are found
++     */
++    void validateSpecialValueCombinations(
++        const std::vector<size_t>& measurementIndices);
++
++    /**
++     * @brief Validate regular measurement indices (1-254)
++     * @param measurementIndices Vector of measurement indices to validate
++     * @throws InvalidArgument if any index is invalid
++     */
++    void validateRegularIndices(const std::vector<size_t>& measurementIndices);
++
++    /**
++     * @brief Check for duplicate measurement indices
++     * @param measurementIndices Vector of measurement indices to check
++     * @throws InvalidArgument if duplicates are found
++     */
++    void checkForDuplicateIndices(
++        const std::vector<size_t>& measurementIndices);
++
+     /**
+      * @brief Initialize SPDM connection
+      * @throws std::runtime_error if initialization fails
+@@ -176,6 +199,37 @@ class ComponentIntegrity : public ComponentIntegrityServer
+                                         const std::string& certPem,
+                                         const std::vector<uint8_t>& leafCert);
+ 
++    /**
++     * @brief Get signed measurements from SPDM device
++     * @param measurementIndices Vector of measurement indices to request
++     * @param nonce Nonce for freshness
++     * @param slotId Certificate slot ID for signing
++     * @return Base64 encoded signed measurements
++     */
++    std::string getSignedMeasurements(
++        const std::vector<size_t>& measurementIndices, const std::string& nonce,
++        size_t slotId);
++
++    /**
++     * @brief Get a single measurement from SPDM device
++     * @param measurementIndex Measurement index to request
++     * @param slotId Certificate slot ID for signing
++     * @return Pair of measurement data and number of blocks
++     */
++    std::pair<std::vector<uint8_t>, uint8_t> getSingleMeasurement(
++        size_t measurementIndex, size_t slotId);
++
++    /**
++     * @brief Process measurement data based on index type
++     * @param measurementIndex The measurement index
++     * @param measurementData The raw measurement data
++     * @param allMeasurements Buffer to append data to
++     * @param numberOfBlocks Number of blocks in the measurement
++     */
++    void processMeasurementData(
++        size_t measurementIndex, const std::vector<uint8_t>& measurementData,
++        std::vector<uint8_t>& allMeasurements, uint8_t numberOfBlocks);
++
+   private:
+     std::shared_ptr<spdm::SpdmTransport> transport;
+ 
+diff --git a/requester/utils/base64.hpp b/requester/utils/base64.hpp
+new file mode 100644
+index 0000000..d4dd523
+--- /dev/null
++++ b/requester/utils/base64.hpp
+@@ -0,0 +1,48 @@
++// SPDX-License-Identifier: Apache-2.0
++// SPDX-FileCopyrightText: Copyright OpenBMC Authors
++
++#pragma once
++
++#include <array>
++#include <cstdint>
++#include <string>
++#include <vector>
++
++namespace spdm
++{
++
++/** @brief Encode binary data as a Base64 string.
++ *
++ *  @param data  Input bytes to encode.
++ *  @return      Base64-encoded string (no line breaks, no padding stripped).
++ */
++inline std::string base64Encode(const std::vector<uint8_t>& data)
++{
++    static constexpr std::string_view table =
++        "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
++
++    std::string result;
++    result.reserve(((data.size() + 2) / 3) * 4);
++
++    for (size_t i = 0; i < data.size(); i += 3)
++    {
++        uint32_t group = static_cast<uint32_t>(data[i]) << 16;
++        if (i + 1 < data.size())
++        {
++            group |= static_cast<uint32_t>(data[i + 1]) << 8;
++        }
++        if (i + 2 < data.size())
++        {
++            group |= static_cast<uint32_t>(data[i + 2]);
++        }
++
++        result += table[(group >> 18) & 0x3F];
++        result += table[(group >> 12) & 0x3F];
++        result += (i + 1 < data.size()) ? table[(group >> 6) & 0x3F] : '=';
++        result += (i + 2 < data.size()) ? table[group & 0x3F] : '=';
++    }
++
++    return result;
++}
++
++} // namespace spdm
+diff --git a/tests/test_component_integrity.cpp b/tests/test_component_integrity.cpp
+index 6065e84..65bd203 100644
+--- a/tests/test_component_integrity.cpp
++++ b/tests/test_component_integrity.cpp
+@@ -178,7 +178,7 @@ class ComponentIntegrityTest : public ::testing::Test
+ // Test validateMeasurementIndices with valid indices
+ TEST_F(ComponentIntegrityTest, ValidateMeasurementIndicesValidTest)
+ {
+-    std::vector<size_t> validIndices = {0, 1, 2, 255};
++    std::vector<size_t> validIndices = {1, 2, 3, 4, 5};
+ 
+     // This should not throw
+     EXPECT_NO_THROW(validateMeasurementIndices(validIndices));
+@@ -321,8 +321,8 @@ TEST_F(ComponentIntegrityTest, ValidateMeasurementIndicesEmptyTest)
+ // Test validateMeasurementIndices with large indices
+ TEST_F(ComponentIntegrityTest, ValidateMeasurementIndicesLargeTest)
+ {
+-    std::vector<size_t> largeIndices = {0, 1, 2, 3,  4,   5,   6,
+-                                        7, 8, 9, 10, 100, 200, 255};
++    std::vector<size_t> largeIndices = {1, 2, 3,  4,   5,   6,  7,
++                                        8, 9, 10, 100, 200, 254};
+ 
+     // This should not throw
+     EXPECT_NO_THROW(validateMeasurementIndices(largeIndices));
+@@ -331,7 +331,8 @@ TEST_F(ComponentIntegrityTest, ValidateMeasurementIndicesLargeTest)
+ // Test validateMeasurementIndices with boundary values
+ TEST_F(ComponentIntegrityTest, ValidateMeasurementIndicesBoundaryTest)
+ {
+-    std::vector<size_t> boundaryIndices = {0, 255}; // Min and max valid values
++    std::vector<size_t> boundaryIndices = {
++        1, 254}; // Min and max valid regular indices
+ 
+     // This should not throw
+     EXPECT_NO_THROW(validateMeasurementIndices(boundaryIndices));
+@@ -391,6 +392,59 @@ TEST_F(ComponentIntegrityTest, ValidateMeasurementIndicesVeryLargeInvalidTest)
+         sdbusplus::xyz::openbmc_project::Common::Error::InvalidArgument);
+ }
+ 
++// Test validateMeasurementIndices with mixing 0 and 255 (should be invalid)
++TEST_F(ComponentIntegrityTest, ValidateMeasurementIndicesMixZeroAnd255Test)
++{
++    std::vector<size_t> mixedIndices = {0, 255};
++
++    // This should throw InvalidArgument
++    EXPECT_THROW(
++        validateMeasurementIndices(mixedIndices),
++        sdbusplus::xyz::openbmc_project::Common::Error::InvalidArgument);
++}
++
++// Test validateMeasurementIndices with mixing 0 and regular indices (should be
++// invalid)
++TEST_F(ComponentIntegrityTest, ValidateMeasurementIndicesMixZeroAndRegularTest)
++{
++    std::vector<size_t> mixedIndices = {0, 1, 2, 3};
++
++    // This should throw InvalidArgument
++    EXPECT_THROW(
++        validateMeasurementIndices(mixedIndices),
++        sdbusplus::xyz::openbmc_project::Common::Error::InvalidArgument);
++}
++
++// Test validateMeasurementIndices with mixing 255 and regular indices (should
++// be invalid)
++TEST_F(ComponentIntegrityTest, ValidateMeasurementIndicesMix255AndRegularTest)
++{
++    std::vector<size_t> mixedIndices = {255, 1, 2, 3};
++
++    // This should throw InvalidArgument
++    EXPECT_THROW(
++        validateMeasurementIndices(mixedIndices),
++        sdbusplus::xyz::openbmc_project::Common::Error::InvalidArgument);
++}
++
++// Test validateMeasurementIndices with single index 0 (should be valid)
++TEST_F(ComponentIntegrityTest, ValidateMeasurementIndicesSingleZeroTest)
++{
++    std::vector<size_t> singleZero = {0};
++
++    // This should not throw
++    EXPECT_NO_THROW(validateMeasurementIndices(singleZero));
++}
++
++// Test validateMeasurementIndices with single index 255 (should be valid)
++TEST_F(ComponentIntegrityTest, ValidateMeasurementIndicesSingle255Test)
++{
++    std::vector<size_t> single255 = {255};
++
++    // This should not throw
++    EXPECT_NO_THROW(validateMeasurementIndices(single255));
++}
++
+ // --- New tests for certificate get functionality ---
+ 
+ /*
+diff --git a/tests/test_spdm_discovery.cpp b/tests/test_spdm_discovery.cpp
+index 59615b9..496883f 100644
+--- a/tests/test_spdm_discovery.cpp
++++ b/tests/test_spdm_discovery.cpp
+@@ -4,8 +4,8 @@
+ #include "spdm_discovery.hpp"
+ 
+ #include <sdbusplus/async.hpp>
+-#include <sdbusplus/message/types.hpp>
+ 
++#include <memory>
+ #include <unordered_map>
+ #include <unordered_set>
+ 
+@@ -39,17 +39,15 @@ struct MockTransport
+ static_assert(details::DiscoveryType<MockTransport>,
+               "MockTransport must satisfy DiscoveryType concept");
+ 
+-// Helper: construct a ResponderInfo for testing.
++// Helper: build an MCTP ResponderInfo from a numeric id.
+ static ResponderInfo makeResponder(int id)
+ {
+-    std::string path =
+-        "/xyz/openbmc_project/mctp/endpoint/" + std::to_string(id);
+-    std::string uuid = "test-uuid-" + std::to_string(id);
+-    uint8_t eid = static_cast<uint8_t>(id * 0x10);
+     constexpr uint32_t networkId = 1;
+-    return ResponderInfo{sdbusplus::object_path(path),
+-                         MctpResponderInfo{networkId, eid, uuid},
+-                         TransportType::MCTP};
++    return {sdbusplus::object_path(
++                "/xyz/openbmc_project/mctp/endpoint/" + std::to_string(id)),
++            MctpResponderInfo{networkId, static_cast<uint8_t>(id),
++                              "uuid-" + std::to_string(id)},
++            TransportType::MCTP};
+ }
+ 
+ // Helper: run a coroutine inside a temporary async context.
+@@ -70,7 +68,7 @@ TEST_F(SPDMDiscoveryTest, DiscoverSingleDevice)
+     SPDMDiscovery disc;
+     MockTransport mock;
+ 
+-    auto responder1 = makeResponder(1);
++    auto responder1 = makeResponder(0x10);
+     mock.devicesToAdd.push_back(responder1);
+ 
+     disc.discover(mock);
+@@ -87,7 +85,7 @@ TEST_F(SPDMDiscoveryTest, DiscoverSingleDevice)
+ 
+         const auto& mctp = std::get<MctpResponderInfo>(d.info);
+         EXPECT_EQ(mctp.eid, 0x10);
+-        EXPECT_EQ(mctp.uuid, "test-uuid-1");
++        EXPECT_EQ(mctp.uuid, "uuid-16");
+     });
+ }
+ 
+-- 
+2.53.1-Meta
+

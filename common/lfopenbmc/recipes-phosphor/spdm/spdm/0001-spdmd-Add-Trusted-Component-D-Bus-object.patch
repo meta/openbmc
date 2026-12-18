@@ -1,0 +1,225 @@
+From cb833ef6b10c770cbe327940b26d0608b5e675f4 Mon Sep 17 00:00:00 2001
+From: Chinmay Shripad Hegde <hosmanechinmay@gmail.com>
+Date: Tue, 6 May 2025 17:24:47 +0530
+Subject: [PATCH 01/14] spdmd: Add Trusted Component D-Bus object
+
+Create a TrustedComponent D-Bus object for each discovered SPDM
+responder under /xyz/openbmc_project/inventory/trusted_components.
+Use the namespace declared in the TrustedComponent interface [1].
+
+Move the ObjectManager to /xyz/openbmc_project so it covers both
+ComponentIntegrity and TrustedComponent objects.
+
+Tested:
+- spdmd creates a TrustedComponent object for every SPDM MCTP
+  endpoint at startup.
+- TrustedComponentType on each object is Unknown, the interface
+  default.
+
+[1]: https://gerrit.openbmc.org/c/openbmc/phosphor-dbus-interfaces/+/97530
+
+Change-Id: I018054408db5a753290ad5da7e2a8b0e44d427f3
+Signed-off-by: Chinmay Shripad Hegde <hosmanechinmay@gmail.com>
+Signed-off-by: Ankita Gawade <angawade@nvidia.com>
+---
+ meson.build                          |  1 +
+ requester/spdm_dbus_responder.cpp    | 10 ++++++
+ requester/spdm_dbus_responder.hpp    |  5 +++
+ requester/spdmd.cpp                  |  2 +-
+ requester/spdmd.hpp                  |  4 ++-
+ requester/trusted_component_dbus.cpp | 22 ++++++++++++
+ requester/trusted_component_dbus.hpp | 54 ++++++++++++++++++++++++++++
+ 7 files changed, 96 insertions(+), 2 deletions(-)
+ create mode 100644 requester/trusted_component_dbus.cpp
+ create mode 100644 requester/trusted_component_dbus.hpp
+
+diff --git a/meson.build b/meson.build
+index bb081bf..79f344b 100644
+--- a/meson.build
++++ b/meson.build
+@@ -46,6 +46,7 @@ spdmd_src = [
+     'requester/utils/paths.cpp',
+     'requester/spdm_dbus_responder.cpp',
+     'requester/component_integrity_dbus.cpp',
++    'requester/trusted_component_dbus.cpp',
+ ]
+ 
+ spdmd_lib = static_library(
+diff --git a/requester/spdm_dbus_responder.cpp b/requester/spdm_dbus_responder.cpp
+index dadb1fd..d630d9b 100644
+--- a/requester/spdm_dbus_responder.cpp
++++ b/requester/spdm_dbus_responder.cpp
+@@ -18,6 +18,7 @@ SPDMDBusResponder::SPDMDBusResponder(sdbusplus::async::context& ctx,
+     responder(responderInfo)
+ {
+     const auto devName = name();
++
+     const auto componentIntegrityPath =
+         std::format("{}/{}",
+                     sdbusplus::common::xyz::openbmc_project::attestation::
+@@ -25,6 +26,15 @@ SPDMDBusResponder::SPDMDBusResponder(sdbusplus::async::context& ctx,
+                     devName);
+     componentIntegrity =
+         std::make_unique<ComponentIntegrity>(ctx, componentIntegrityPath);
++
++    const auto trustedComponentPath =
++        std::format("{}/{}",
++                    sdbusplus::common::xyz::openbmc_project::inventory::item::
++                        TrustedComponent::namespace_path,
++                    devName);
++    trustedComponent =
++        std::make_unique<TrustedComponent>(ctx, trustedComponentPath);
++
+     info("Created SPDM D-Bus responder for device {ID} at {PATH}", "ID",
+          devName, "PATH", responder.path);
+ }
+diff --git a/requester/spdm_dbus_responder.hpp b/requester/spdm_dbus_responder.hpp
+index a9af065..b62d091 100644
+--- a/requester/spdm_dbus_responder.hpp
++++ b/requester/spdm_dbus_responder.hpp
+@@ -5,6 +5,7 @@
+ 
+ #include "component_integrity_dbus.hpp"
+ #include "spdm_discovery.hpp"
++#include "trusted_component_dbus.hpp"
+ 
+ #include <sdbusplus/async.hpp>
+ 
+@@ -32,6 +33,7 @@ class SPDMDBusResponder
+      */
+     explicit SPDMDBusResponder(sdbusplus::async::context& ctx,
+                                const ResponderInfo& responderInfo);
++
+     ~SPDMDBusResponder() = default;
+ 
+     /** @brief Device name derived from responder transport info */
+@@ -45,8 +47,11 @@ class SPDMDBusResponder
+ 
+   private:
+     ResponderInfo responder;
++
+     /** @brief D-Bus ComponentIntegrity interface object for this device. */
+     std::unique_ptr<ComponentIntegrity> componentIntegrity;
++    /** @brief D-Bus TrustedComponent interface object for this device. */
++    std::unique_ptr<TrustedComponent> trustedComponent;
+ };
+ 
+ } // namespace spdm
+diff --git a/requester/spdmd.cpp b/requester/spdmd.cpp
+index bbb96a0..fcdc005 100644
+--- a/requester/spdmd.cpp
++++ b/requester/spdmd.cpp
+@@ -39,7 +39,7 @@ int main(int argc, char* argv[])
+     // Create object manager for D-Bus object registration
+     sdbusplus::server::manager_t objManager(ctx, objManagerPath);
+ 
+-    PolicyManager policyManager(ctx, objManagerPath);
++    PolicyManager policyManager(ctx, policyPath);
+ 
+     SPDMDiscovery discovery{};
+ 
+diff --git a/requester/spdmd.hpp b/requester/spdmd.hpp
+index 5963e98..0df4037 100644
+--- a/requester/spdmd.hpp
++++ b/requester/spdmd.hpp
+@@ -3,6 +3,8 @@
+ 
+ #include <xyz/openbmc_project/Attestation/ComponentIntegrity/common.hpp>
+ 
+-constexpr auto objManagerPath = sdbusplus::common::xyz::openbmc_project::
++// Lowest common path of the D-Bus objects that spdmd hosts.
++constexpr auto objManagerPath = "/xyz/openbmc_project";
++constexpr auto policyPath = sdbusplus::common::xyz::openbmc_project::
+     attestation::ComponentIntegrity::namespace_path;
+ constexpr auto dbusServiceName = "xyz.openbmc_project.spdmd";
+diff --git a/requester/trusted_component_dbus.cpp b/requester/trusted_component_dbus.cpp
+new file mode 100644
+index 0000000..648af1a
+--- /dev/null
++++ b/requester/trusted_component_dbus.cpp
+@@ -0,0 +1,22 @@
++// SPDX-License-Identifier: Apache-2.0
++// SPDX-FileCopyrightText: Copyright OpenBMC Authors
++
++#include "trusted_component_dbus.hpp"
++
++namespace spdm
++{
++
++TrustedComponent::TrustedComponent(sdbusplus::async::context& ctx,
++                                   const std::string& path) :
++    TrustedComponentServer(ctx, path.c_str(),
++                           sdbusplus::async::signal_action::defer_emit)
++{
++    emit_object_added();
++}
++
++void TrustedComponent::updateTrustedComponentType(ComponentAttachType type)
++{
++    trusted_component_type(type);
++}
++
++} // namespace spdm
+diff --git a/requester/trusted_component_dbus.hpp b/requester/trusted_component_dbus.hpp
+new file mode 100644
+index 0000000..d9c2ed9
+--- /dev/null
++++ b/requester/trusted_component_dbus.hpp
+@@ -0,0 +1,54 @@
++// SPDX-License-Identifier: Apache-2.0
++// SPDX-FileCopyrightText: Copyright OpenBMC Authors
++
++#pragma once
++
++#include "xyz/openbmc_project/Inventory/Item/TrustedComponent/aserver.hpp"
++
++#include <sdbusplus/async/context.hpp>
++#include <sdbusplus/async/server.hpp>
++
++#include <string>
++
++namespace spdm
++{
++
++class TrustedComponent;
++
++/** @brief D-Bus server for the TrustedComponent interface. */
++using TrustedComponentServer =
++    sdbusplus::async::server_t<TrustedComponent,
++                               sdbusplus::aserver::xyz::openbmc_project::
++                                   inventory::item::TrustedComponent>;
++
++/** @class TrustedComponent
++ *  @brief OpenBMC TrustedComponent entry implementation.
++ *  @details A concrete implementation of
++ *    xyz.openbmc_project.Inventory.Item.TrustedComponent DBus API
++ */
++class TrustedComponent : public TrustedComponentServer
++{
++  public:
++    TrustedComponent() = delete;
++    TrustedComponent(const TrustedComponent&) = delete;
++    TrustedComponent& operator=(const TrustedComponent&) = delete;
++    TrustedComponent(TrustedComponent&&) = delete;
++    TrustedComponent& operator=(TrustedComponent&&) = delete;
++
++    /**
++     * @brief Construct a new TrustedComponent
++     * @param ctx Async context for D-Bus operations
++     * @param path Object path for this trusted component
++     */
++    TrustedComponent(sdbusplus::async::context& ctx, const std::string& path);
++
++    ~TrustedComponent() = default;
++
++    /**
++     * @brief Update the trusted component type
++     * @param type New trusted component type
++     */
++    void updateTrustedComponentType(ComponentAttachType type);
++};
++
++} // namespace spdm
+-- 
+2.53.1-Meta
+

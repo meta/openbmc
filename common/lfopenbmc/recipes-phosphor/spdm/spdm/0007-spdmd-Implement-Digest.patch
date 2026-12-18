@@ -1,0 +1,854 @@
+From 9a6b347d24458cb267c50c8fd49f5478f9c623dd Mon Sep 17 00:00:00 2001
+From: Ratan Gupta <ratankgupta31@gmail.com>
+Date: Mon, 28 Jul 2025 23:17:38 +0530
+Subject: [PATCH 07/14] spdmd: Implement Digest
+
+The digest functionality enables retrieval of
+certificate digests from SPDM devices,
+Supporting the ComponentIntegrity D-Bus interface
+for attestation and measurement verification workflows.
+
+Signed-off-by: Ratan Gupta <ratankgupta31@gmail.com>
+
+Change-Id: Iafd0eb84cb4427cb19a6d6fd58b3e77e0af1f711
+Signed-off-by: Ratan Gupta <ratankgupta31@gmail.com>
+---
+ requester/component_integrity_dbus.cpp | 143 +++++++++-
+ requester/component_integrity_dbus.hpp |  43 ++-
+ requester/spdm_dbus_responder.cpp      |  12 +
+ tests/meson.build                      |   6 +
+ tests/mock_libspdm.cpp                 | 130 +++++++++
+ tests/test_component_integrity.cpp     | 376 +++++++++++++++++++++++++
+ 6 files changed, 707 insertions(+), 3 deletions(-)
+ create mode 100644 tests/mock_libspdm.cpp
+ create mode 100644 tests/test_component_integrity.cpp
+
+diff --git a/requester/component_integrity_dbus.cpp b/requester/component_integrity_dbus.cpp
+index b3eaf59..f935049 100644
+--- a/requester/component_integrity_dbus.cpp
++++ b/requester/component_integrity_dbus.cpp
+@@ -3,6 +3,16 @@
+ 
+ #include "component_integrity_dbus.hpp"
+ 
++#include "libspdm_transport.hpp"
++
++extern "C"
++{
++#include "library/spdm_common_lib.h"
++#include "library/spdm_crypt_lib.h"
++#include "library/spdm_requester_lib.h"
++#include "library/spdm_return_status.h"
++}
++
+ #include <phosphor-logging/lg2.hpp>
+ 
+ namespace spdm
+@@ -21,6 +31,111 @@ void ComponentIntegrity::initializeProperties()
+     enabled<false>(true);
+ }
+ 
++/**
++ * @brief Validate measurement indices
++ * @param measurementIndices Vector of measurement indices to validate
++ * @throws InvalidArgument if any index is invalid
++ */
++void ComponentIntegrity::validateMeasurementIndices(
++    const std::vector<size_t>& measurementIndices)
++{
++    using namespace sdbusplus::xyz::openbmc_project::Common::Error;
++
++    for (const auto& idx : measurementIndices)
++    {
++        if (idx > 255)
++        {
++            lg2::error("Invalid measurement index: {INDEX}", "INDEX", idx);
++            throw InvalidArgument();
++        }
++    }
++}
++
++/**
++ * @brief Initialize SPDM connection
++ * @throws std::runtime_error if initialization fails
++ */
++void ComponentIntegrity::initializeSpdmConnection()
++{
++    if (!transport)
++    {
++        lg2::error("Transport is null");
++        throw std::runtime_error("SPDM transport not initialized");
++    }
++
++    if (!transport->spdmContext)
++    {
++        lg2::error("SPDM context is null");
++        throw std::runtime_error("SPDM context not initialized");
++    }
++
++    libspdm_return_t initStatus =
++        libspdm_init_connection(transport->spdmContext.get(), false);
++
++    if (LIBSPDM_STATUS_IS_ERROR(initStatus))
++    {
++        lg2::error("Failed to initialize SPDM connection, status: 0x{STATUS:x}",
++                   "STATUS", initStatus);
++        throw std::runtime_error("SPDM connection initialization failed");
++    }
++}
++
++/**
++ * @brief Get certificate digests from SPDM device
++ * @return Tuple of (slotMask, digestBuffer, totalDigestSize)
++ */
++std::tuple<uint8_t, std::vector<uint8_t>, size_t>
++    ComponentIntegrity::getCertificateDigests()
++{
++    lg2::debug("Getting certificate digests");
++
++    if (!transport)
++    {
++        lg2::error("Transport is null");
++        throw std::runtime_error("SPDM transport not initialized");
++    }
++
++    if (!transport->spdmContext)
++    {
++        lg2::error("SPDM context is null");
++        throw std::runtime_error("SPDM context not initialized");
++    }
++
++    // Allocate worst-case buffer: maximum hash size × maximum slot count.
++    // LIBSPDM_MAX_HASH_SIZE covers SHA-512 (64 B); using a fixed 48 B value
++    // would overflow when SHA-512 is negotiated with 7–8 slots.
++    std::vector<uint8_t> digestBuffer(
++        SPDM_MAX_SLOT_COUNT * LIBSPDM_MAX_HASH_SIZE);
++    uint8_t slotMask = 0;
++
++    auto status =
++        libspdm_get_digest(transport->spdmContext.get(), nullptr, // No session
++                           &slotMask, // Output: which slots have certificates
++                           digestBuffer.data()); // Output: digest data buffer
++
++    if (LIBSPDM_STATUS_IS_ERROR(status))
++    {
++        lg2::error("libspdm_get_digest failed, status: 0x{STATUS:X}", "STATUS",
++                   status);
++        throw std::runtime_error("Failed to get certificate digests");
++    }
++
++    // Calculate actual digest size using the negotiated hash algorithm.
++    auto* spdmCtx =
++        reinterpret_cast<libspdm_context_t*>(transport->spdmContext.get());
++    size_t hashSize = libspdm_get_hash_size(
++        spdmCtx->connection_info.algorithm.base_hash_algo);
++    size_t numSlots = __builtin_popcount(slotMask);
++    size_t totalDigestSize = std::min(numSlots * hashSize, digestBuffer.size());
++
++    lg2::debug(
++        "libspdm_get_digest completed, slotMask: 0x{MASK:X}, slots: {SLOTS}, size: {SIZE}",
++        "MASK", static_cast<unsigned>(slotMask), "SLOTS", numSlots, "SIZE",
++        totalDigestSize);
++
++    return {slotMask, digestBuffer, totalDigestSize};
++}
++
+ /**
+  * @brief Async D-Bus method that handles SPDM signed measurements requests
+  *
+@@ -36,8 +151,32 @@ auto ComponentIntegrity::method_call(
+     lg2::debug("Signed measurements requested for {PATH} with slot {SLOTID}",
+                "PATH", path, "SLOTID", slotId, "NONCE_LEN", nonce.length());
+ 
+-    // TODO: Implement actual SPDM signed measurements logic
+-    throw sdbusplus::xyz::openbmc_project::Common::Error::InternalFailure();
++    try
++    {
++        validateMeasurementIndices(measurementIndices);
++        initializeSpdmConnection();
++
++        auto [slotMask, digestBuffer,
++              totalDigestSize] = getCertificateDigests();
++
++        std::string signedMeas{};
++
++        // Return the tuple
++        co_return std::make_tuple(
++            sdbusplus::object_path(path), std::string("Test"),
++            std::string("public_key_pem"), // TODO: Get from certificate
++            signedMeas, std::string("Test"), type_version(),
++            std::vector<uint8_t>{});
++    }
++    catch (const std::exception& e)
++    {
++        lg2::error("SPDM Get Signed Measurements FAILED: {ERROR}", "ERROR", e);
++        // Return empty tuple on error
++        co_return std::make_tuple(sdbusplus::object_path(path), std::string(""),
++                                  std::string(""), std::string(""),
++                                  std::string(""), type_version(),
++                                  std::vector<uint8_t>{});
++    }
+ }
+ 
+ } // namespace spdm
+diff --git a/requester/component_integrity_dbus.hpp b/requester/component_integrity_dbus.hpp
+index e08c396..c9e4612 100644
+--- a/requester/component_integrity_dbus.hpp
++++ b/requester/component_integrity_dbus.hpp
+@@ -16,6 +16,12 @@
+ 
+ namespace spdm
+ {
++class SpdmTransport;
++
++namespace test
++{
++class ComponentIntegrityTest;
++}
+ 
+ class ComponentIntegrity;
+ 
+@@ -63,6 +69,15 @@ class ComponentIntegrity : public ComponentIntegrityServer
+      */
+     ~ComponentIntegrity() = default;
+ 
++    /**
++     * @brief Set the SPDM transport reference
++     * @param transportIn SPDM transport instance
++     */
++    void setTransport(std::shared_ptr<spdm::SpdmTransport> transportIn)
++    {
++        transport = transportIn;
++    }
++
+     /**
+      * @brief Update the last updated timestamp
+      */
+@@ -72,7 +87,6 @@ class ComponentIntegrity : public ComponentIntegrityServer
+                          std::chrono::system_clock::now().time_since_epoch())
+                          .count());
+     }
+-
+     /**
+      * @brief Get signed measurements from SPDM device
+      * @param measurementIndices Array of measurement indices to sign
+@@ -98,12 +112,39 @@ class ComponentIntegrity : public ComponentIntegrityServer
+     /** @brief Object path for this component */
+     std::string path;
+ 
++  protected:
++    /**
++     * @brief Validate measurement indices
++     * @param measurementIndices Vector of measurement indices to validate
++     * @throws InvalidArgument if any index is invalid
++     */
++    void validateMeasurementIndices(
++        const std::vector<size_t>& measurementIndices);
++
++    /**
++     * @brief Initialize SPDM connection
++     * @throws std::runtime_error if initialization fails
++     */
++    void initializeSpdmConnection();
++
++    /**
++     * @brief Get certificate digests from SPDM device
++     * @return Tuple of (slotMask, digestBuffer, totalDigestSize)
++     */
++    std::tuple<uint8_t, std::vector<uint8_t>, size_t> getCertificateDigests();
++
++  private:
++    std::shared_ptr<spdm::SpdmTransport> transport;
++
+     /**
+      * @brief Initialize ComponentIntegrity properties
+      * @details Sets initial values for all ComponentIntegrity interface
+      * properties
+      */
+     void initializeProperties();
++
++    // Friend declaration for testing
++    friend class spdm::test::ComponentIntegrityTest;
+ };
+ 
+ } // namespace spdm
+diff --git a/requester/spdm_dbus_responder.cpp b/requester/spdm_dbus_responder.cpp
+index d630d9b..fcee5b1 100644
+--- a/requester/spdm_dbus_responder.cpp
++++ b/requester/spdm_dbus_responder.cpp
+@@ -3,6 +3,8 @@
+ 
+ #include "spdm_dbus_responder.hpp"
+ 
++#include "libspdm_mctp_transport.hpp"
++
+ #include <phosphor-logging/lg2.hpp>
+ 
+ #include <format>
+@@ -26,6 +28,16 @@ SPDMDBusResponder::SPDMDBusResponder(sdbusplus::async::context& ctx,
+                     devName);
+     componentIntegrity =
+         std::make_unique<ComponentIntegrity>(ctx, componentIntegrityPath);
++    std::visit(
++        [this](const auto& info) {
++            using T = std::decay_t<decltype(info)>;
++            if constexpr (std::is_same_v<T, MctpResponderInfo>)
++            {
++                componentIntegrity->setTransport(
++                    std::make_shared<SpdmMctpTransport>(info.eid));
++            }
++        },
++        responderInfo.info);
+ 
+     const auto trustedComponentPath =
+         std::format("{}/{}",
+diff --git a/tests/meson.build b/tests/meson.build
+index 62b86aa..455530b 100644
+--- a/tests/meson.build
++++ b/tests/meson.build
+@@ -5,11 +5,16 @@ test_deps = [
+     libspdm_dep,
+ ]
+ 
++common_src = [
++    'mock_libspdm.cpp',
++]
++
+ tests = [
+     'test_mctp_transport_discovery',
+     'test_mctp_helper',
+     'test_spdm_discovery',
+     'test_policy_manager',
++    'test_component_integrity',
+ ]
+ 
+ foreach t : tests
+@@ -18,6 +23,7 @@ foreach t : tests
+         executable(
+             t,
+             t + '.cpp',
++            common_src,
+             link_with: spdmd_lib,
+             dependencies: spdmd_deps + test_deps,
+             include_directories: spdmd_includes,
+diff --git a/tests/mock_libspdm.cpp b/tests/mock_libspdm.cpp
+new file mode 100644
+index 0000000..3bb6af8
+--- /dev/null
++++ b/tests/mock_libspdm.cpp
+@@ -0,0 +1,130 @@
++// SPDX-License-Identifier: Apache-2.0
++// SPDX-FileCopyrightText: Copyright OpenBMC Authors
++
++#include <algorithm>
++#include <cstdint>
++#include <cstdio>
++#include <vector>
++
++// Include libspdm types
++extern "C"
++{
++typedef uint32_t libspdm_return_t;
++#define LIBSPDM_STATUS_SUCCESS 0
++#define LIBSPDM_STATUS_INVALID_PARAMETER 1
++}
++
++// Function pointer types for libspdm functions
++typedef libspdm_return_t (*libspdm_init_connection_func_t)(void*, bool);
++typedef libspdm_return_t (*libspdm_get_digest_func_t)(void*, const uint32_t*,
++                                                      uint8_t*, void*);
++typedef void (*libspdm_deinit_context_func_t)(void*);
++
++// Global function pointers that can be redirected
++static libspdm_init_connection_func_t g_libspdm_init_connection = nullptr;
++static libspdm_get_digest_func_t g_libspdm_get_digest = nullptr;
++static libspdm_deinit_context_func_t g_libspdm_deinit_context = nullptr;
++
++// Mock data structure
++struct MockSpdmData
++{
++    void* spdmContext = nullptr;
++    libspdm_return_t initStatus = LIBSPDM_STATUS_SUCCESS;
++    libspdm_return_t digestStatus = LIBSPDM_STATUS_SUCCESS;
++    uint8_t mockSlotMask = 0x01;
++    uint8_t mockDigestBuffer[48] = {0xAA, 0xBB, 0xCC,
++                                    0xDD}; // 48-byte digest, rest will be 0
++};
++
++// Global mock data (stored by value, not pointer)
++static MockSpdmData g_mockData;
++static bool g_mockDataValid = false;
++
++// Function to set mock data
++extern "C" void set_mock_spdm_data(MockSpdmData* data)
++{
++    if (data)
++    {
++        // Deep copy the data
++        g_mockData = *data;
++        g_mockDataValid = true;
++    }
++    else
++    {
++        g_mockDataValid = false;
++    }
++}
++
++// Function to set the real libspdm function pointers
++extern "C" void set_real_libspdm_functions(
++    libspdm_init_connection_func_t init_func,
++    libspdm_get_digest_func_t digest_func,
++    libspdm_deinit_context_func_t deinit_func)
++{
++    g_libspdm_init_connection = init_func;
++    g_libspdm_get_digest = digest_func;
++    g_libspdm_deinit_context = deinit_func;
++}
++
++// Mock wrapper for libspdm_init_connection
++extern "C" libspdm_return_t libspdm_init_connection(void* spdm_context,
++                                                    bool get_version_only)
++{
++    if (g_mockDataValid && g_mockData.spdmContext == spdm_context)
++    {
++        return g_mockData.initStatus;
++    }
++
++    // If no mock data or context doesn't match, call the real function
++    if (g_libspdm_init_connection)
++    {
++        return g_libspdm_init_connection(spdm_context, get_version_only);
++    }
++
++    return LIBSPDM_STATUS_SUCCESS;
++}
++
++// Mock wrapper for libspdm_deinit_context
++extern "C" void libspdm_deinit_context(void* spdm_context)
++{
++    (void)spdm_context; // Suppress unused parameter warning
++
++    // For testing, we just ignore the call and don't do anything destructive
++    // This prevents the segmentation fault when the destructor is called
++
++    // If we had a real function pointer, we could call it here
++    // if (g_libspdm_deinit_context)
++    // {
++    //     g_libspdm_deinit_context(spdm_context);
++    // }
++}
++
++// Mock wrapper for libspdm_get_digest
++extern "C" libspdm_return_t libspdm_get_digest(
++    void* spdm_context, const uint32_t* session_id, uint8_t* slot_mask,
++    void* total_digest_buffer)
++{
++    if (g_mockDataValid && g_mockData.spdmContext == spdm_context)
++    {
++        if (slot_mask)
++        {
++            *slot_mask = g_mockData.mockSlotMask;
++        }
++        if (total_digest_buffer)
++        {
++            uint8_t* buffer = static_cast<uint8_t*>(total_digest_buffer);
++            std::copy(g_mockData.mockDigestBuffer,
++                      g_mockData.mockDigestBuffer + 48, buffer);
++        }
++        return g_mockData.digestStatus;
++    }
++
++    // If no mock data or context doesn't match, call the real function
++    if (g_libspdm_get_digest)
++    {
++        return g_libspdm_get_digest(spdm_context, session_id, slot_mask,
++                                    total_digest_buffer);
++    }
++
++    return LIBSPDM_STATUS_SUCCESS;
++}
+diff --git a/tests/test_component_integrity.cpp b/tests/test_component_integrity.cpp
+new file mode 100644
+index 0000000..d582a69
+--- /dev/null
++++ b/tests/test_component_integrity.cpp
+@@ -0,0 +1,376 @@
++// SPDX-License-Identifier: Apache-2.0
++// SPDX-FileCopyrightText: Copyright OpenBMC Authors
++
++#include "../requester/component_integrity_dbus.hpp"
++#include "../requester/libspdm_transport.hpp"
++#include "../requester/mctp_helper.hpp"
++
++#include <phosphor-logging/lg2.hpp>
++#include <sdbusplus/async.hpp>
++
++#include <memory>
++#include <vector>
++
++#include <gtest/gtest.h>
++
++// Forward declaration for mock data from mock_libspdm.cpp
++extern "C"
++{
++struct MockSpdmData
++{
++    void* spdmContext = nullptr;
++    uint32_t initStatus = 0;   // LIBSPDM_STATUS_SUCCESS
++    uint32_t digestStatus = 0; // LIBSPDM_STATUS_SUCCESS
++    uint8_t mockSlotMask = 0x01;
++    uint8_t mockDigestBuffer[48] = {0xAA, 0xBB, 0xCC,
++                                    0xDD}; // 48-byte digest, rest will be 0
++};
++void set_mock_spdm_data(MockSpdmData* data);
++}
++
++PHOSPHOR_LOG2_USING;
++
++namespace spdm
++{
++namespace test
++{
++
++// Mock SPDM transport for testing
++class MockSpdmTransport : public SpdmTransport
++{
++  public:
++    MockSpdmTransport() = default;
++    ~MockSpdmTransport() override = default;
++
++    // Mock initialization status
++    libspdm_return_t initStatus = LIBSPDM_STATUS_SUCCESS;
++    libspdm_return_t digestStatus = LIBSPDM_STATUS_SUCCESS;
++
++    // Mock data
++    uint8_t mockSlotMask = 0x01; // Single slot
++    std::vector<uint8_t> mockDigestBuffer = {0xAA, 0xBB, 0xCC, 0xDD};
++
++    // Override methods for testing
++    bool initialize() override
++    {
++        return true;
++    }
++
++    // Set this mock as the current mock for libspdm calls
++    void setAsCurrentMock()
++    {
++        // Create a static MockSpdmData to avoid stack allocation issues
++        static MockSpdmData mockData;
++        mockData.spdmContext =
++            this->spdmContext.get(); // Use base class spdmContext
++        mockData.initStatus = this->initStatus;
++        mockData.digestStatus = this->digestStatus;
++        mockData.mockSlotMask = this->mockSlotMask;
++        // Copy the vector data to the fixed-size array (only first 4 bytes,
++        // rest remain 0)
++        std::copy(this->mockDigestBuffer.begin(), this->mockDigestBuffer.end(),
++                  mockData.mockDigestBuffer);
++        set_mock_spdm_data(&mockData);
++    }
++
++    // Clear the current mock
++    static void clearCurrentMock()
++    {
++        set_mock_spdm_data(nullptr);
++    }
++
++    // Set the SPDM context for testing
++    void setSpdmContext(void* context)
++    {
++        spdmContext = {
++            context,
++            SpdmContextDeleter{}}; // This sets the base class spdmContext
++    }
++};
++
++// Test fixture for ComponentIntegrity tests
++class ComponentIntegrityTest : public ::testing::Test
++{
++  protected:
++    void SetUp() override
++    {
++        // Create async context for testing
++        asyncCtx = std::make_unique<sdbusplus::async::context>();
++
++        // Create ComponentIntegrity instance
++        componentIntegrity = std::make_unique<spdm::ComponentIntegrity>(
++            *asyncCtx, "/test/component/integrity");
++
++        // Create mock transport
++        mockTransport = std::make_shared<MockSpdmTransport>();
++
++        // Set transport in component integrity
++        componentIntegrity->setTransport(mockTransport);
++
++        // Clear any previous mock data
++        MockSpdmTransport::clearCurrentMock();
++    }
++
++    void TearDown() override
++    {
++        // Clear mock functions
++        MockSpdmTransport::clearCurrentMock();
++
++        componentIntegrity.reset();
++        mockTransport.reset();
++        asyncCtx.reset();
++    }
++
++    std::unique_ptr<sdbusplus::async::context> asyncCtx;
++    std::unique_ptr<spdm::ComponentIntegrity> componentIntegrity;
++    std::shared_ptr<MockSpdmTransport> mockTransport;
++
++    /**
++     * @brief Allocate a zeroed dummy SPDM context for tests.
++     * @details Ownership transfers to mockTransport's spdmContext once
++     *          passed to setSpdmContext(); SpdmContextDeleter calls
++     *          free() on it during teardown, so it must be heap-allocated
++     *          (a stack/static buffer would trigger an invalid free()).
++     */
++    static void* makeDummyContext()
++    {
++        // NOLINTNEXTLINE(cppcoreguidelines-no-malloc)
++        return calloc(1, 1024);
++    }
++
++    // Wrapper methods to access protected methods for testing
++    void validateMeasurementIndices(const std::vector<size_t>& indices)
++    {
++        componentIntegrity->validateMeasurementIndices(indices);
++    }
++
++    void initializeSpdmConnection()
++    {
++        componentIntegrity->initializeSpdmConnection();
++    }
++
++    std::tuple<uint8_t, std::vector<uint8_t>, size_t> getCertificateDigests()
++    {
++        return componentIntegrity->getCertificateDigests();
++    }
++};
++
++// Test validateMeasurementIndices with valid indices
++TEST_F(ComponentIntegrityTest, ValidateMeasurementIndicesValidTest)
++{
++    std::vector<size_t> validIndices = {0, 1, 2, 255};
++
++    // This should not throw
++    EXPECT_NO_THROW(validateMeasurementIndices(validIndices));
++}
++
++// Test validateMeasurementIndices with invalid indices
++TEST_F(ComponentIntegrityTest, ValidateMeasurementIndicesInvalidTest)
++{
++    std::vector<size_t> invalidIndices = {0, 256, 1000};
++
++    // This should throw InvalidArgument
++    EXPECT_THROW(
++        validateMeasurementIndices(invalidIndices),
++        sdbusplus::xyz::openbmc_project::Common::Error::InvalidArgument);
++}
++
++// Test initializeSpdmConnection with null transport
++TEST_F(ComponentIntegrityTest, InitializeSpdmConnectionNullTransportTest)
++{
++    // Set transport to null
++    componentIntegrity->setTransport(nullptr);
++
++    // This should throw runtime_error
++    EXPECT_THROW(initializeSpdmConnection(), std::runtime_error);
++}
++
++// Test getCertificateDigests with null transport context
++TEST_F(ComponentIntegrityTest, GetCertificateDigestsNullContextTest)
++{
++    // Mock transport has null spdmContext, so this should throw
++    EXPECT_THROW(getCertificateDigests(), std::runtime_error);
++}
++// Test getCertificateDigests with successful operation
++TEST_F(ComponentIntegrityTest, GetCertificateDigestsSuccessTest)
++{
++    // Create a valid SPDM context for testing using a heap-allocated
++    // buffer. Use libspdm_get_context_size() worth of zeroed storage and
++    // set the negotiated hash algorithm so libspdm_get_hash_size()
++    // returns 48.
++    void* dummyContextBuffer = makeDummyContext();
++    auto* ctx = reinterpret_cast<libspdm_context_t*>(dummyContextBuffer);
++    ctx->connection_info.algorithm.base_hash_algo =
++        SPDM_ALGORITHMS_BASE_HASH_ALGO_TPM_ALG_SHA_384;
++    mockTransport->setSpdmContext(dummyContextBuffer);
++
++    // Set up mock data for successful digest operation
++    mockTransport->initStatus = LIBSPDM_STATUS_SUCCESS;
++    mockTransport->digestStatus = LIBSPDM_STATUS_SUCCESS;
++    mockTransport->mockSlotMask = 0x01;
++    mockTransport->setAsCurrentMock();
++
++    // Test the digest functionality
++    auto result = getCertificateDigests();
++
++    // Verify the result
++    auto [slotMask, digestBuffer, digestSize] = result;
++    EXPECT_EQ(slotMask, 0x01);
++    EXPECT_EQ(digestSize, 48U); // 1 slot * SHA-384 digest size (48 bytes)
++    EXPECT_EQ(digestBuffer.size(),
++              static_cast<size_t>(SPDM_MAX_SLOT_COUNT) *
++                  LIBSPDM_MAX_HASH_SIZE); // worst-case buffer
++    EXPECT_EQ(digestBuffer[0], 0xAA);
++    EXPECT_EQ(digestBuffer[1], 0xBB);
++    EXPECT_EQ(digestBuffer[2], 0xCC);
++    EXPECT_EQ(digestBuffer[3], 0xDD);
++}
++
++// Test getCertificateDigests with failed operation
++TEST_F(ComponentIntegrityTest, GetCertificateDigestsFailureTest)
++{
++    // Create a valid SPDM context for testing using a heap-allocated buffer
++    mockTransport->setSpdmContext(makeDummyContext());
++
++    // Mock failed digest operation
++    mockTransport->digestStatus = LIBSPDM_STATUS_INVALID_PARAMETER;
++
++    // Set this mock as the current mock for libspdm calls
++    mockTransport->setAsCurrentMock();
++
++    // This should throw runtime_error
++    EXPECT_THROW(getCertificateDigests(), std::runtime_error);
++}
++
++// Test initializeSpdmConnection with successful initialization
++TEST_F(ComponentIntegrityTest, InitializeSpdmConnectionSuccessTest)
++{
++    // Set a non-null spdmContext for successful initialization using a
++    // heap-allocated buffer
++    mockTransport->setSpdmContext(makeDummyContext());
++
++    // Mock successful initialization
++    mockTransport->initStatus = LIBSPDM_STATUS_SUCCESS;
++
++    // Set this mock as the current mock for libspdm calls
++    mockTransport->setAsCurrentMock();
++
++    // This should not throw
++    EXPECT_NO_THROW(initializeSpdmConnection());
++}
++
++// Test initializeSpdmConnection with failed initialization
++TEST_F(ComponentIntegrityTest, InitializeSpdmConnectionFailureTest)
++{
++    // Set a non-null spdmContext for initialization attempt using a
++    // heap-allocated buffer
++    mockTransport->setSpdmContext(makeDummyContext());
++
++    // Mock failed initialization
++    mockTransport->initStatus = LIBSPDM_STATUS_INVALID_PARAMETER;
++
++    // Set this mock as the current mock for libspdm calls
++    mockTransport->setAsCurrentMock();
++
++    // This should throw runtime_error
++    EXPECT_THROW(initializeSpdmConnection(), std::runtime_error);
++}
++
++// Test initializeSpdmConnection with null spdmContext
++TEST_F(ComponentIntegrityTest, InitializeSpdmConnectionNullContextTest)
++{
++    // Ensure spdmContext is null (default state)
++    mockTransport->setSpdmContext(nullptr);
++
++    // Mock successful initialization (but won't be reached due to null context)
++    mockTransport->initStatus = LIBSPDM_STATUS_SUCCESS;
++
++    // This should throw runtime_error due to null spdmContext
++    EXPECT_THROW(initializeSpdmConnection(), std::runtime_error);
++}
++
++// Test validateMeasurementIndices with empty indices
++TEST_F(ComponentIntegrityTest, ValidateMeasurementIndicesEmptyTest)
++{
++    std::vector<size_t> emptyIndices = {};
++
++    // This should not throw
++    EXPECT_NO_THROW(validateMeasurementIndices(emptyIndices));
++}
++
++// Test validateMeasurementIndices with large indices
++TEST_F(ComponentIntegrityTest, ValidateMeasurementIndicesLargeTest)
++{
++    std::vector<size_t> largeIndices = {0, 1, 2, 3,  4,   5,   6,
++                                        7, 8, 9, 10, 100, 200, 255};
++
++    // This should not throw
++    EXPECT_NO_THROW(validateMeasurementIndices(largeIndices));
++}
++
++// Test validateMeasurementIndices with boundary values
++TEST_F(ComponentIntegrityTest, ValidateMeasurementIndicesBoundaryTest)
++{
++    std::vector<size_t> boundaryIndices = {0, 255}; // Min and max valid values
++
++    // This should not throw
++    EXPECT_NO_THROW(validateMeasurementIndices(boundaryIndices));
++}
++
++// Test validateMeasurementIndices with single valid index
++TEST_F(ComponentIntegrityTest, ValidateMeasurementIndicesSingleTest)
++{
++    std::vector<size_t> singleIndex = {128};
++
++    // This should not throw
++    EXPECT_NO_THROW(validateMeasurementIndices(singleIndex));
++}
++
++// Test validateMeasurementIndices with multiple invalid indices
++TEST_F(ComponentIntegrityTest, ValidateMeasurementIndicesMultipleInvalidTest)
++{
++    std::vector<size_t> multipleInvalidIndices = {0, 256, 1000, 5000};
++
++    // This should throw InvalidArgument
++    EXPECT_THROW(
++        validateMeasurementIndices(multipleInvalidIndices),
++        sdbusplus::xyz::openbmc_project::Common::Error::InvalidArgument);
++}
++
++// Test validateMeasurementIndices with mixed valid and invalid indices
++TEST_F(ComponentIntegrityTest, ValidateMeasurementIndicesMixedTest)
++{
++    std::vector<size_t> mixedIndices = {0, 255, 256,
++                                        1000}; // Valid, valid, invalid, invalid
++
++    // This should throw InvalidArgument
++    EXPECT_THROW(
++        validateMeasurementIndices(mixedIndices),
++        sdbusplus::xyz::openbmc_project::Common::Error::InvalidArgument);
++}
++
++// Test validateMeasurementIndices with maximum invalid index
++TEST_F(ComponentIntegrityTest, ValidateMeasurementIndicesMaxInvalidTest)
++{
++    std::vector<size_t> maxInvalidIndex = {256}; // Just above the valid range
++
++    // This should throw InvalidArgument
++    EXPECT_THROW(
++        validateMeasurementIndices(maxInvalidIndex),
++        sdbusplus::xyz::openbmc_project::Common::Error::InvalidArgument);
++}
++
++// Test validateMeasurementIndices with very large invalid index
++TEST_F(ComponentIntegrityTest, ValidateMeasurementIndicesVeryLargeInvalidTest)
++{
++    std::vector<size_t> veryLargeIndex = {10000};
++
++    // This should throw InvalidArgument
++    EXPECT_THROW(
++        validateMeasurementIndices(veryLargeIndex),
++        sdbusplus::xyz::openbmc_project::Common::Error::InvalidArgument);
++}
++// Note: method_call tests are omitted because they require async testing
++
++} // namespace test
++} // namespace spdm
+-- 
+2.53.1-Meta
+

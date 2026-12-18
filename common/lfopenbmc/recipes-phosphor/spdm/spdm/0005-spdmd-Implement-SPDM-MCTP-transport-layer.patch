@@ -1,0 +1,446 @@
+From 2c1b6a85e98498e2ce44c172564e8f0f70541b06 Mon Sep 17 00:00:00 2001
+From: Chinmay Shripad Hegde <hosmanechinmay@gmail.com>
+Date: Tue, 6 May 2025 22:54:34 +0530
+Subject: [PATCH 05/14] spdmd: Implement SPDM MCTP transport layer
+
+- Add SpdmMctpTransport class for MCTP-based SPDM communication
+- Integrate with libspdm library for SPDM protocol handling
+- Implement MCTP message encoding/decoding and buffer management
+- Add error handling and logging for transport operations
+
+Change-Id: I527f1a781ede2cc171821dd9a202a1eafb73aa22
+Signed-off-by: Chinmay Shripad Hegde <hosmanechinmay@gmail.com>
+---
+ meson.build                          |   1 +
+ requester/libspdm_mctp_transport.cpp | 256 +++++++++++++++++++++++++++
+ requester/libspdm_mctp_transport.hpp | 130 ++++++++++++++
+ tests/meson.build                    |   1 +
+ 4 files changed, 388 insertions(+)
+ create mode 100644 requester/libspdm_mctp_transport.cpp
+ create mode 100644 requester/libspdm_mctp_transport.hpp
+
+diff --git a/meson.build b/meson.build
+index a6d6ba6..00c2f0b 100644
+--- a/meson.build
++++ b/meson.build
+@@ -93,6 +93,7 @@ spdmd_src = [
+     'requester/component_integrity_dbus.cpp',
+     'requester/trusted_component_dbus.cpp',
+     'requester/spdm_device_secret_lib_stub.cpp',
++    'requester/libspdm_mctp_transport.cpp',
+ ]
+ 
+ spdmd_lib = static_library(
+diff --git a/requester/libspdm_mctp_transport.cpp b/requester/libspdm_mctp_transport.cpp
+new file mode 100644
+index 0000000..2180c5c
+--- /dev/null
++++ b/requester/libspdm_mctp_transport.cpp
+@@ -0,0 +1,256 @@
++// SPDX-License-Identifier: Apache-2.0
++// SPDX-FileCopyrightText: Copyright OpenBMC Authors
++
++#include "libspdm_mctp_transport.hpp"
++
++#include <phosphor-logging/lg2.hpp>
++
++#include <algorithm>
++#include <cstring>
++#include <stdexcept>
++
++namespace spdm
++{
++
++bool SpdmMctpTransport::initialize()
++{
++    if (!mctpIo.createSocket())
++    {
++        lg2::error("Failed to create MCTP socket for EID {EID}", "EID", eid);
++        return false;
++    }
++    if (!allocateContext())
++    {
++        return false;
++    }
++
++    if (!registerFunctions())
++    {
++        cleanupContext();
++        return false;
++    }
++
++    if (!setupScratchBuffer())
++    {
++        cleanupContext();
++        return false;
++    }
++
++    if (!configureContext())
++    {
++        cleanupContext();
++        return false;
++    }
++
++    return true;
++}
++
++bool SpdmMctpTransport::allocateContext()
++{
++    // NOLINTNEXTLINE(cppcoreguidelines-no-malloc)
++    void* ctx = malloc(libspdm_get_context_size());
++    if (!ctx)
++    {
++        lg2::error("Failed to allocate SPDM context");
++        return false;
++    }
++
++    libspdm_return_t status = libspdm_init_context(ctx);
++    if (status != LIBSPDM_STATUS_SUCCESS)
++    {
++        lg2::error("Failed to initialize SPDM context");
++        // NOLINTNEXTLINE(cppcoreguidelines-no-malloc)
++        free(ctx);
++        return false;
++    }
++
++    spdmContext.reset(ctx);
++    static_cast<libspdm_context_t*>(spdmContext.get())->app_context_data_ptr =
++        this;
++    return true;
++}
++
++bool SpdmMctpTransport::registerFunctions()
++{
++    libspdm_register_device_io_func(spdmContext.get(),
++                                    &SpdmMctpTransport::device_send_message,
++                                    &SpdmMctpTransport::device_receive_message);
++    libspdm_register_transport_layer_func(
++        spdmContext.get(), LIBSPDM_MAX_SPDM_MSG_SIZE,
++        LIBSPDM_TRANSPORT_HEADER_SIZE, LIBSPDM_TRANSPORT_TAIL_SIZE,
++        libspdm_transport_mctp_encode_message,
++        libspdm_transport_mctp_decode_message);
++    libspdm_register_device_buffer_func(
++        spdmContext.get(), LIBSPDM_SENDER_BUFFER_SIZE,
++        LIBSPDM_RECEIVER_BUFFER_SIZE, &SpdmMctpTransport::acquireBuffer,
++        &SpdmMctpTransport::releaseBuffer, &SpdmMctpTransport::acquireBuffer,
++        &SpdmMctpTransport::releaseBuffer);
++    return true;
++}
++
++bool SpdmMctpTransport::setupScratchBuffer()
++{
++    size_t scratch_buffer_size =
++        libspdm_get_sizeof_required_scratch_buffer(spdmContext.get());
++    // NOLINTNEXTLINE(cppcoreguidelines-no-malloc)
++    scratchBuffer.reset(malloc(scratch_buffer_size));
++    if (!scratchBuffer)
++    {
++        return false;
++    }
++
++    libspdm_set_scratch_buffer(spdmContext.get(), scratchBuffer.get(),
++                               scratch_buffer_size);
++    if (!libspdm_check_context(spdmContext.get()))
++    {
++        lg2::error("Context check failed");
++        return false;
++    }
++    return true;
++}
++
++bool SpdmMctpTransport::configureContext()
++{
++    if (useVersion != 0)
++    {
++        spdm_version_number_t spdm_version;
++        parameter = {};
++        parameter.location = LIBSPDM_DATA_LOCATION_LOCAL;
++        spdm_version = useVersion << SPDM_VERSION_NUMBER_SHIFT_BIT;
++        libspdm_set_data(spdmContext.get(), LIBSPDM_DATA_SPDM_VERSION,
++                         &parameter, &spdm_version, sizeof(spdm_version));
++    }
++
++    parameter = {};
++    parameter.location = LIBSPDM_DATA_LOCATION_LOCAL;
++
++    uint8_t data8 = 0;
++    libspdm_set_data(spdmContext.get(), LIBSPDM_DATA_CAPABILITY_CT_EXPONENT,
++                     &parameter, &data8, sizeof(data8));
++
++    data8 = supportMeasurementSpec;
++    libspdm_set_data(spdmContext.get(), LIBSPDM_DATA_MEASUREMENT_SPEC,
++                     &parameter, &data8, sizeof(data8));
++    uint32_t data32 = supportAsymAlgo;
++    libspdm_set_data(spdmContext.get(), LIBSPDM_DATA_BASE_ASYM_ALGO, &parameter,
++                     &data32, sizeof(data32));
++    data32 = supportHashAlgo;
++    libspdm_set_data(spdmContext.get(), LIBSPDM_DATA_BASE_HASH_ALGO, &parameter,
++                     &data32, sizeof(data32));
++
++    return true;
++}
++
++void SpdmMctpTransport::cleanupContext()
++{
++    scratchBuffer.reset();
++    spdmContext.reset();
++}
++
++libspdm_return_t SpdmMctpTransport::device_send_message(
++    void* spdm_context, size_t message_size, const void* message,
++    uint64_t timeout)
++{
++    try
++    {
++        libspdm_context_t* context =
++            static_cast<libspdm_context_t*>(spdm_context);
++        auto transport =
++            static_cast<SpdmMctpTransport*>(context->app_context_data_ptr);
++        if (!transport)
++        {
++            lg2::error("SpdmMctpTransport instance is nullptr");
++            return LIBSPDM_STATUS_INVALID_STATE_LOCAL;
++        }
++        std::vector<uint8_t> msg(
++            static_cast<const uint8_t*>(message),
++            static_cast<const uint8_t*>(message) + message_size);
++        timeout_us_t timeoutUs = static_cast<timeout_us_t>(timeout);
++        std::vector<uint8_t> mctpMessage;
++        if (transport->mctpMessageTransport.encode(
++                transport->eid, mctpMessage, msg) != LIBSPDM_STATUS_SUCCESS)
++        {
++            lg2::error("Failed to encode MCTP message");
++            return LIBSPDM_STATUS_SEND_FAIL;
++        }
++        libspdm_return_t ret = transport->mctpIo.write(mctpMessage, timeoutUs);
++        if (ret != LIBSPDM_STATUS_SUCCESS)
++        {
++            lg2::error("Failed to send SPDM message");
++            return LIBSPDM_STATUS_SEND_FAIL;
++        }
++        return LIBSPDM_STATUS_SUCCESS;
++    }
++    catch (const std::exception& e)
++    {
++        lg2::error("Exception in device_send_message: {MSG}", "MSG", e.what());
++        return LIBSPDM_STATUS_SEND_FAIL;
++    }
++}
++
++libspdm_return_t SpdmMctpTransport::device_receive_message(
++    void* spdm_context, size_t* message_size, void** message, uint64_t timeout)
++{
++    try
++    {
++        libspdm_context_t* context =
++            static_cast<libspdm_context_t*>(spdm_context);
++        auto transport =
++            static_cast<SpdmMctpTransport*>(context->app_context_data_ptr);
++        if (!transport)
++        {
++            return LIBSPDM_STATUS_INVALID_STATE_LOCAL;
++        }
++        timeout_us_t timeoutUs = static_cast<timeout_us_t>(timeout);
++        std::vector<uint8_t> response;
++        libspdm_return_t ret = transport->mctpIo.read(response, timeoutUs);
++        if (ret != LIBSPDM_STATUS_SUCCESS)
++        {
++            lg2::error("Failed to receive SPDM message");
++            return LIBSPDM_STATUS_RECEIVE_FAIL;
++        }
++        if (transport->mctpMessageTransport.decode(transport->eid, response,
++                                                   message, message_size) !=
++            LIBSPDM_STATUS_SUCCESS)
++        {
++            lg2::error("Failed to decode MCTP message");
++            return LIBSPDM_STATUS_RECEIVE_FAIL;
++        }
++        return LIBSPDM_STATUS_SUCCESS;
++    }
++    catch (const std::exception& e)
++    {
++        lg2::error("Exception in device_receive_message: {MSG}", "MSG",
++                   e.what());
++        return LIBSPDM_STATUS_RECEIVE_FAIL;
++    }
++}
++
++libspdm_return_t SpdmMctpTransport::acquireBuffer(void* context,
++                                                  void** msg_buf_ptr)
++{
++    libspdm_context_t* spdm_context = static_cast<libspdm_context_t*>(context);
++    SpdmMctpTransport* transport =
++        static_cast<SpdmMctpTransport*>(spdm_context->app_context_data_ptr);
++
++    if (transport->sendReceiveBufferAcquired)
++    {
++        return LIBSPDM_STATUS_INVALID_STATE_LOCAL;
++    }
++    *msg_buf_ptr = transport->sendReceiveBuffer.data();
++    transport->sendReceiveBuffer.fill(0);
++    transport->sendReceiveBufferAcquired = true;
++
++    return LIBSPDM_STATUS_SUCCESS;
++}
++
++void SpdmMctpTransport::releaseBuffer(void* context,
++                                      const void* /*msg_buf_ptr*/)
++{
++    libspdm_context_t* spdm_context = static_cast<libspdm_context_t*>(context);
++    SpdmMctpTransport* transport =
++        static_cast<SpdmMctpTransport*>(spdm_context->app_context_data_ptr);
++    transport->sendReceiveBufferAcquired = false;
++}
++
++} // namespace spdm
+diff --git a/requester/libspdm_mctp_transport.hpp b/requester/libspdm_mctp_transport.hpp
+new file mode 100644
+index 0000000..131d3e4
+--- /dev/null
++++ b/requester/libspdm_mctp_transport.hpp
+@@ -0,0 +1,130 @@
++// SPDX-License-Identifier: Apache-2.0
++// SPDX-FileCopyrightText: Copyright OpenBMC Authors
++
++#pragma once
++
++#include "libspdm_transport.hpp"
++#include "mctp_helper.hpp"
++
++namespace spdm
++{
++
++/**
++ * @class SpdmMctpTransport
++ * @brief SPDM transport implementation over MCTP
++ *
++ * This class implements the SPDM transport interface using MCTP as the
++ * underlying transport protocol. It integrates with the libspdm library and
++ * uses the existing MCTP socket infrastructure.
++ */
++class SpdmMctpTransport : public SpdmTransport
++{
++  public:
++    /**
++     * @brief Constructor for SPDM MCTP Transport with direct MctpTransportClass
++     * creation
++     *
++     * @param eid MCTP Endpoint ID
++     */
++    explicit SpdmMctpTransport(uint8_t eid) : eid(eid) {}
++
++    /**
++     * @brief Virtual destructor for proper cleanup
++     */
++    virtual ~SpdmMctpTransport() = default;
++
++    // Make these public so they can be accessed by static callback functions
++    uint8_t eid;        ///< MCTP Endpoint ID for this device
++    MctpIoClass mctpIo; ///< MCTP socket I/O handler
++    MctpMessageTransport mctpMessageTransport; ///< MCTP message encode/decode
++                                               ///< layer
++
++    /**
++     * @brief Initialize the SPDM MCTP transport
++     *
++     * Sets up the SPDM context, registers callbacks, and configures the
++     * transport layer for MCTP communication.
++     *
++     * @return true if initialization was successful, false otherwise
++     */
++    bool initialize() override;
++
++  private:
++    static constexpr size_t MAX_MCTP_PACKET_SIZE = 65536;
++
++    /**
++     * @brief Allocate and initialize the SPDM context
++     * @return true if successful, false otherwise
++     */
++    bool allocateContext();
++
++    /**
++     * @brief Register callback functions with the SPDM context
++     * @return true if successful, false otherwise
++     */
++    bool registerFunctions();
++
++    /**
++     * @brief Set up the scratch buffer for SPDM operations
++     * @return true if successful, false otherwise
++     */
++    bool setupScratchBuffer();
++
++    /**
++     * @brief Configure SPDM context parameters
++     * @return true if successful, false otherwise
++     */
++    bool configureContext();
++
++    /**
++     * @brief Clean up allocated resources
++     */
++    void cleanupContext();
++
++    /**
++     * @brief Callback function for sending SPDM messages over MCTP
++     *
++     * @param spdm_context The SPDM context
++     * @param message_size Size of the message to send
++     * @param message Pointer to the message data
++     * @param timeout Timeout value in microseconds
++     * @return libspdm_return_t Status code indicating success or failure
++     */
++    static libspdm_return_t device_send_message(
++        void* spdm_context, size_t message_size, const void* message,
++        uint64_t timeout);
++
++    /**
++     * @brief Callback function for receiving SPDM messages over MCTP
++     *
++     * @param spdm_context The SPDM context
++     * @param message_size Pointer to store the size of the received message
++     * @param message Pointer to store the received message data
++     * @param timeout Timeout value in microseconds
++     * @return libspdm_return_t Status code indicating success or failure
++     */
++    static libspdm_return_t device_receive_message(
++        void* spdm_context, size_t* message_size, void** message,
++        uint64_t timeout);
++
++    /**
++     * @brief Shared callback to acquire the send/receive buffer.
++     *        Used for both sender and receiver buffer registration.
++     *
++     * @param context The SPDM context
++     * @param msg_buf_ptr Pointer to store the allocated buffer
++     * @return libspdm_return_t Status code indicating success or failure
++     */
++    static libspdm_return_t acquireBuffer(void* context, void** msg_buf_ptr);
++
++    /**
++     * @brief Shared callback to release the send/receive buffer.
++     *        Used for both sender and receiver buffer registration.
++     *
++     * @param context The SPDM context
++     * @param msg_buf_ptr Pointer to the buffer being released
++     */
++    static void releaseBuffer(void* context, const void* msg_buf_ptr);
++};
++
++} // namespace spdm
+diff --git a/tests/meson.build b/tests/meson.build
+index b3ea5f3..1c1d5c2 100644
+--- a/tests/meson.build
++++ b/tests/meson.build
+@@ -2,6 +2,7 @@
+ test_deps = [
+     dependency('gtest', required: true),
+     dependency('gtest_main', required: true),
++    libspdm_dep,
+ ]
+ 
+ tests = [
+-- 
+2.53.1-Meta
+

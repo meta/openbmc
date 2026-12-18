@@ -1,0 +1,462 @@
+From ef73db4b04c1c47e39791b60cf1a68ad3118ac29 Mon Sep 17 00:00:00 2001
+From: Ratan Gupta <ratankgupta31@gmail.com>
+Date: Tue, 6 May 2025 22:43:24 +0530
+Subject: [PATCH 04/14] spdmd: Add MCTP helper functions for SPDM MCTP
+ transport
+
+Implement MctpMessageTransport class for MCTP message
+encoding/decoding
+- Add MctpIoClass for MCTP socket communication with
+  proper error handling
+- Add support for MCTP header management and message
+  framing.
+- Implement socket creation, binding, and cleanup for MCTP
+  communication
+- Add timeout support for read/write operations
+
+Tested:
+  - MCTP read, write verification with MCTP in-kernel AF_MCTP socket
+  - MCTP request and response bytes verification
+
+Change-Id: Ia9b8a2e11262f04879e066962daf0291629d75e9
+Signed-off-by: Ratan Gupta <ratankgupta31@gmail.com>
+---
+ requester/mctp_helper.hpp | 426 ++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 426 insertions(+)
+ create mode 100644 requester/mctp_helper.hpp
+
+diff --git a/requester/mctp_helper.hpp b/requester/mctp_helper.hpp
+new file mode 100644
+index 0000000..d5e0705
+--- /dev/null
++++ b/requester/mctp_helper.hpp
+@@ -0,0 +1,426 @@
++// SPDX-License-Identifier: Apache-2.0
++// SPDX-FileCopyrightText: Copyright OpenBMC Authors
++
++#pragma once
++
++extern "C"
++{
++#include "library/spdm_return_status.h"
++}
++
++// Include net/if.h first for IFNAMSIZ and IF_NAMESIZE
++#include <net/if.h>
++
++// Save and undefine conflicting macros
++#undef IFF_UP
++#undef IFF_BROADCAST
++#undef IFF_DEBUG
++#undef IFF_LOOPBACK
++#undef IFF_POINTOPOINT
++#undef IFF_NOTRAILERS
++#undef IFF_RUNNING
++#undef IFF_NOARP
++#undef IFF_PROMISC
++#undef IFF_ALLMULTI
++#undef IFF_MASTER
++#undef IFF_SLAVE
++#undef IFF_MULTICAST
++#undef IFF_PORTSEL
++#undef IFF_AUTOMEDIA
++#undef IFF_DYNAMIC
++
++// Other system headers
++#include <arpa/inet.h>
++#include <sys/ioctl.h>
++#include <sys/socket.h>
++#include <sys/types.h>
++#include <sys/un.h>
++#include <unistd.h>
++
++// Define _LINUX_IF_H to prevent linux/if.h from being included again
++#define _LINUX_IF_H
++#include <linux/if_arp.h>
++#include <linux/mctp.h>
++
++#include <phosphor-logging/lg2.hpp>
++
++// Standard library headers
++#include <array>
++#include <cstdint>
++#include <cstdio>
++#include <cstring>
++#include <limits>
++#include <vector>
++
++#define MCTP_TYPE_SPDM 5
++
++using timeout_us_t = uint64_t; /// in units of 1 micro second
++constexpr timeout_us_t timeoutUsInfinite =
++    std::numeric_limits<timeout_us_t>::max();
++constexpr timeout_us_t timeoutUsMaximum = timeoutUsInfinite - 1;
++
++namespace spdm
++{
++// these are for use with the mctp-demux-daemon
++
++constexpr size_t mctpMaxMessageSize = 4096;
++
++/** @struct NonCopyable
++ *  @brief Helper class for deleting copy ops
++ *  @details We often don't needed/want these and clang-tidy complains about
++ * them
++ */
++struct NonCopyable
++{
++    NonCopyable() = default;
++    ~NonCopyable() = default;
++
++    NonCopyable(const NonCopyable& other) = delete;
++    NonCopyable& operator=(const NonCopyable&) = delete;
++
++    NonCopyable(NonCopyable&&) = delete;
++    NonCopyable& operator=(NonCopyable&&) = delete;
++};
++
++/** @class IOClass
++ *  @brief Abstract interface for writing/reading full transport+spdm packets
++ * to/from some I/O medium, typically a socket, or buffers during unit-tests
++ *  @details write will be called by ConnectionClass when it sends a packet,
++ * read will be called by the application and the buffer provided to
++ * ConnectionClass through handleRecv()
++ */
++// NOLINTNEXTLINE cppcoreguidelines-special-member-functions
++class IOClass : NonCopyable
++{
++  public:
++    virtual ~IOClass() = default;
++
++    /** @brief function called by ConnectionClass when it has encoded a full
++     * transport+spdm packet and wishes to send it
++     *  @param[in] buf - buffer containing the data to be sent
++     *  @param[in] timeout - operation timeout in microseconds
++     */
++    virtual libspdm_return_t write(
++        const std::vector<uint8_t>& buf,
++        timeout_us_t timeout = timeoutUsInfinite) = 0;
++
++    /** @brief function called by the application either synchronuously or after
++     * receiving an event
++     *  @param[out] buf - buffer into which the full packet data must be written
++     *  @param[in] timeout - operation timeout in microseconds
++     */
++    virtual libspdm_return_t read(std::vector<uint8_t>& buf,
++                                  timeout_us_t timeout = timeoutUsInfinite) = 0;
++};
++
++/** @class MctpMessageTransport
++ *  @brief Support class for transport through the mctp-demux-daemon
++ *  @details This class handles encoding and decoding of MCTP transport data.
++ */
++class MctpMessageTransport : public NonCopyable
++{
++  public:
++    virtual ~MctpMessageTransport() = default;
++
++    // Make HeaderType public for testing
++    /** @brief MCTP transport layer header layout. */
++    struct HeaderType
++    {
++        /** @brief MCTP header data
++         */
++        uint8_t mctpHeader;
++
++        /** @brief Either source or the destination EndpointID, depending on
++         * whether the packet is being sent or received. Regandless though it
++         * should always
++         */
++        uint8_t eid;
++
++        /** @brief Get The MCTP tag type
++         */
++        auto mctpTag() const noexcept -> uint8_t
++        {
++            return static_cast<uint8_t>(mctpHeader & 0x07);
++        }
++
++        /** @brief Set MCTP header to specific tag*/
++        void mctpTag(uint8_t tag) noexcept
++        {
++            mctpHeader = static_cast<uint8_t>(tag) | 0x08U;
++        }
++
++        /** @brief Get MCTP TO bit
++         */
++        auto mctpTO() const noexcept -> bool
++        {
++            return mctpHeader & 0x08;
++        }
++    };
++
++    // Make getHeaderRef public for testing
++    /** @brief function to help with writing simple statically sized headers
++     * into buf
++     */
++    template <class T>
++    static T& getHeaderRef(std::vector<uint8_t>& buf)
++    {
++        return *reinterpret_cast<T*>(buf.data());
++    }
++
++    /** @brief function called by ConnectionClass before encoding an spdm
++     * message into a buffer
++     *  @param[in] eid - destination MCTP Endpoint ID
++     *  @param[out] buf - buffer into which data can be written
++     *  @param[in] msg - message to be encoded
++     */
++    libspdm_return_t encode(uint8_t eid, std::vector<uint8_t>& buf,
++                            std::vector<uint8_t>& msg)
++    {
++        const size_t headerSize = sizeof(HeaderType);
++        buf.resize(headerSize + msg.size());
++        auto& header = getHeaderRef<HeaderType>(buf);
++        header.mctpTag(MCTP_TAG_OWNER);
++        header.eid = eid;
++        std::copy(msg.begin(), msg.end(), buf.begin() + headerSize);
++
++        return LIBSPDM_STATUS_SUCCESS;
++    }
++
++    /** @brief function called by ConnectionClass when decoding a received spdm
++     * message
++     *  @param[in] eid - expected source MCTP Endpoint ID
++     *  @param[in] buf - buffer containing the full received data
++     *  @param[out] message - pointer to the start of the SPDM message within
++     *  buf
++     *  @param[out] message_size - size in bytes of the SPDM message
++     */
++    libspdm_return_t decode([[maybe_unused]] uint8_t eid,
++                            std::vector<uint8_t>& buf, void** message,
++                            size_t* message_size)
++    {
++        const size_t headerSize = sizeof(HeaderType);
++        if (buf.size() < headerSize)
++        {
++            lg2::error("Buffer too small to contain SPDM message header");
++            return LIBSPDM_STATUS_BUFFER_TOO_SMALL;
++        }
++
++        const auto& header = getHeaderRef<HeaderType>(buf);
++        if (header.eid != eid)
++        {
++            lg2::error("EID mismatch: expected {EXPECTED}, got {ACTUAL}",
++                       "EXPECTED", eid, "ACTUAL", header.eid);
++            return LIBSPDM_STATUS_INVALID_MSG_FIELD;
++        }
++
++        *message_size = buf.size() - headerSize;
++        *message = malloc(*message_size);
++        if (*message == nullptr)
++        {
++            lg2::error("Failed to allocate memory for SPDM message");
++            return LIBSPDM_STATUS_BUFFER_FULL;
++        }
++
++        std::memcpy(*message, buf.data() + headerSize, *message_size);
++        return LIBSPDM_STATUS_SUCCESS;
++    }
++};
++
++/**
++ * @brief Concrete IOClass implementation using a raw MCTP kernel socket.
++ * @details Opens an AF_MCTP datagram socket and implements the read/write
++ *          interface required by ConnectionClass.
++ */
++// NOLINTNEXTLINE cppcoreguidelines-special-member-functions
++class MctpIoClass : public IOClass
++{
++  public:
++    MctpIoClass() = default;
++
++    ~MctpIoClass() override
++    {
++        if (isSocketOpen())
++        {
++            deleteSocket();
++        }
++    }
++
++    /**
++     * @brief Creates a socket for MCTP communication in in-kernel mode.
++     *
++     * This function creates a socket using the MCTP protocol and binds it to
++     * a specified address. If the socket creation or binding fails, it logs
++     * the error and returns false.
++     *
++     * @return true if the socket is successfully created and bound, false
++     * otherwise.
++     */
++
++    bool createSocket()
++    {
++        if (isSocketOpen())
++        {
++            return true;
++        }
++
++        socketFd = ::socket(AF_MCTP, SOCK_DGRAM, 0);
++        if (socketFd < 0)
++        {
++            lg2::error("Failed to create MCTP socket");
++            return false;
++        }
++
++        sockaddr_mctp addr{};
++        addr.smctp_family = AF_MCTP;
++        addr.smctp_network = MCTP_NET_ANY;
++        addr.smctp_addr.s_addr = MCTP_ADDR_ANY;
++        addr.smctp_type = MCTP_TYPE_SPDM;
++        addr.smctp_tag = MCTP_TAG_OWNER;
++
++        int rc = bind(socketFd, reinterpret_cast<struct sockaddr*>(&addr),
++                      sizeof(addr));
++        if (rc < 0)
++        {
++            lg2::error("Failed to bind MCTP socket (fd={FD})", "FD", socketFd);
++            close(socketFd);
++            socketFd = -1;
++            return false;
++        }
++
++        return true;
++    }
++
++    /** @brief Close and release the MCTP socket.
++     *
++     * Closes the socket file descriptor if it is currently open and resets
++     * the internal descriptor to -1.
++     */
++    void deleteSocket()
++    {
++        if (socketFd >= 0)
++        {
++            close(socketFd);
++            socketFd = -1;
++        }
++    }
++
++    libspdm_return_t write(const std::vector<uint8_t>& buf,
++                           timeout_us_t timeout [[maybe_unused]]) override
++    {
++        return writeToSocket(buf);
++    }
++
++    libspdm_return_t read(std::vector<uint8_t>& buf,
++                          timeout_us_t timeout [[maybe_unused]]) override
++    {
++        return readFromSocket(buf);
++    }
++
++    /** @brief Check whether the MCTP socket is open.
++     *
++     * @return true if the socket file descriptor is valid, false otherwise.
++     */
++    bool isSocketOpen() const
++    {
++        return socketFd >= 0;
++    }
++
++    /** @brief Get the MCTP socket file descriptor.
++     *
++     * @return The socket file descriptor, or -1 if the socket is not open.
++     */
++    int getSocket() const
++    {
++        return socketFd;
++    }
++
++  private:
++    int socketFd = -1;
++
++    /**
++     * @brief Writes data to the MCTP socket.
++     *
++     * This function sends data through the MCTP socket. It uses sendto() to
++     * send the data to a specific destination address.
++     *
++     * @param buf The buffer containing the data to send.
++     * @return LIBSPDM_STATUS_SUCCESS if the data is sent successfully,
++     * LIBSPDM_STATUS_SEND_FAIL otherwise.
++     */
++    libspdm_return_t writeToSocket(const std::vector<uint8_t>& buf)
++    {
++        if (!isSocketOpen())
++        {
++            lg2::error("Socket is not open (fd={FD})", "FD", socketFd);
++            return LIBSPDM_STATUS_SEND_FAIL;
++        }
++
++        uint8_t eid = (buf.size() > 1) ? buf[1] : 0;
++        sockaddr_mctp addr{};
++        addr.smctp_family = AF_MCTP;
++        addr.smctp_network = MCTP_NET_ANY;
++        addr.smctp_addr.s_addr = eid;
++        addr.smctp_type = MCTP_TYPE_SPDM;
++        addr.smctp_tag = MCTP_TAG_OWNER;
++
++        ssize_t bytesSent =
++            sendto(socketFd, buf.data() + 3, buf.size() - 3, 0,
++                   reinterpret_cast<struct sockaddr*>(&addr), sizeof(addr));
++        if (bytesSent < 0)
++        {
++            int err = errno;
++            lg2::error(
++                "Failed to send data through MCTP socket (fd={FD}), errno={ERRNO} ({ERRMSG})",
++                "FD", socketFd, "ERRNO", err, "ERRMSG", std::strerror(err));
++            return LIBSPDM_STATUS_SEND_FAIL;
++        }
++        return LIBSPDM_STATUS_SUCCESS;
++    }
++
++    /**
++     * @brief Reads data from the MCTP socket.
++     *
++     * This function receives data from the MCTP socket. It uses recvfrom() to
++     * receive data from any source address.
++     *
++     * @param buf The buffer to store the received data.
++     * @return LIBSPDM_STATUS_SUCCESS if the data is read successfully,
++     * LIBSPDM_STATUS_RECEIVE_FAIL otherwise.
++     */
++    libspdm_return_t readFromSocket(std::vector<uint8_t>& buf)
++    {
++        if (!isSocketOpen())
++        {
++            lg2::error("Socket is not open");
++            return LIBSPDM_STATUS_RECEIVE_FAIL;
++        }
++
++        sockaddr_mctp addr{};
++        socklen_t addrlen = sizeof(addr);
++
++        // Peek to get the actual message length
++        ssize_t bufLen = recv(socketFd, nullptr, 0, MSG_PEEK | MSG_TRUNC);
++        if (bufLen < 0)
++        {
++            lg2::error("Error peeking buffer length: {ERRNO}", "ERRNO", errno);
++            return LIBSPDM_STATUS_RECEIVE_FAIL;
++        }
++
++        buf.resize(bufLen);
++        ssize_t ret =
++            recvfrom(socketFd, buf.data(), buf.size(), MSG_TRUNC,
++                     reinterpret_cast<struct sockaddr*>(&addr), &addrlen);
++
++        std::array<uint8_t, 3> head{1, addr.smctp_addr.s_addr, MCTP_TYPE_SPDM};
++        buf.insert(buf.begin(), head.begin(), head.end());
++
++        if (ret == -1)
++        {
++            lg2::error("Receive error: {ERRNO}", "ERRNO", errno);
++            return LIBSPDM_STATUS_RECEIVE_FAIL;
++        }
++        return LIBSPDM_STATUS_SUCCESS;
++    }
++};
++
++} // namespace spdm
+-- 
+2.53.1-Meta
+

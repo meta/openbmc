@@ -1,0 +1,732 @@
+From b9b41a028c455192ad584e77396917a314dc7eac Mon Sep 17 00:00:00 2001
+From: Chinmay Shripad Hegde <hosmanechinmay@gmail.com>
+Date: Thu, 21 Aug 2025 22:00:41 +0530
+Subject: [PATCH 08/14] spdmd: Implement Certificate
+
+- Add method to retrieve the certificate chain for a given slot
+- Integrate the changes in GetSignedMeasurement D-Bus call
+- Convert raw certificate bytes to PEM format string
+- Add unit tests for certificate validation
+
+Tested:
+ - Verified get certificate returns the expected certificate chain
+ - Error handling and logging validation when libspdm_get_certificate
+   fails
+ - Verify PEM formatted cert string in the response
+ - Unit tests for certificate get and validation passed
+
+Change-Id: I7e4e4e4b3fe3e607ee3f55c82537e6b37a4da695
+Signed-off-by: Chinmay Shripad Hegde <hosmanechinmay@gmail.com>
+---
+ requester/component_integrity_dbus.cpp | 178 +++++++++++++-
+ requester/component_integrity_dbus.hpp |  29 +++
+ tests/mock_libspdm.cpp                 |  52 +++-
+ tests/test_component_integrity.cpp     | 314 ++++++++++++++++++++++++-
+ 4 files changed, 564 insertions(+), 9 deletions(-)
+
+diff --git a/requester/component_integrity_dbus.cpp b/requester/component_integrity_dbus.cpp
+index f935049..bcde494 100644
+--- a/requester/component_integrity_dbus.cpp
++++ b/requester/component_integrity_dbus.cpp
+@@ -158,15 +158,21 @@ auto ComponentIntegrity::method_call(
+ 
+         auto [slotMask, digestBuffer,
+               totalDigestSize] = getCertificateDigests();
++        auto [certPem, certRaw, certRawSize] = getCertificate(slotId);
+ 
+         std::string signedMeas{};
++        auto objectPath = sdbusplus::object_path(path);
++        auto* spdmCtx =
++            reinterpret_cast<libspdm_context_t*>(transport->spdmContext.get());
++        auto hashAlgoStr = getHashingAlgorithmStr(
++            spdmCtx->connection_info.algorithm.base_hash_algo);
++        auto signAlgoStr = getSigningAlgorithmStr(
++            spdmCtx->connection_info.algorithm.base_asym_algo);
++        auto versionStr = type_version();
+ 
+-        // Return the tuple
+-        co_return std::make_tuple(
+-            sdbusplus::object_path(path), std::string("Test"),
+-            std::string("public_key_pem"), // TODO: Get from certificate
+-            signedMeas, std::string("Test"), type_version(),
+-            std::vector<uint8_t>{});
++        co_return std::make_tuple(objectPath, hashAlgoStr, certPem, signedMeas,
++                                  signAlgoStr, versionStr,
++                                  std::vector<uint8_t>{});
+     }
+     catch (const std::exception& e)
+     {
+@@ -179,4 +185,164 @@ auto ComponentIntegrity::method_call(
+     }
+ }
+ 
++std::string ComponentIntegrity::derCertsToPem(
++    const std::vector<uint8_t>& derCerts)
++{
++    std::string pemChain;
++    size_t index = 0;
++    size_t currentCertLen = 0;
++    while (currentCertLen < derCerts.size())
++    {
++        const uint8_t* certPtr = nullptr;
++        size_t certLen = 0;
++        auto ret = libspdm_x509_get_cert_from_cert_chain(
++            derCerts.data(), derCerts.size(), index, &certPtr, &certLen);
++        if (!ret)
++        {
++            lg2::debug("No more certs found in certificate chain");
++            break; // No more certs
++        }
++        std::string base64;
++        static const char b64_table[] =
++            "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
++        size_t i = 0;
++        for (; i + 2 < certLen; i += 3)
++        {
++            uint32_t n = (certPtr[i] << 16) | (certPtr[i + 1] << 8) |
++                         certPtr[i + 2];
++            base64 += b64_table[(n >> 18) & 63];
++            base64 += b64_table[(n >> 12) & 63];
++            base64 += b64_table[(n >> 6) & 63];
++            base64 += b64_table[n & 63];
++        }
++        if (i < certLen)
++        {
++            uint32_t n = certPtr[i] << 16;
++            base64 += b64_table[(n >> 18) & 63];
++            if (i + 1 < certLen)
++            {
++                n |= certPtr[i + 1] << 8;
++                base64 += b64_table[(n >> 12) & 63];
++                base64 += b64_table[(n >> 6) & 63];
++                base64 += '=';
++            }
++            else
++            {
++                base64 += b64_table[(n >> 12) & 63];
++                base64 += "==";
++            }
++        }
++        std::string base64Lines;
++        for (size_t j = 0; j < base64.size(); j += 64)
++        {
++            base64Lines += base64.substr(j, 64) + "\n";
++        }
++        std::string pem = "-----BEGIN CERTIFICATE-----\n" + base64Lines +
++                          "-----END CERTIFICATE-----\n";
++        pemChain += pem;
++        ++index;
++        currentCertLen += certLen;
++    }
++    return pemChain;
++}
++
++std::tuple<std::string, std::vector<uint8_t>, size_t>
++    ComponentIntegrity::getCertificate(size_t slotId)
++{
++    if (!transport)
++    {
++        lg2::error("Transport is null");
++        throw std::runtime_error("SPDM transport not initialized");
++    }
++
++    if (!transport->spdmContext)
++    {
++        lg2::error("SPDM context is null");
++        throw std::runtime_error("SPDM context not initialized");
++    }
++    std::vector<uint8_t> certChain(LIBSPDM_MAX_CERT_CHAIN_SIZE);
++    size_t certChainSize = certChain.size();
++
++    libspdm_return_t status =
++        libspdm_get_certificate(transport->spdmContext.get(), nullptr, slotId,
++                                &certChainSize, certChain.data());
++
++    if (LIBSPDM_STATUS_IS_ERROR(status))
++    {
++        lg2::error("libspdm_get_certificate failed, status: 0x{STATUS:X}",
++                   "STATUS", status);
++        throw std::runtime_error("Failed to get certificate chain");
++    }
++    certChain.resize(certChainSize);
++    size_t hash_size = 0;
++    if (transport && transport->spdmContext)
++    {
++        hash_size = libspdm_get_hash_size(
++            reinterpret_cast<libspdm_context_t*>(transport->spdmContext.get())
++                ->connection_info.algorithm.base_hash_algo);
++    }
++    else
++    {
++        lg2::error(
++            "SPDM transport or context is null when extracting hash size");
++        throw std::runtime_error("SPDM transport or context is null");
++    }
++    constexpr size_t spdm_cert_chain_header_size =
++        4; // 2 bytes Length + 2 bytes Reserved
++    if (certChain.size() < spdm_cert_chain_header_size + hash_size)
++    {
++        lg2::error(
++            "Certificate chain too small for header+hash: size={SIZE}, header+hash={HDRHASH}",
++            "SIZE", certChain.size(), "HDRHASH",
++            spdm_cert_chain_header_size + hash_size);
++        throw std::runtime_error("Certificate chain too small");
++    }
++    std::vector<uint8_t> derCerts(
++        certChain.begin() + spdm_cert_chain_header_size + hash_size,
++        certChain.end());
++    std::string pemChain = derCertsToPem(derCerts);
++    return {pemChain, certChain, certChainSize};
++}
++
++/**
++ * @brief Convert hashing algorithm to string representation
++ * @param algo Algorithm enumeration value
++ * @return String representation of algorithm
++ */
++std::string ComponentIntegrity::getHashingAlgorithmStr(uint16_t algo)
++{
++    switch (algo)
++    {
++        case SPDM_ALGORITHMS_BASE_HASH_ALGO_TPM_ALG_SHA_256:
++            return "SHA256";
++        case SPDM_ALGORITHMS_BASE_HASH_ALGO_TPM_ALG_SHA_384:
++            return "SHA384";
++        case SPDM_ALGORITHMS_BASE_HASH_ALGO_TPM_ALG_SHA_512:
++            return "SHA512";
++        default:
++            lg2::error("Unknown hashing algorithm: {ALGO}", "ALGO", algo);
++            return "NONE";
++    }
++}
++
++std::string ComponentIntegrity::getSigningAlgorithmStr(uint16_t algo)
++{
++    switch (algo)
++    {
++        case SPDM_ALGORITHMS_BASE_ASYM_ALGO_TPM_ALG_RSASSA_2048:
++            return "RSASSA2048";
++        case SPDM_ALGORITHMS_BASE_ASYM_ALGO_TPM_ALG_RSAPSS_2048:
++            return "RSAPSS2048";
++        case SPDM_ALGORITHMS_BASE_ASYM_ALGO_TPM_ALG_ECDSA_ECC_NIST_P256:
++            return "ECDSA_P256";
++        case SPDM_ALGORITHMS_BASE_ASYM_ALGO_TPM_ALG_ECDSA_ECC_NIST_P384:
++            return "ECDSA_P384";
++        case SPDM_ALGORITHMS_BASE_ASYM_ALGO_TPM_ALG_ECDSA_ECC_NIST_P521:
++            return "ECDSA_P521";
++        default:
++            lg2::error("Unknown signing algorithm: {ALGO}", "ALGO", algo);
++            return "NONE";
++    }
++}
++
+ } // namespace spdm
+diff --git a/requester/component_integrity_dbus.hpp b/requester/component_integrity_dbus.hpp
+index c9e4612..adb40d7 100644
+--- a/requester/component_integrity_dbus.hpp
++++ b/requester/component_integrity_dbus.hpp
+@@ -133,6 +133,35 @@ class ComponentIntegrity : public ComponentIntegrityServer
+      */
+     std::tuple<uint8_t, std::vector<uint8_t>, size_t> getCertificateDigests();
+ 
++    /**
++     * @brief Get certificate from SPDM device
++     * @param slotId Certificate slot ID
++     * @return Tuple of (certificate, certificateSize)
++     */
++    std::tuple<std::string, std::vector<uint8_t>, size_t> getCertificate(
++        size_t slotId);
++
++    /**
++     * @brief Convert DER certificates to PEM string
++     * @param derCerts Vector of DER-encoded certificate bytes
++     * @return std::string PEM-encoded certificate chain
++     */
++    std::string derCertsToPem(const std::vector<uint8_t>& derCerts);
++
++    /**
++     * @brief Convert hashing algorithm to string representation
++     * @param algo Algorithm enumeration value
++     * @return String representation of algorithm
++     */
++    std::string getHashingAlgorithmStr(uint16_t algo);
++
++    /**
++     * @brief Convert signing algorithm to string representation
++     * @param algo Algorithm enumeration value
++     * @return String representation of algorithm
++     */
++    std::string getSigningAlgorithmStr(uint16_t algo);
++
+   private:
+     std::shared_ptr<spdm::SpdmTransport> transport;
+ 
+diff --git a/tests/mock_libspdm.cpp b/tests/mock_libspdm.cpp
+index 3bb6af8..b36f903 100644
+--- a/tests/mock_libspdm.cpp
++++ b/tests/mock_libspdm.cpp
+@@ -19,11 +19,16 @@ typedef libspdm_return_t (*libspdm_init_connection_func_t)(void*, bool);
+ typedef libspdm_return_t (*libspdm_get_digest_func_t)(void*, const uint32_t*,
+                                                       uint8_t*, void*);
+ typedef void (*libspdm_deinit_context_func_t)(void*);
++typedef libspdm_return_t (*libspdm_get_cert_func_t)(void*, const uint32_t*,
++                                                    uint8_t, size_t*, void*);
++typedef size_t (*libspdm_get_hash_size_func_t)(uint32_t);
+ 
+ // Global function pointers that can be redirected
+ static libspdm_init_connection_func_t g_libspdm_init_connection = nullptr;
+ static libspdm_get_digest_func_t g_libspdm_get_digest = nullptr;
++static libspdm_get_cert_func_t g_libspdm_get_cert = nullptr;
+ static libspdm_deinit_context_func_t g_libspdm_deinit_context = nullptr;
++static libspdm_get_hash_size_func_t g_libspdm_get_hash_size = nullptr;
+ 
+ // Mock data structure
+ struct MockSpdmData
+@@ -31,9 +36,11 @@ struct MockSpdmData
+     void* spdmContext = nullptr;
+     libspdm_return_t initStatus = LIBSPDM_STATUS_SUCCESS;
+     libspdm_return_t digestStatus = LIBSPDM_STATUS_SUCCESS;
++    libspdm_return_t getCertStatus = LIBSPDM_STATUS_SUCCESS;
+     uint8_t mockSlotMask = 0x01;
+     uint8_t mockDigestBuffer[48] = {0xAA, 0xBB, 0xCC,
+                                     0xDD}; // 48-byte digest, rest will be 0
++    std::vector<uint8_t> mockCertChain = {};
+ };
+ 
+ // Global mock data (stored by value, not pointer)
+@@ -59,11 +66,15 @@ extern "C" void set_mock_spdm_data(MockSpdmData* data)
+ extern "C" void set_real_libspdm_functions(
+     libspdm_init_connection_func_t init_func,
+     libspdm_get_digest_func_t digest_func,
+-    libspdm_deinit_context_func_t deinit_func)
++    libspdm_get_cert_func_t get_cert_func,
++    libspdm_deinit_context_func_t deinit_func,
++    libspdm_get_hash_size_func_t get_hash_size_func)
+ {
+     g_libspdm_init_connection = init_func;
+     g_libspdm_get_digest = digest_func;
++    g_libspdm_get_cert = get_cert_func;
+     g_libspdm_deinit_context = deinit_func;
++    g_libspdm_get_hash_size = get_hash_size_func;
+ }
+ 
+ // Mock wrapper for libspdm_init_connection
+@@ -128,3 +139,42 @@ extern "C" libspdm_return_t libspdm_get_digest(
+ 
+     return LIBSPDM_STATUS_SUCCESS;
+ }
++
++// Mock wrapper for libspdm_get_certificate
++extern "C" libspdm_return_t libspdm_get_certificate(
++    void* spdm_context, const uint32_t* session_id, uint8_t slot_id,
++    size_t* cert_chain_size, void* cert_chain)
++{
++    (void)session_id; // Suppress unused parameter warning
++    (void)slot_id;    // Suppress unused parameter warning
++
++    if (g_mockDataValid && g_mockData.spdmContext == spdm_context)
++    {
++        if (cert_chain && cert_chain_size)
++        {
++            size_t to_copy =
++                std::min(*cert_chain_size, g_mockData.mockCertChain.size());
++            std::copy(g_mockData.mockCertChain.begin(),
++                      g_mockData.mockCertChain.begin() + to_copy,
++                      static_cast<uint8_t*>(cert_chain));
++            *cert_chain_size = to_copy;
++        }
++        return g_mockData.getCertStatus;
++    }
++
++    // If no mock data or context doesn't match, call the real function
++    if (g_libspdm_get_cert)
++    {
++        return g_libspdm_get_cert(spdm_context, session_id, slot_id,
++                                  cert_chain_size, cert_chain);
++    }
++    return LIBSPDM_STATUS_SUCCESS;
++}
++
++// Mock wrapper for libspdm_get_hash_size
++extern "C" size_t libspdm_get_hash_size(uint32_t base_hash_algo)
++{
++    (void)base_hash_algo;
++    // Always return 48 for the mock
++    return 48;
++}
+diff --git a/tests/test_component_integrity.cpp b/tests/test_component_integrity.cpp
+index d582a69..5254c0d 100644
+--- a/tests/test_component_integrity.cpp
++++ b/tests/test_component_integrity.cpp
+@@ -9,6 +9,8 @@
+ #include <sdbusplus/async.hpp>
+ 
+ #include <memory>
++#include <string>
++#include <tuple>
+ #include <vector>
+ 
+ #include <gtest/gtest.h>
+@@ -19,11 +21,14 @@ extern "C"
+ struct MockSpdmData
+ {
+     void* spdmContext = nullptr;
+-    uint32_t initStatus = 0;   // LIBSPDM_STATUS_SUCCESS
+-    uint32_t digestStatus = 0; // LIBSPDM_STATUS_SUCCESS
++    uint32_t initStatus = 0;    // LIBSPDM_STATUS_SUCCESS
++    uint32_t digestStatus = 0;  // LIBSPDM_STATUS_SUCCESS
++    uint32_t getCertStatus = 0; // LIBSPDM_STATUS_SUCCESS
+     uint8_t mockSlotMask = 0x01;
+     uint8_t mockDigestBuffer[48] = {0xAA, 0xBB, 0xCC,
+                                     0xDD}; // 48-byte digest, rest will be 0
++    // For certificate chain mock
++    std::vector<uint8_t> mockCertChain;
+ };
+ void set_mock_spdm_data(MockSpdmData* data);
+ }
+@@ -45,11 +50,15 @@ class MockSpdmTransport : public SpdmTransport
+     // Mock initialization status
+     libspdm_return_t initStatus = LIBSPDM_STATUS_SUCCESS;
+     libspdm_return_t digestStatus = LIBSPDM_STATUS_SUCCESS;
++    libspdm_return_t getCertStatus = LIBSPDM_STATUS_SUCCESS;
+ 
+     // Mock data
+     uint8_t mockSlotMask = 0x01; // Single slot
+     std::vector<uint8_t> mockDigestBuffer = {0xAA, 0xBB, 0xCC, 0xDD};
+ 
++    // For certificate chain mock
++    std::vector<uint8_t> mockCertChain;
++
+     // Override methods for testing
+     bool initialize() override
+     {
+@@ -65,11 +74,16 @@ class MockSpdmTransport : public SpdmTransport
+             this->spdmContext.get(); // Use base class spdmContext
+         mockData.initStatus = this->initStatus;
+         mockData.digestStatus = this->digestStatus;
++        mockData.getCertStatus = this->getCertStatus;
+         mockData.mockSlotMask = this->mockSlotMask;
+         // Copy the vector data to the fixed-size array (only first 4 bytes,
+         // rest remain 0)
++        std::fill(std::begin(mockData.mockDigestBuffer),
++                  std::end(mockData.mockDigestBuffer), 0);
+         std::copy(this->mockDigestBuffer.begin(), this->mockDigestBuffer.end(),
+                   mockData.mockDigestBuffer);
++        // Copy certificate chain data into the mock data struct
++        mockData.mockCertChain = this->mockCertChain;
+         set_mock_spdm_data(&mockData);
+     }
+ 
+@@ -153,6 +167,12 @@ class ComponentIntegrityTest : public ::testing::Test
+     {
+         return componentIntegrity->getCertificateDigests();
+     }
++
++    std::tuple<std::string, std::vector<uint8_t>, size_t> getCertificate(
++        size_t slotId)
++    {
++        return componentIntegrity->getCertificate(slotId);
++    }
+ };
+ 
+ // Test validateMeasurementIndices with valid indices
+@@ -370,6 +390,296 @@ TEST_F(ComponentIntegrityTest, ValidateMeasurementIndicesVeryLargeInvalidTest)
+         validateMeasurementIndices(veryLargeIndex),
+         sdbusplus::xyz::openbmc_project::Common::Error::InvalidArgument);
+ }
++
++// --- New tests for certificate get functionality ---
++
++/*
++Helper to create a mock SPDM certificate chain buffer
++
++Example SPDM certificate chain (randomized properties for test)
++ - 0x46, 0x0e, 0x00, 0x00: SPDM cert chain header (length, reserved)
++ - Next 32 bytes: certificate chain hash (randomized)
++ - Remainder: DER-encoded X.509 certificate(s) (randomized fields)
++Certificate in PEM format:
++-----BEGIN CERTIFICATE-----
++MIIBljCCATugAwIBAgIUDr9ucgGtoBPnc+y0e4rxbV3wmW8wCgYIKoZIzj0EAwIw
++ODELMAkGA1UEBhMCVVMxEDAOBgNVBAoMB09wZW5CTUMxFzAVBgNVBAMMDlNQRE0g
++VGVzdCBSb290MB4XDTI1MDgyMTEyMTcyN1oXDTM1MDgyMDEyMTcyN1owODELMAkG
++A1UEBhMCVVMxEDAOBgNVBAoMB09wZW5CTUMxFzAVBgNVBAMMDlNQRE0gVGVzdCBS
++b290MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEDLed9Rv+eHHNkHqecS4f3+Uv
++U4BtB3oZBikRbCBLpiiQJMsw6ymjk9slsstXk5gESaNE3Fd79tAdHfa40rlX9qMj
++MCEwDwYDVR0TAQH/BAUwAwEB/zAOBgNVHQ8BAf8EBAMCAYYwCgYIKoZIzj0EAwID
++SQAwRgIhAPCvclaximTSHL1lnUe4FNFoyPVLZLlwT9Ss3IxqmrePAiEAj1Z6FsN+
++i98OZQz0VqpD1QNHXr449VFiCU5m+YjrSjE=
++-----END CERTIFICATE-----
++
++-----BEGIN CERTIFICATE-----
++MIIBnjCCAUSgAwIBAgIULZb3lqqlNrAbwIysBeAI5MIPrFgwCgYIKoZIzj0EAwIw
++ODELMAkGA1UEBhMCVVMxEDAOBgNVBAoMB09wZW5CTUMxFzAVBgNVBAMMDlNQRE0g
++VGVzdCBSb290MB4XDTI1MDgyMTEyMTcyN1oXDTM1MDgyMDEyMTcyN1owQTELMAkG
++A1UEBhMCVVMxEDAOBgNVBAoMB09wZW5CTUMxIDAeBgNVBAMMF1NQRE0gSW50ZXJt
++ZWRpYXRlIENBIDAxMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE32XzRM7IYTuw
++quFOTZXCISiO56uPtP+5XKcxSG+IcTEYuDbEVRPWEhN+ZT2zTLqL6K6HLwDU+N8a
++q8YmdWJCPKMjMCEwDwYDVR0TAQH/BAUwAwEB/zAOBgNVHQ8BAf8EBAMCAYYwCgYI
++KoZIzj0EAwIDSAAwRQIgGZ1FbyERGnhOgIApAqgGisflQM/4HlqRV2g4vjpvkkcC
++IQCYOJgxYRbOtA9r8/q3W1PR+1OlPyXkraP+aMHXkvX+rw==
++-----END CERTIFICATE-----
++
++-----BEGIN CERTIFICATE-----
++MIIBeTCCASCgAwIBAgIUJa0pXB1rvMrsSsIDXz/gcxEO8WwwCgYIKoZIzj0EAwIw
++QTELMAkGA1UEBhMCVVMxEDAOBgNVBAoMB09wZW5CTUMxIDAeBgNVBAMMF1NQRE0g
++SW50ZXJtZWRpYXRlIENBIDAxMB4XDTI1MDgyMTEyMTcyN1oXDTM1MDgyMDEyMTcy
++N1owOTELMAkGA1UEBhMCVVMxEDAOBgNVBAoMB09wZW5CTUMxGDAWBgNVBAMMD1NQ
++RE0gRW5kIEVudGl0eTBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IABJGg81eQ5wPX
++N6fyAqunrKcz1jEAzbApnY0bQZVnrQ9j2WaXA/KdTGSag56Tcf2X/V58k5xS3I2q
++36tB2ssKwWowCgYIKoZIzj0EAwIDRwAwRAIgdtwGZ9VCOViVdHiQC9vvwai+heXb
++FvJYbE1QUEIxzN8CIF58/5grHIPt6H0Zhu3niDCI9aq5BwHMRYWeEqrkEpx+
++-----END CERTIFICATE-----
++*/
++
++// To reduce function size, split the mock chain into smaller static arrays.
++namespace
++{
++static const uint8_t spdmCertChainHeader[] = {0x46, 0x0e, 0x00, 0x00};
++
++static const uint8_t spdmCertChainHash[48] = {
++    0x1b, 0x97, 0x42, 0xcd, 0xd6, 0xa5, 0x9f, 0x74, 0xb9, 0x35, 0x15, 0x32,
++    0x70, 0xcc, 0xe2, 0x00, 0x22, 0xf8, 0x72, 0x0b, 0xd0, 0x35, 0xe6, 0x92,
++    0xfb, 0xae, 0xf3, 0xca, 0xd0, 0xc1, 0x43, 0xb3, 0x80, 0xa4, 0x4c, 0x5f,
++    0x39, 0x52, 0xa0, 0x83, 0xa7, 0xff, 0x82, 0x42, 0xa1, 0xf2, 0x5f, 0x71};
++
++static const uint8_t spdmCert1[] = {
++    0x30, 0x82, 0x01, 0x96, 0x30, 0x82, 0x01, 0x3b, 0xa0, 0x03, 0x02, 0x01,
++    0x02, 0x02, 0x14, 0x0e, 0xbf, 0x6e, 0x72, 0x01, 0xad, 0xa0, 0x13, 0xe7,
++    0x73, 0xec, 0xb4, 0x7b, 0x8a, 0xf1, 0x6d, 0x5d, 0xf0, 0x99, 0x6f, 0x30,
++    0x0a, 0x06, 0x08, 0x2a, 0x86, 0x48, 0xce, 0x3d, 0x04, 0x03, 0x02, 0x30,
++    0x38, 0x31, 0x0b, 0x30, 0x09, 0x06, 0x03, 0x55, 0x04, 0x06, 0x13, 0x02,
++    0x55, 0x53, 0x31, 0x10, 0x30, 0x0e, 0x06, 0x03, 0x55, 0x04, 0x0a, 0x0c,
++    0x07, 0x4f, 0x70, 0x65, 0x6e, 0x42, 0x4d, 0x43, 0x31, 0x17, 0x30, 0x15,
++    0x06, 0x03, 0x55, 0x04, 0x03, 0x0c, 0x0e, 0x53, 0x50, 0x44, 0x4d, 0x20,
++    0x54, 0x65, 0x73, 0x74, 0x20, 0x52, 0x6f, 0x6f, 0x74, 0x30, 0x1e, 0x17,
++    0x0d, 0x32, 0x35, 0x30, 0x38, 0x32, 0x31, 0x31, 0x32, 0x31, 0x37, 0x32,
++    0x37, 0x5a, 0x17, 0x0d, 0x33, 0x35, 0x30, 0x38, 0x32, 0x30, 0x31, 0x32,
++    0x31, 0x37, 0x32, 0x37, 0x5a, 0x30, 0x38, 0x31, 0x0b, 0x30, 0x09, 0x06,
++    0x03, 0x55, 0x04, 0x06, 0x13, 0x02, 0x55, 0x53, 0x31, 0x10, 0x30, 0x0e,
++    0x06, 0x03, 0x55, 0x04, 0x0a, 0x0c, 0x07, 0x4f, 0x70, 0x65, 0x6e, 0x42,
++    0x4d, 0x43, 0x31, 0x17, 0x30, 0x15, 0x06, 0x03, 0x55, 0x04, 0x03, 0x0c,
++    0x0e, 0x53, 0x50, 0x44, 0x4d, 0x20, 0x54, 0x65, 0x73, 0x74, 0x20, 0x52,
++    0x6f, 0x6f, 0x74, 0x30, 0x59, 0x30, 0x13, 0x06, 0x07, 0x2a, 0x86, 0x48,
++    0xce, 0x3d, 0x02, 0x01, 0x06, 0x08, 0x2a, 0x86, 0x48, 0xce, 0x3d, 0x03,
++    0x01, 0x07, 0x03, 0x42, 0x00, 0x04, 0x0c, 0xb7, 0x9d, 0xf5, 0x1b, 0xfe,
++    0x78, 0x71, 0xcd, 0x90, 0x7a, 0x9e, 0x71, 0x2e, 0x1f, 0xdf, 0xe5, 0x2f,
++    0x53, 0x80, 0x6d, 0x07, 0x7a, 0x19, 0x06, 0x29, 0x11, 0x6c, 0x20, 0x4b,
++    0xa6, 0x28, 0x90, 0x24, 0xcb, 0x30, 0xeb, 0x29, 0xa3, 0x93, 0xdb, 0x25,
++    0xb2, 0xcb, 0x57, 0x93, 0x98, 0x04, 0x49, 0xa3, 0x44, 0xdc, 0x57, 0x7b,
++    0xf6, 0xd0, 0x1d, 0x1d, 0xf6, 0xb8, 0xd2, 0xb9, 0x57, 0xf6, 0xa3, 0x23,
++    0x30, 0x21, 0x30, 0x0f, 0x06, 0x03, 0x55, 0x1d, 0x13, 0x01, 0x01, 0xff,
++    0x04, 0x05, 0x30, 0x03, 0x01, 0x01, 0xff, 0x30, 0x0e, 0x06, 0x03, 0x55,
++    0x1d, 0x0f, 0x01, 0x01, 0xff, 0x04, 0x04, 0x03, 0x02, 0x01, 0x86, 0x30,
++    0x0a, 0x06, 0x08, 0x2a, 0x86, 0x48, 0xce, 0x3d, 0x04, 0x03, 0x02, 0x03,
++    0x49, 0x00, 0x30, 0x46, 0x02, 0x21, 0x00, 0xf0, 0xaf, 0x72, 0x56, 0xb1,
++    0x8a, 0x64, 0xd2, 0x1c, 0xbd, 0x65, 0x9d, 0x47, 0xb8, 0x14, 0xd1, 0x68,
++    0xc8, 0xf5, 0x4b, 0x64, 0xb9, 0x70, 0x4f, 0xd4, 0xac, 0xdc, 0x8c, 0x6a,
++    0x9a, 0xb7, 0x8f, 0x02, 0x21, 0x00, 0x8f, 0x56, 0x7a, 0x16, 0xc3, 0x7e,
++    0x8b, 0xdf, 0x0e, 0x65, 0x0c, 0xf4, 0x56, 0xaa, 0x43, 0xd5, 0x03, 0x47,
++    0x5e, 0xbe, 0x38, 0xf5, 0x51, 0x62, 0x09, 0x4e, 0x66, 0xf9, 0x88, 0xeb,
++    0x4a, 0x31};
++
++static const uint8_t spdmCert2[] = {
++    0x30, 0x82, 0x01, 0x9e, 0x30, 0x82, 0x01, 0x44, 0xa0, 0x03, 0x02, 0x01,
++    0x02, 0x02, 0x14, 0x2d, 0x96, 0xf7, 0x96, 0xaa, 0xa5, 0x36, 0xb0, 0x1b,
++    0xc0, 0x8c, 0xac, 0x05, 0xe0, 0x08, 0xe4, 0xc2, 0x0f, 0xac, 0x58, 0x30,
++    0x0a, 0x06, 0x08, 0x2a, 0x86, 0x48, 0xce, 0x3d, 0x04, 0x03, 0x02, 0x30,
++    0x38, 0x31, 0x0b, 0x30, 0x09, 0x06, 0x03, 0x55, 0x04, 0x06, 0x13, 0x02,
++    0x55, 0x53, 0x31, 0x10, 0x30, 0x0e, 0x06, 0x03, 0x55, 0x04, 0x0a, 0x0c,
++    0x07, 0x4f, 0x70, 0x65, 0x6e, 0x42, 0x4d, 0x43, 0x31, 0x17, 0x30, 0x15,
++    0x06, 0x03, 0x55, 0x04, 0x03, 0x0c, 0x0e, 0x53, 0x50, 0x44, 0x4d, 0x20,
++    0x54, 0x65, 0x73, 0x74, 0x20, 0x52, 0x6f, 0x6f, 0x74, 0x30, 0x1e, 0x17,
++    0x0d, 0x32, 0x35, 0x30, 0x38, 0x32, 0x31, 0x31, 0x32, 0x31, 0x37, 0x32,
++    0x37, 0x5a, 0x17, 0x0d, 0x33, 0x35, 0x30, 0x38, 0x32, 0x30, 0x31, 0x32,
++    0x31, 0x37, 0x32, 0x37, 0x5a, 0x30, 0x41, 0x31, 0x0b, 0x30, 0x09, 0x06,
++    0x03, 0x55, 0x04, 0x06, 0x13, 0x02, 0x55, 0x53, 0x31, 0x10, 0x30, 0x0e,
++    0x06, 0x03, 0x55, 0x04, 0x0a, 0x0c, 0x07, 0x4f, 0x70, 0x65, 0x6e, 0x42,
++    0x4d, 0x43, 0x31, 0x20, 0x30, 0x1e, 0x06, 0x03, 0x55, 0x04, 0x03, 0x0c,
++    0x17, 0x53, 0x50, 0x44, 0x4d, 0x20, 0x49, 0x6e, 0x74, 0x65, 0x72, 0x6d,
++    0x65, 0x64, 0x69, 0x61, 0x74, 0x65, 0x20, 0x43, 0x41, 0x20, 0x30, 0x31,
++    0x30, 0x59, 0x30, 0x13, 0x06, 0x07, 0x2a, 0x86, 0x48, 0xce, 0x3d, 0x02,
++    0x01, 0x06, 0x08, 0x2a, 0x86, 0x48, 0xce, 0x3d, 0x03, 0x01, 0x07, 0x03,
++    0x42, 0x00, 0x04, 0xdf, 0x65, 0xf3, 0x44, 0xce, 0xc8, 0x61, 0x3b, 0xb0,
++    0xaa, 0xe1, 0x4e, 0x4d, 0x95, 0xc2, 0x21, 0x28, 0x8e, 0xe7, 0xab, 0x8f,
++    0xb4, 0xff, 0xb9, 0x5c, 0xa7, 0x31, 0x48, 0x6f, 0x88, 0x71, 0x31, 0x18,
++    0xb8, 0x36, 0xc4, 0x55, 0x13, 0xd6, 0x12, 0x13, 0x7e, 0x65, 0x3d, 0xb3,
++    0x4c, 0xba, 0x8b, 0xe8, 0xae, 0x87, 0x2f, 0x00, 0xd4, 0xf8, 0xdf, 0x1a,
++    0xab, 0xc6, 0x26, 0x75, 0x62, 0x42, 0x3c, 0xa3, 0x23, 0x30, 0x21, 0x30,
++    0x0f, 0x06, 0x03, 0x55, 0x1d, 0x13, 0x01, 0x01, 0xff, 0x04, 0x05, 0x30,
++    0x03, 0x01, 0x01, 0xff, 0x30, 0x0e, 0x06, 0x03, 0x55, 0x1d, 0x0f, 0x01,
++    0x01, 0xff, 0x04, 0x04, 0x03, 0x02, 0x01, 0x86, 0x30, 0x0a, 0x06, 0x08,
++    0x2a, 0x86, 0x48, 0xce, 0x3d, 0x04, 0x03, 0x02, 0x03, 0x48, 0x00, 0x30,
++    0x45, 0x02, 0x20, 0x19, 0x9d, 0x45, 0x6f, 0x21, 0x11, 0x1a, 0x78, 0x4e,
++    0x80, 0x80, 0x29, 0x02, 0xa8, 0x06, 0x8a, 0xc7, 0xe5, 0x40, 0xcf, 0xf8,
++    0x1e, 0x5a, 0x91, 0x57, 0x68, 0x38, 0xbe, 0x3a, 0x6f, 0x92, 0x47, 0x02,
++    0x21, 0x00, 0x98, 0x38, 0x98, 0x31, 0x61, 0x16, 0xce, 0xb4, 0x0f, 0x6b,
++    0xf3, 0xfa, 0xb7, 0x5b, 0x53, 0xd1, 0xfb, 0x53, 0xa5, 0x3f, 0x25, 0xe4,
++    0xad, 0xa3, 0xfe, 0x68, 0xc1, 0xd7, 0x92, 0xf5, 0xfe, 0xaf};
++
++static const uint8_t spdmCert3[] = {
++    0x30, 0x82, 0x01, 0x79, 0x30, 0x82, 0x01, 0x20, 0xa0, 0x03, 0x02, 0x01,
++    0x02, 0x02, 0x14, 0x25, 0xad, 0x29, 0x5c, 0x1d, 0x6b, 0xbc, 0xca, 0xec,
++    0x4a, 0xc2, 0x03, 0x5f, 0x3f, 0xe0, 0x73, 0x11, 0x0e, 0xf1, 0x6c, 0x30,
++    0x0a, 0x06, 0x08, 0x2a, 0x86, 0x48, 0xce, 0x3d, 0x04, 0x03, 0x02, 0x30,
++    0x41, 0x31, 0x0b, 0x30, 0x09, 0x06, 0x03, 0x55, 0x04, 0x06, 0x13, 0x02,
++    0x55, 0x53, 0x31, 0x10, 0x30, 0x0e, 0x06, 0x03, 0x55, 0x04, 0x0a, 0x0c,
++    0x07, 0x4f, 0x70, 0x65, 0x6e, 0x42, 0x4d, 0x43, 0x31, 0x20, 0x30, 0x1e,
++    0x06, 0x03, 0x55, 0x04, 0x03, 0x0c, 0x17, 0x53, 0x50, 0x44, 0x4d, 0x20,
++    0x49, 0x6e, 0x74, 0x65, 0x72, 0x6d, 0x65, 0x64, 0x69, 0x61, 0x74, 0x65,
++    0x20, 0x43, 0x41, 0x20, 0x30, 0x31, 0x30, 0x1e, 0x17, 0x0d, 0x32, 0x35,
++    0x30, 0x38, 0x32, 0x31, 0x31, 0x32, 0x31, 0x37, 0x32, 0x37, 0x5a, 0x17,
++    0x0d, 0x33, 0x35, 0x30, 0x38, 0x32, 0x30, 0x31, 0x32, 0x31, 0x37, 0x32,
++    0x37, 0x5a, 0x30, 0x39, 0x31, 0x0b, 0x30, 0x09, 0x06, 0x03, 0x55, 0x04,
++    0x06, 0x13, 0x02, 0x55, 0x53, 0x31, 0x10, 0x30, 0x0e, 0x06, 0x03, 0x55,
++    0x04, 0x0a, 0x0c, 0x07, 0x4f, 0x70, 0x65, 0x6e, 0x42, 0x4d, 0x43, 0x31,
++    0x18, 0x30, 0x16, 0x06, 0x03, 0x55, 0x04, 0x03, 0x0c, 0x0f, 0x53, 0x50,
++    0x44, 0x4d, 0x20, 0x45, 0x6e, 0x64, 0x20, 0x45, 0x6e, 0x74, 0x69, 0x74,
++    0x79, 0x30, 0x59, 0x30, 0x13, 0x06, 0x07, 0x2a, 0x86, 0x48, 0xce, 0x3d,
++    0x02, 0x01, 0x06, 0x08, 0x2a, 0x86, 0x48, 0xce, 0x3d, 0x03, 0x01, 0x07,
++    0x03, 0x42, 0x00, 0x04, 0x91, 0xa0, 0xf3, 0x57, 0x90, 0xe7, 0x03, 0xd7,
++    0x37, 0xa7, 0xf2, 0x02, 0xab, 0xa7, 0xac, 0xa7, 0x33, 0xd6, 0x31, 0x00,
++    0xcd, 0xb0, 0x29, 0x9d, 0x8d, 0x1b, 0x41, 0x95, 0x67, 0xad, 0x0f, 0x63,
++    0xd9, 0x66, 0x97, 0x03, 0xf2, 0x9d, 0x4c, 0x64, 0x9a, 0x83, 0x9e, 0x93,
++    0x71, 0xfd, 0x97, 0xfd, 0x5e, 0x7c, 0x93, 0x9c, 0x52, 0xdc, 0x8d, 0xaa,
++    0xdf, 0xab, 0x41, 0xda, 0xcb, 0x0a, 0xc1, 0x6a, 0x30, 0x0a, 0x06, 0x08,
++    0x2a, 0x86, 0x48, 0xce, 0x3d, 0x04, 0x03, 0x02, 0x03, 0x47, 0x00, 0x30,
++    0x44, 0x02, 0x20, 0x76, 0xdc, 0x06, 0x67, 0xd5, 0x42, 0x39, 0x58, 0x95,
++    0x74, 0x78, 0x90, 0x0b, 0xdb, 0xef, 0xc1, 0xa8, 0xbe, 0x85, 0xe5, 0xdb,
++    0x16, 0xf2, 0x58, 0x6c, 0x4d, 0x50, 0x50, 0x42, 0x31, 0xcc, 0xdf, 0x02,
++    0x20, 0x5e, 0x7c, 0xff, 0x98, 0x2b, 0x1c, 0x83, 0xed, 0xe8, 0x7d, 0x19,
++    0x86, 0xed, 0xe7, 0x88, 0x30, 0x88, 0xf5, 0xaa, 0xb9, 0x07, 0x01, 0xcc,
++    0x45, 0x85, 0x9e, 0x12, 0xaa, 0xe4, 0x12, 0x9c, 0x7e};
++} // namespace
++
++static std::vector<uint8_t> makeMockSpdmCertChain()
++{
++    std::vector<uint8_t> chain;
++    chain.insert(chain.end(), std::begin(spdmCertChainHeader),
++                 std::end(spdmCertChainHeader));
++    chain.insert(chain.end(), std::begin(spdmCertChainHash),
++                 std::end(spdmCertChainHash));
++    chain.insert(chain.end(), std::begin(spdmCert1), std::end(spdmCert1));
++    chain.insert(chain.end(), std::begin(spdmCert2), std::end(spdmCert2));
++    chain.insert(chain.end(), std::begin(spdmCert3), std::end(spdmCert3));
++    return chain;
++}
++
++// Test getCertificate with null transport
++TEST_F(ComponentIntegrityTest, GetCertificateNullTransportTest)
++{
++    componentIntegrity->setTransport(nullptr);
++    EXPECT_THROW(getCertificate(0), std::runtime_error);
++}
++
++// Test getCertificate with null spdmContext
++TEST_F(ComponentIntegrityTest, GetCertificateNullContextTest)
++{
++    // Transport is set, but spdmContext is null
++    EXPECT_THROW(getCertificate(0), std::runtime_error);
++}
++
++// Test getCertificate with too-small cert chain (should throw)
++TEST_F(ComponentIntegrityTest, GetCertificateTooSmallChainTest)
++{
++    void* dummyContextBuffer = makeDummyContext();
++    reinterpret_cast<libspdm_context_t*>(dummyContextBuffer)
++        ->connection_info.algorithm.base_hash_algo =
++        SPDM_ALGORITHMS_BASE_HASH_ALGO_TPM_ALG_SHA_384;
++    mockTransport->setSpdmContext(dummyContextBuffer);
++    mockTransport->getCertStatus = LIBSPDM_STATUS_SUCCESS;
++    // Compose a too-small cert chain (header+hash not satisfied)
++    mockTransport->mockCertChain = {0x01, 0x02, 0x03, 0x04, 0x05};
++    mockTransport->setAsCurrentMock();
++    EXPECT_THROW(getCertificate(0), std::runtime_error);
++}
++
++// Test getCertificate with failed libspdm_get_certificate
++TEST_F(ComponentIntegrityTest, GetCertificateFailureTest)
++{
++    void* dummyContextBuffer = makeDummyContext();
++    reinterpret_cast<libspdm_context_t*>(dummyContextBuffer)
++        ->connection_info.algorithm.base_hash_algo =
++        SPDM_ALGORITHMS_BASE_HASH_ALGO_TPM_ALG_SHA_384;
++    mockTransport->setSpdmContext(dummyContextBuffer);
++    mockTransport->getCertStatus = LIBSPDM_STATUS_INVALID_PARAMETER;
++    mockTransport->mockCertChain = makeMockSpdmCertChain();
++    mockTransport->setAsCurrentMock();
++    EXPECT_THROW(getCertificate(0), std::runtime_error);
++}
++
++// Test getCertificate with valid mock chain
++TEST_F(ComponentIntegrityTest, GetCertificateSuccessTest)
++{
++    void* dummyContextBuffer = makeDummyContext();
++    reinterpret_cast<libspdm_context_t*>(dummyContextBuffer)
++        ->connection_info.algorithm.base_hash_algo =
++        SPDM_ALGORITHMS_BASE_HASH_ALGO_TPM_ALG_SHA_384;
++    mockTransport->setSpdmContext(dummyContextBuffer);
++    mockTransport->getCertStatus = LIBSPDM_STATUS_SUCCESS;
++    mockTransport->mockCertChain = makeMockSpdmCertChain();
++    mockTransport->setAsCurrentMock();
++    std::string pemChain;
++    std::vector<uint8_t> rawBytes;
++    size_t rawSize = 0;
++    try
++    {
++        std::tie(pemChain, rawBytes, rawSize) = getCertificate(0);
++    }
++    catch (const std::exception& ex)
++    {
++        FAIL() << "getCertificate threw exception: " << ex.what();
++    }
++    EXPECT_NE(pemChain.find("-----BEGIN CERTIFICATE-----"), std::string::npos);
++    EXPECT_NE(pemChain.find("-----END CERTIFICATE-----"), std::string::npos);
++
++    // The rawBytes should match the mockCertChain
++    EXPECT_EQ(rawBytes, mockTransport->mockCertChain);
++    EXPECT_EQ(rawSize, mockTransport->mockCertChain.size());
++
++    // The PEM should contain a base64 encoding of 0x01,0x02,0x03
++    // (which is AQID in base64)
++    EXPECT_NE(pemChain.find("MIIBljCC"), std::string::npos);
++}
++
++// Test getCertificate with multiple DER certs in chain and check PEM base64
++// content
++TEST_F(ComponentIntegrityTest, GetCertificateMultipleDerCertsTest)
++{
++    void* dummyContextBuffer = makeDummyContext();
++    reinterpret_cast<libspdm_context_t*>(dummyContextBuffer)
++        ->connection_info.algorithm.base_hash_algo =
++        SPDM_ALGORITHMS_BASE_HASH_ALGO_TPM_ALG_SHA_384;
++    mockTransport->setSpdmContext(dummyContextBuffer);
++    mockTransport->getCertStatus = LIBSPDM_STATUS_SUCCESS;
++    mockTransport->mockCertChain = makeMockSpdmCertChain();
++    mockTransport->setAsCurrentMock();
++
++    auto [pemChain, rawBytes, rawSize] = getCertificate(0);
++
++    // Should contain three PEM blocks
++    size_t first = pemChain.find("-----BEGIN CERTIFICATE-----");
++    size_t second = pemChain.find("-----BEGIN CERTIFICATE-----", first + 1);
++    size_t third = pemChain.find("-----BEGIN CERTIFICATE-----", second + 1);
++    EXPECT_NE(first, std::string::npos);
++    EXPECT_NE(second, std::string::npos);
++    EXPECT_NE(third, std::string::npos);
++
++    // Check for a unique base64 prefix from each cert in the PEM output
++    EXPECT_NE(pemChain.find("MIIBljCCATug"), std::string::npos);
++    EXPECT_NE(pemChain.find("MIIBnjCCAUSg"), std::string::npos);
++    EXPECT_NE(pemChain.find("MIIBeTCCASCg"), std::string::npos);
++
++    // Raw bytes should match
++    EXPECT_EQ(rawBytes, mockTransport->mockCertChain);
++    EXPECT_EQ(rawSize, mockTransport->mockCertChain.size());
++}
++
+ // Note: method_call tests are omitted because they require async testing
+ 
+ } // namespace test
+-- 
+2.53.1-Meta
+

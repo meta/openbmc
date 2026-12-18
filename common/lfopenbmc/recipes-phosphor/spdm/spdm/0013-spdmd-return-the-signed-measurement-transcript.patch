@@ -1,0 +1,918 @@
+From 8358a1fabda2febd2cf80197996dafbccd268cde Mon Sep 17 00:00:00 2001
+From: Ankita Gawade <angawade@nvidia.com>
+Date: Tue, 6 Oct 2026 19:32:36 +0530
+Subject: [PATCH 13/14] spdmd: return the signed measurement transcript
+
+SPDMGetSignedMeasurements returns only the measurement records. It does
+not ask the responder for a signature and ignores the caller's nonce,
+so a verifier cannot check the result.
+
+Record the SPDM messages with the libspdm message log, as the libspdm
+maintainers recommend [1], and return them as SignedMeasurements, as
+the Redfish ComponentIntegrity schema requires [2]:
+- SPDM 1.2: the VCA and GET_MEASUREMENTS messages
+- SPDM 1.0 and 1.1: the GET_MEASUREMENTS messages only
+
+Logging is paused while the certificate is read and stopped when the
+call ends. The signature is requested on the last GET_MEASUREMENTS,
+with the caller's nonce, or with a nonce from libspdm when none is
+given. An invalid nonce or slot returns InvalidArgument, and a failed
+exchange returns InternalFailure instead of an empty reply.
+
+Tested: Unit tests pass, including new transcript tests. The same
+        transcript code was tested on hardware with SPDM 1.1 and 1.2
+        responders: the returned signature verified against the
+        responder certificate, with a caller nonce and with a generated
+        nonce.
+
+[1]: https://github.com/DMTF/libspdm/discussions/2889
+[2]: https://redfish.dmtf.org/schemas/v1/ComponentIntegrity.v1_4_0.json
+
+Change-Id: I16861c578c8564f22b57040c28c948ae10fb3429
+Signed-off-by: Ankita Gawade <angawade@nvidia.com>
+---
+ requester/component_integrity_dbus.cpp | 224 +++++++++++++++++++++---
+ requester/component_integrity_dbus.hpp |  27 ++-
+ requester/utils/hex.hpp                |  41 +++++
+ tests/meson.build                      |   2 +
+ tests/mock_libspdm.cpp                 |  91 ++++++++++
+ tests/mock_transcript.hpp              |  32 ++++
+ tests/test_component_integrity.cpp     | 227 ++++++++++++++++++++++++-
+ 7 files changed, 618 insertions(+), 26 deletions(-)
+ create mode 100644 requester/utils/hex.hpp
+ create mode 100644 tests/mock_transcript.hpp
+
+diff --git a/requester/component_integrity_dbus.cpp b/requester/component_integrity_dbus.cpp
+index f2f38b8..6112651 100644
+--- a/requester/component_integrity_dbus.cpp
++++ b/requester/component_integrity_dbus.cpp
+@@ -5,6 +5,7 @@
+ 
+ #include "libspdm_transport.hpp"
+ #include "utils/base64.hpp"
++#include "utils/hex.hpp"
+ #include "utils/mapper.hpp"
+ 
+ extern "C"
+@@ -17,11 +18,36 @@ extern "C"
+ 
+ #include <phosphor-logging/lg2.hpp>
+ 
++#include <algorithm>
+ #include <set>
+ 
+ namespace spdm
+ {
+ 
++namespace
++{
++
++/** @brief Switch libspdm message logging off when the scope ends, so later
++ *         libspdm traffic is not written into the transcript buffer. */
++class MessageLogGuard
++{
++  public:
++    explicit MessageLogGuard(void* spdmContext) : spdmContext(spdmContext) {}
++    ~MessageLogGuard()
++    {
++        libspdm_set_msg_log_mode(spdmContext, 0);
++    }
++    MessageLogGuard(const MessageLogGuard&) = delete;
++    MessageLogGuard& operator=(const MessageLogGuard&) = delete;
++    MessageLogGuard(MessageLogGuard&&) = delete;
++    MessageLogGuard& operator=(MessageLogGuard&&) = delete;
++
++  private:
++    void* spdmContext;
++};
++
++} // namespace
++
+ /**
+  * @brief Initialize ComponentIntegrity properties
+  * @details Sets initial values for all ComponentIntegrity interface properties
+@@ -117,6 +143,38 @@ void ComponentIntegrity::validateSpecialValueCombinations(
+     }
+ }
+ 
++void ComponentIntegrity::validateNonce(const std::string& nonce)
++{
++    using namespace sdbusplus::xyz::openbmc_project::Common::Error;
++
++    // Redfish: if the client provides no nonce, the SPDM Requester generates
++    // it.  An empty nonce makes libspdm generate a random one.
++    if (nonce.empty())
++    {
++        return;
++    }
++
++    if (nonce.size() != SPDM_NONCE_SIZE * 2 ||
++        hexDecode(nonce).size() != SPDM_NONCE_SIZE)
++    {
++        lg2::error("Nonce must be exactly {EXPECTED} hexadecimal characters",
++                   "EXPECTED", SPDM_NONCE_SIZE * 2);
++        throw InvalidArgument();
++    }
++}
++
++void ComponentIntegrity::validateSlotId(size_t slotId)
++{
++    using namespace sdbusplus::xyz::openbmc_project::Common::Error;
++
++    if (slotId >= SPDM_MAX_SLOT_COUNT)
++    {
++        lg2::error("Invalid SPDM certificate slot {SLOT}; expected 0-{MAX}",
++                   "SLOT", slotId, "MAX", SPDM_MAX_SLOT_COUNT - 1);
++        throw InvalidArgument();
++    }
++}
++
+ void ComponentIntegrity::validateRegularIndices(
+     const std::vector<size_t>& measurementIndices)
+ {
+@@ -236,6 +294,80 @@ std::tuple<uint8_t, std::vector<uint8_t>, size_t>
+     return {slotMask, digestBuffer, totalDigestSize};
+ }
+ 
++void ComponentIntegrity::beginTranscriptLog(size_t measurementRequestCount)
++{
++    if (!transport || !transport->spdmContext)
++    {
++        lg2::error("SPDM context is null");
++        throw std::runtime_error("SPDM context not initialized");
++    }
++
++    const size_t exchangeSize = 2 * LIBSPDM_MAX_SPDM_MSG_SIZE;
++    transcriptBuffer.assign(LIBSPDM_MAX_MESSAGE_VCA_BUFFER_SIZE +
++                                measurementRequestCount * exchangeSize,
++                            0);
++    libspdm_init_msg_log(transport->spdmContext.get(), transcriptBuffer.data(),
++                         transcriptBuffer.size());
++    libspdm_set_msg_log_mode(transport->spdmContext.get(),
++                             LIBSPDM_MSG_LOG_MODE_ENABLE);
++}
++
++void ComponentIntegrity::suspendTranscriptLog()
++{
++    libspdm_data_parameter_t parameter{};
++    parameter.location = LIBSPDM_DATA_LOCATION_CONNECTION;
++
++    spdm_version_number_t versionNumber = 0;
++    size_t versionSize = sizeof(versionNumber);
++    libspdm_return_t status = libspdm_get_data(
++        transport->spdmContext.get(), LIBSPDM_DATA_SPDM_VERSION, &parameter,
++        &versionNumber, &versionSize);
++    if (LIBSPDM_STATUS_IS_ERROR(status))
++    {
++        lg2::error("libspdm_get_data(SPDM_VERSION) failed, status: {STATUS}",
++                   "STATUS", lg2::hex, status);
++        throw std::runtime_error("Could not read the negotiated SPDM version");
++    }
++
++    // SPDM_MESSAGE_VERSION_12 is 0x12, the top byte of VersionNumberEntry.
++    const uint8_t version = (versionNumber >> 8) & 0xFF;
++
++    if (version < SPDM_MESSAGE_VERSION_12)
++    {
++        // 1.0/1.1 sign L only, so drop the VCA bytes libspdm already logged.
++        // reset_msg_log() also clears the mode, which is the pause we want.
++        libspdm_reset_msg_log(transport->spdmContext.get());
++    }
++    else
++    {
++        libspdm_set_msg_log_mode(transport->spdmContext.get(), 0);
++    }
++}
++
++void ComponentIntegrity::resumeTranscriptLog()
++{
++    libspdm_set_msg_log_mode(transport->spdmContext.get(),
++                             LIBSPDM_MSG_LOG_MODE_ENABLE);
++}
++
++std::vector<uint8_t> ComponentIntegrity::takeTranscriptLog()
++{
++    size_t size = libspdm_get_msg_log_size(transport->spdmContext.get());
++
++    if (libspdm_get_msg_log_status(transport->spdmContext.get()) &
++        LIBSPDM_MSG_LOG_STATUS_BUFFER_FULL)
++    {
++        lg2::error("SPDM message log overflowed; transcript truncated at "
++                   "{SIZE} bytes",
++                   "SIZE", size);
++        throw std::runtime_error("SPDM transcript log overflowed");
++    }
++
++    size = std::min(size, transcriptBuffer.size());
++    return {transcriptBuffer.begin(),
++            transcriptBuffer.begin() + static_cast<ptrdiff_t>(size)};
++}
++
+ std::string ComponentIntegrity::getSignedMeasurements(
+     const std::vector<size_t>& measurementIndices, const std::string& nonce,
+     size_t slotId)
+@@ -265,20 +397,32 @@ std::string ComponentIntegrity::getSignedMeasurements(
+         indicesToProcess = {255}; // Request all measurements
+     }
+ 
++    // validateNonce() has already checked the public D-Bus input.  Empty means
++    // libspdm generates the nonce.
++    const std::vector<uint8_t> nonceBytes = hexDecode(nonce);
++
+     // Buffer to collect all measurements
+     std::vector<uint8_t> allMeasurements;
+ 
+-    // Loop through each measurement index and get measurements individually
+-    for (const auto& idx : indicesToProcess)
++    resumeTranscriptLog();
++
++    // DSP0274: a signature request resets the L1/L2 calculation, so ask for
++    // it on the final index only.
++    for (size_t i = 0; i < indicesToProcess.size(); ++i)
+     {
+-        auto [measurementData,
+-              numberOfBlocks] = getSingleMeasurement(idx, slotId);
++        const auto idx = indicesToProcess[i];
++        const bool requestSignature = (i + 1 == indicesToProcess.size());
++
++        auto [measurementData, numberOfBlocks] =
++            getSingleMeasurement(idx, slotId, requestSignature, nonceBytes);
+         processMeasurementData(idx, measurementData, allMeasurements,
+                                numberOfBlocks);
+     }
+ 
+-    // Convert combined measurements to base64 for D-Bus transport
+-    std::string base64Measurement = spdm::base64Encode(allMeasurements);
++    // The signed transcript, not the bare record: a verifier needs the exact
++    // bytes the responder signed.
++    std::vector<uint8_t> transcript = takeTranscriptLog();
++    std::string base64Measurement = spdm::base64Encode(transcript);
+ 
+     lg2::debug(
+         "Successfully retrieved {COUNT} measurements, total size: {SIZE} bytes",
+@@ -288,8 +432,9 @@ std::string ComponentIntegrity::getSignedMeasurements(
+ }
+ 
+ std::pair<std::vector<uint8_t>, uint8_t>
+-    ComponentIntegrity::getSingleMeasurement(size_t measurementIndex,
+-                                             size_t slotId)
++    ComponentIntegrity::getSingleMeasurement(
++        size_t measurementIndex, size_t slotId, bool requestSignature,
++        const std::vector<uint8_t>& nonceBytes)
+ {
+     uint8_t measurementOperation = static_cast<uint8_t>(measurementIndex);
+ 
+@@ -300,13 +445,23 @@ std::pair<std::vector<uint8_t>, uint8_t>
+     uint8_t contentChanged = 0;
+     uint8_t numberOfBlocks = 0;
+ 
+-    // Call libspdm to get single measurement
+-    libspdm_return_t status = libspdm_get_measurement(
++    uint8_t requestAttribute =
++        requestSignature
++            ? SPDM_GET_MEASUREMENTS_REQUEST_ATTRIBUTES_GENERATE_SIGNATURE
++            : 0;
++
++    // _ex() is the only variant taking a caller-supplied nonce.
++    libspdm_return_t status = libspdm_get_measurement_ex(
+         transport->spdmContext.get(),
+         nullptr, // No session
+-        0,       // request_attribute
+-        measurementOperation, static_cast<uint8_t>(slotId), &contentChanged,
+-        &numberOfBlocks, &measurementSize, measurementBuffer.data());
++        requestAttribute, measurementOperation, static_cast<uint8_t>(slotId),
++        &contentChanged, &numberOfBlocks, &measurementSize,
++        measurementBuffer.data(),
++        nonceBytes.empty() ? nullptr : nonceBytes.data(),
++        nullptr,  // requester_nonce out - the caller already has it
++        nullptr,  // responder_nonce out
++        nullptr,  // opaque_data
++        nullptr); // opaque_data_size
+ 
+     if (LIBSPDM_STATUS_IS_ERROR(status))
+     {
+@@ -353,22 +508,42 @@ void ComponentIntegrity::processMeasurementData(
+  * This function uses sdbusplus async context to execute libspdm operations
+  * asynchronously without blocking the D-Bus event loop.
+  */
+-auto ComponentIntegrity::method_call(
+-    spdm_get_signed_measurements_t,
+-    std::vector<size_t> measurementIndices [[maybe_unused]], std::string nonce,
+-    size_t slotId [[maybe_unused]])
++auto ComponentIntegrity::method_call(spdm_get_signed_measurements_t,
++                                     std::vector<size_t> measurementIndices,
++                                     std::string nonce, size_t slotId)
+     -> sdbusplus::async::task<spdm_get_signed_measurements_t::return_type>
+ {
+     lg2::debug("Signed measurements requested for {PATH} with slot {SLOTID}",
+                "PATH", path, "SLOTID", slotId, "NONCE_LEN", nonce.length());
+ 
++    validateMeasurementIndices(measurementIndices);
++    validateNonce(nonce);
++    validateSlotId(slotId);
++
+     try
+     {
+-        validateMeasurementIndices(measurementIndices);
++        const size_t requestCount =
++            std::max<size_t>(measurementIndices.size(), 1);
++
++        // Before init: SPDM 1.2+ signs VCA as part of the transcript.
++        beginTranscriptLog(requestCount);
++        const MessageLogGuard logGuard(transport->spdmContext.get());
+         initializeSpdmConnection();
+ 
++        // GET_DIGESTS and GET_CERTIFICATE are not part of L1/L2.
++        suspendTranscriptLog();
++
+         auto [slotMask, digestBuffer,
+               totalDigestSize] = getCertificateDigests();
++        if ((slotMask & (1U << slotId)) == 0)
++        {
++            using namespace sdbusplus::xyz::openbmc_project::Common::Error;
++            lg2::error(
++                "SPDM certificate slot {SLOT} is not populated; mask={MASK}",
++                "SLOT", slotId, "MASK", lg2::hex,
++                static_cast<unsigned>(slotMask));
++            throw InvalidArgument();
++        }
+         auto [certPem, certRaw, certLeaf] = getCertificate(slotId);
+ 
+         // Get signed measurements using libspdm
+@@ -390,14 +565,17 @@ auto ComponentIntegrity::method_call(
+                                   signAlgoStr, versionStr,
+                                   std::vector<uint8_t>{});
+     }
++    catch (
++        const sdbusplus::xyz::openbmc_project::Common::Error::InvalidArgument&)
++    {
++        throw;
++    }
+     catch (const std::exception& e)
+     {
+         lg2::error("SPDM Get Signed Measurements FAILED: {ERROR}", "ERROR", e);
+-        // Return empty tuple on error
+-        co_return std::make_tuple(sdbusplus::object_path(path), std::string(""),
+-                                  std::string(""), std::string(""),
+-                                  std::string(""), type_version(),
+-                                  std::vector<uint8_t>{});
++        // Report the failure as the error MeasurementSet declares; an empty
++        // reply would look like a successful measurement to the caller.
++        throw sdbusplus::xyz::openbmc_project::Common::Error::InternalFailure();
+     }
+ }
+ 
+diff --git a/requester/component_integrity_dbus.hpp b/requester/component_integrity_dbus.hpp
+index e67a67f..44d8f9f 100644
+--- a/requester/component_integrity_dbus.hpp
++++ b/requester/component_integrity_dbus.hpp
+@@ -122,6 +122,12 @@ class ComponentIntegrity : public ComponentIntegrityServer
+     void validateMeasurementIndices(
+         const std::vector<size_t>& measurementIndices);
+ 
++    /** @brief Validate the caller nonce: empty, or 32 bytes in hexadecimal. */
++    void validateNonce(const std::string& nonce);
++
++    /** @brief Validate that the slot is a supported certificate slot (0-7). */
++    void validateSlotId(size_t slotId);
++
+     /**
+      * @brief Check for special value combinations in measurement indices
+      * @param measurementIndices Vector of measurement indices to check
+@@ -224,7 +230,22 @@ class ComponentIntegrity : public ComponentIntegrityServer
+      * @return Pair of measurement data and number of blocks
+      */
+     std::pair<std::vector<uint8_t>, uint8_t> getSingleMeasurement(
+-        size_t measurementIndex, size_t slotId);
++        size_t measurementIndex, size_t slotId, bool requestSignature,
++        const std::vector<uint8_t>& nonceBytes);
++
++    /** @brief Start capturing the transcript. Call before init_connection.
++     *  @param measurementRequestCount Number of GET_MEASUREMENTS exchanges.
++     */
++    void beginTranscriptLog(size_t measurementRequestCount);
++
++    /** @brief Pause logging, and drop the VCA prefix below SPDM 1.2. */
++    void suspendTranscriptLog();
++
++    /** @brief Resume logging before the GET_MEASUREMENTS exchange. */
++    void resumeTranscriptLog();
++
++    /** @brief Retrieve the captured transcript. */
++    std::vector<uint8_t> takeTranscriptLog();
+ 
+     /**
+      * @brief Process measurement data based on index type
+@@ -240,6 +261,10 @@ class ComponentIntegrity : public ComponentIntegrityServer
+   private:
+     std::shared_ptr<spdm::SpdmTransport> transport;
+ 
++    /** @brief Backing store for libspdm's message log. libspdm keeps a raw
++     *  pointer to it, so it must outlive the log. */
++    std::vector<uint8_t> transcriptBuffer;
++
+     /**
+      * @brief Initialize ComponentIntegrity properties
+      * @details Sets initial values for all ComponentIntegrity interface
+diff --git a/requester/utils/hex.hpp b/requester/utils/hex.hpp
+new file mode 100644
+index 0000000..1a9ce8c
+--- /dev/null
++++ b/requester/utils/hex.hpp
+@@ -0,0 +1,41 @@
++// SPDX-License-Identifier: Apache-2.0
++// SPDX-FileCopyrightText: Copyright OpenBMC Authors
++
++#pragma once
++
++#include <charconv>
++#include <cstdint>
++#include <string_view>
++#include <system_error>
++#include <vector>
++
++namespace spdm
++{
++
++/** @brief Decode a hex string into bytes.
++ *
++ *  @param hex  Hex-encoded string, even length, no prefix or separators.
++ *  @return     Decoded bytes, or an empty vector if the input is not
++ *              valid hex.
++ */
++inline std::vector<uint8_t> hexDecode(std::string_view hex)
++{
++    if (hex.empty() || (hex.size() % 2) != 0)
++    {
++        return {};
++    }
++
++    std::vector<uint8_t> out(hex.size() / 2);
++    for (size_t i = 0; i < out.size(); ++i)
++    {
++        const char* first = hex.data() + (2 * i);
++        auto [ptr, ec] = std::from_chars(first, first + 2, out[i], 16);
++        if (ec != std::errc() || ptr != first + 2)
++        {
++            return {};
++        }
++    }
++    return out;
++}
++
++} // namespace spdm
+diff --git a/tests/meson.build b/tests/meson.build
+index 0059749..f8dbe0b 100644
+--- a/tests/meson.build
++++ b/tests/meson.build
+@@ -25,6 +25,8 @@ foreach t : tests
+             '-Wl,--wrap=libspdm_get_digest',
+             '-Wl,--wrap=libspdm_get_certificate',
+             '-Wl,--wrap=libspdm_get_hash_size',
++            '-Wl,--wrap=libspdm_get_data',
++            '-Wl,--wrap=libspdm_get_measurement_ex',
+         ]
+     endif
+     test(
+diff --git a/tests/mock_libspdm.cpp b/tests/mock_libspdm.cpp
+index 035603b..3995bd5 100644
+--- a/tests/mock_libspdm.cpp
++++ b/tests/mock_libspdm.cpp
+@@ -1,6 +1,8 @@
+ // SPDX-License-Identifier: Apache-2.0
+ // SPDX-FileCopyrightText: Copyright OpenBMC Authors
+ 
++#include "mock_transcript.hpp"
++
+ #include <algorithm>
+ #include <cstdint>
+ #include <cstdio>
+@@ -77,12 +79,38 @@ extern "C" void set_real_libspdm_functions(
+     g_libspdm_get_hash_size = get_hash_size_func;
+ }
+ 
++// Real libspdm message log functions; the mocks below write to the log the
++// way libspdm does, so the tests see the transcript spdmd returns.
++extern "C" void libspdm_append_msg_log(void* spdm_context, void* message,
++                                       size_t message_size);
++
++namespace spdm::test
++{
++MockTranscript& mockTranscript()
++{
++    static MockTranscript transcript;
++    return transcript;
++}
++} // namespace spdm::test
++
++static void appendToMessageLog(void* spdm_context, std::vector<uint8_t> bytes)
++{
++    if (!bytes.empty())
++    {
++        libspdm_append_msg_log(spdm_context, bytes.data(), bytes.size());
++    }
++}
++
+ // Mock wrapper for libspdm_init_connection
+ extern "C" libspdm_return_t __wrap_libspdm_init_connection(
+     void* spdm_context, bool get_version_only)
+ {
+     if (g_mockDataValid && g_mockData.spdmContext == spdm_context)
+     {
++        if (g_mockData.initStatus == LIBSPDM_STATUS_SUCCESS)
++        {
++            appendToMessageLog(spdm_context, spdm::test::mockTranscript().vca);
++        }
+         return g_mockData.initStatus;
+     }
+ 
+@@ -178,3 +206,66 @@ extern "C" uint32_t __wrap_libspdm_get_hash_size(uint32_t base_hash_algo)
+     // Always return 48 for the mock
+     return 48;
+ }
++
++// Mock wrapper for libspdm_get_data: only the negotiated SPDM version is
++// requested by the code under test.
++extern "C" libspdm_return_t __wrap_libspdm_get_data(
++    void* spdm_context, uint32_t data_type, const void* parameter, void* data,
++    size_t* data_size)
++{
++    (void)spdm_context;
++    (void)data_type;
++    (void)parameter;
++    uint16_t version = spdm::test::mockTranscript().spdmVersion;
++    if (data == nullptr || data_size == nullptr || *data_size < sizeof(version))
++    {
++        return LIBSPDM_STATUS_INVALID_PARAMETER;
++    }
++    std::copy_n(reinterpret_cast<const uint8_t*>(&version), sizeof(version),
++                static_cast<uint8_t*>(data));
++    *data_size = sizeof(version);
++    return LIBSPDM_STATUS_SUCCESS;
++}
++
++// Mock wrapper for libspdm_get_measurement_ex: record what spdmd asked for
++// and log one GET_MEASUREMENTS request and MEASUREMENTS response.
++extern "C" libspdm_return_t __wrap_libspdm_get_measurement_ex(
++    void* spdm_context, const uint32_t* session_id, uint8_t request_attribute,
++    uint8_t measurement_operation, uint8_t slot_id, uint8_t* content_changed,
++    uint8_t* number_of_blocks, uint32_t* measurement_record_length,
++    void* measurement_record, const void* requester_nonce_in,
++    void* requester_nonce, void* responder_nonce, void* opaque_data,
++    size_t* opaque_data_size)
++{
++    (void)session_id;
++    (void)measurement_operation;
++    (void)slot_id;
++    (void)content_changed;
++    (void)measurement_record;
++    (void)requester_nonce;
++    (void)responder_nonce;
++    (void)opaque_data;
++    (void)opaque_data_size;
++
++    auto& transcript = spdm::test::mockTranscript();
++    transcript.requestAttributes.push_back(request_attribute);
++    const auto* nonce = static_cast<const uint8_t*>(requester_nonce_in);
++    transcript.nonces.emplace_back();
++    if (nonce != nullptr)
++    {
++        transcript.nonces.back().assign(nonce, nonce + 32);
++    }
++
++    appendToMessageLog(spdm_context, transcript.request);
++    appendToMessageLog(spdm_context, transcript.response);
++
++    if (number_of_blocks != nullptr)
++    {
++        *number_of_blocks = 1;
++    }
++    if (measurement_record_length != nullptr)
++    {
++        *measurement_record_length = 0;
++    }
++    return LIBSPDM_STATUS_SUCCESS;
++}
+diff --git a/tests/mock_transcript.hpp b/tests/mock_transcript.hpp
+new file mode 100644
+index 0000000..c81a704
+--- /dev/null
++++ b/tests/mock_transcript.hpp
+@@ -0,0 +1,32 @@
++// SPDX-License-Identifier: Apache-2.0
++// SPDX-FileCopyrightText: Copyright OpenBMC Authors
++
++#pragma once
++
++#include <cstdint>
++#include <vector>
++
++namespace spdm::test
++{
++
++/** @brief What the mocked libspdm calls write to the libspdm message log, and
++ *         what spdmd passed to libspdm_get_measurement_ex(). */
++struct MockTranscript
++{
++    /** @brief Negotiated version returned by libspdm_get_data(), in
++     *         VersionNumberEntry form (0x1100 = 1.1, 0x1200 = 1.2). */
++    uint16_t spdmVersion = 0x1100;
++    /** @brief Logged by libspdm_init_connection() on success. */
++    std::vector<uint8_t> vca;
++    /** @brief Logged per GET_MEASUREMENTS exchange. */
++    std::vector<uint8_t> request;
++    std::vector<uint8_t> response;
++    /** @brief Recorded per libspdm_get_measurement_ex() call. */
++    std::vector<uint8_t> requestAttributes;
++    std::vector<std::vector<uint8_t>> nonces;
++};
++
++/** @brief The transcript mock shared by mock_libspdm.cpp and the tests. */
++MockTranscript& mockTranscript();
++
++} // namespace spdm::test
+diff --git a/tests/test_component_integrity.cpp b/tests/test_component_integrity.cpp
+index 9eee1e0..5a05e09 100644
+--- a/tests/test_component_integrity.cpp
++++ b/tests/test_component_integrity.cpp
+@@ -4,10 +4,14 @@
+ #include "../requester/component_integrity_dbus.hpp"
+ #include "../requester/libspdm_transport.hpp"
+ #include "../requester/mctp_helper.hpp"
++#include "../requester/utils/base64.hpp"
++#include "mock_transcript.hpp"
+ 
+ #include <phosphor-logging/lg2.hpp>
+ #include <sdbusplus/async.hpp>
++#include <xyz/openbmc_project/Common/error.hpp>
+ 
++#include <algorithm>
+ #include <memory>
+ #include <string>
+ #include <tuple>
+@@ -123,6 +127,7 @@ class ComponentIntegrityTest : public ::testing::Test
+ 
+         // Clear any previous mock data
+         MockSpdmTransport::clearCurrentMock();
++        mockTranscript() = MockTranscript{};
+     }
+ 
+     void TearDown() override
+@@ -149,7 +154,7 @@ class ComponentIntegrityTest : public ::testing::Test
+     static void* makeDummyContext()
+     {
+         // NOLINTNEXTLINE(cppcoreguidelines-no-malloc)
+-        return calloc(1, 1024);
++        return calloc(1, libspdm_get_context_size());
+     }
+ 
+     // Wrapper methods to access protected methods for testing
+@@ -158,11 +163,59 @@ class ComponentIntegrityTest : public ::testing::Test
+         componentIntegrity->validateMeasurementIndices(indices);
+     }
+ 
++    void validateNonce(const std::string& nonce)
++    {
++        componentIntegrity->validateNonce(nonce);
++    }
++
++    void validateSlotId(size_t slotId)
++    {
++        componentIntegrity->validateSlotId(slotId);
++    }
++
++    size_t beginTranscriptLog(size_t measurementRequestCount)
++    {
++        componentIntegrity->beginTranscriptLog(measurementRequestCount);
++        return componentIntegrity->transcriptBuffer.size();
++    }
++
+     void initializeSpdmConnection()
+     {
+         componentIntegrity->initializeSpdmConnection();
+     }
+ 
++    void suspendTranscriptLog()
++    {
++        componentIntegrity->suspendTranscriptLog();
++    }
++
++    std::string getSignedMeasurements(const std::vector<size_t>& indices,
++                                      const std::string& nonce)
++    {
++        return componentIntegrity->getSignedMeasurements(indices, nonce, 0);
++    }
++
++    /** @brief Run the transcript part of SPDMGetSignedMeasurements the way
++     *         method_call() does, and return the base64 transcript. */
++    std::string captureTranscript(const std::vector<size_t>& indices,
++                                  const std::string& nonce)
++    {
++        beginTranscriptLog(std::max<size_t>(indices.size(), 1));
++        initializeSpdmConnection();
++        suspendTranscriptLog();
++        return getSignedMeasurements(indices, nonce);
++    }
++
++    /** @brief Fill the transcript mock with recognizable messages. */
++    static void setTranscriptMessages(uint16_t spdmVersion)
++    {
++        auto& transcript = mockTranscript();
++        transcript.spdmVersion = spdmVersion;
++        transcript.vca = {0x10, 0x84, 0x00, 0x00, 0x10, 0x04, 0x00, 0x00};
++        transcript.request = {0x11, 0xE0, 0x00, 0x01};
++        transcript.response = {0x11, 0x60, 0x01, 0x00};
++    }
++
+     std::tuple<uint8_t, std::vector<uint8_t>, size_t> getCertificateDigests()
+     {
+         return componentIntegrity->getCertificateDigests();
+@@ -420,6 +473,143 @@ TEST_F(ComponentIntegrityTest, ValidateMeasurementIndicesMixZeroAndRegularTest)
+         sdbusplus::xyz::openbmc_project::Common::Error::InvalidArgument);
+ }
+ 
++TEST_F(ComponentIntegrityTest, ValidateNonceTest)
++{
++    EXPECT_NO_THROW(validateNonce(std::string(64, 'a')));
++    EXPECT_NO_THROW(validateNonce(std::string(64, 'F')));
++    EXPECT_NO_THROW(validateNonce(""));
++    EXPECT_THROW(
++        validateNonce(std::string(63, 'a')),
++        sdbusplus::xyz::openbmc_project::Common::Error::InvalidArgument);
++    EXPECT_THROW(
++        validateNonce(std::string(64, 'z')),
++        sdbusplus::xyz::openbmc_project::Common::Error::InvalidArgument);
++}
++
++TEST_F(ComponentIntegrityTest, ValidateSlotIdTest)
++{
++    EXPECT_NO_THROW(validateSlotId(0));
++    EXPECT_NO_THROW(validateSlotId(SPDM_MAX_SLOT_COUNT - 1));
++    EXPECT_THROW(
++        validateSlotId(SPDM_MAX_SLOT_COUNT),
++        sdbusplus::xyz::openbmc_project::Common::Error::InvalidArgument);
++}
++
++// SPDM 1.0/1.1 sign only the GET_MEASUREMENTS exchanges (DSP0274), so the
++// VCA logged during negotiation must not be in the returned transcript.
++TEST_F(ComponentIntegrityTest, TranscriptSpdm11HasMeasurementsOnlyTest)
++{
++    mockTransport->setSpdmContext(makeDummyContext());
++    mockTransport->setAsCurrentMock();
++    setTranscriptMessages(0x1100);
++    const auto& t = mockTranscript();
++
++    std::vector<uint8_t> expected;
++    for (int i = 0; i < 2; ++i)
++    {
++        expected.insert(expected.end(), t.request.begin(), t.request.end());
++        expected.insert(expected.end(), t.response.begin(), t.response.end());
++    }
++
++    EXPECT_EQ(captureTranscript({1, 2}, std::string(64, 'a')),
++              spdm::base64Encode(expected));
++}
++
++// SPDM 1.2 signs the VCA and the GET_MEASUREMENTS exchanges (DSP0274 L1/L2).
++TEST_F(ComponentIntegrityTest, TranscriptSpdm12StartsWithVcaTest)
++{
++    mockTransport->setSpdmContext(makeDummyContext());
++    mockTransport->setAsCurrentMock();
++    setTranscriptMessages(0x1200);
++    const auto& t = mockTranscript();
++
++    std::vector<uint8_t> expected = t.vca;
++    for (int i = 0; i < 2; ++i)
++    {
++        expected.insert(expected.end(), t.request.begin(), t.request.end());
++        expected.insert(expected.end(), t.response.begin(), t.response.end());
++    }
++
++    EXPECT_EQ(captureTranscript({1, 2}, std::string(64, 'a')),
++              spdm::base64Encode(expected));
++}
++
++// Only the last GET_MEASUREMENTS asks for a signature; the caller nonce is
++// passed through, and an empty nonce lets libspdm generate one.
++TEST_F(ComponentIntegrityTest, TranscriptSignatureOnLastRequestTest)
++{
++    mockTransport->setSpdmContext(makeDummyContext());
++    mockTransport->setAsCurrentMock();
++    setTranscriptMessages(0x1200);
++
++    captureTranscript({1, 2, 3}, std::string(64, 'a'));
++    const auto& t = mockTranscript();
++    EXPECT_EQ(t.requestAttributes, (std::vector<uint8_t>{0, 0, 1}));
++    ASSERT_EQ(t.nonces.size(), 3U);
++    EXPECT_EQ(t.nonces.back(), std::vector<uint8_t>(32, 0xaa));
++
++    mockTranscript().requestAttributes.clear();
++    mockTranscript().nonces.clear();
++    captureTranscript({255}, "");
++    EXPECT_EQ(mockTranscript().requestAttributes, (std::vector<uint8_t>{1}));
++    ASSERT_EQ(mockTranscript().nonces.size(), 1U);
++    EXPECT_TRUE(mockTranscript().nonces.back().empty());
++}
++
++// A transcript that does not fit the log buffer is an error, not a
++// truncated transcript.
++TEST_F(ComponentIntegrityTest, TranscriptOverflowIsAnErrorTest)
++{
++    mockTransport->setSpdmContext(makeDummyContext());
++    mockTransport->setAsCurrentMock();
++    setTranscriptMessages(0x1200);
++    mockTranscript().response.assign(4 * LIBSPDM_MAX_SPDM_MSG_SIZE, 0x5A);
++
++    EXPECT_THROW(captureTranscript({1}, std::string(64, 'a')),
++                 std::runtime_error);
++}
++
++// The message log is switched off after the method, also when it fails, so
++// later libspdm traffic is not written into the transcript buffer.
++TEST_F(ComponentIntegrityTest, MessageLogOffAfterFailedMeasurementTest)
++{
++    mockTransport->setSpdmContext(makeDummyContext());
++    mockTransport->initStatus = LIBSPDM_STATUS_NEGOTIATION_FAIL;
++    mockTransport->setAsCurrentMock();
++
++    asyncCtx->spawn(
++        [](spdm::ComponentIntegrity& ci) -> sdbusplus::async::task<> {
++            try
++            {
++                co_await ci.method_call(
++                    spdm::ComponentIntegrity::spdm_get_signed_measurements_t{},
++                    {1}, std::string(64, 'a'), 0);
++            }
++            catch (const std::exception&)
++            {}
++        }(*componentIntegrity) | sdbusplus::async::execution::then([this]() {
++                                                asyncCtx->request_stop();
++                                            }));
++    asyncCtx->run();
++
++    void* context = mockTransport->spdmContext.get();
++    std::vector<uint8_t> later = {0x12, 0x82, 0x00, 0x00};
++    libspdm_append_msg_log(static_cast<libspdm_context_t*>(context),
++                           later.data(), later.size());
++    EXPECT_EQ(libspdm_get_msg_log_size(context), 0U);
++}
++
++TEST_F(ComponentIntegrityTest, TranscriptLogScalesWithRequestCountTest)
++{
++    mockTransport->setSpdmContext(makeDummyContext());
++    constexpr size_t exchangeSize = 2 * LIBSPDM_MAX_SPDM_MSG_SIZE;
++
++    EXPECT_EQ(beginTranscriptLog(1),
++              LIBSPDM_MAX_MESSAGE_VCA_BUFFER_SIZE + exchangeSize);
++    EXPECT_EQ(beginTranscriptLog(254),
++              LIBSPDM_MAX_MESSAGE_VCA_BUFFER_SIZE + 254 * exchangeSize);
++}
++
+ // Test validateMeasurementIndices with mixing 255 and regular indices (should
+ // be invalid)
+ TEST_F(ComponentIntegrityTest, ValidateMeasurementIndicesMix255AndRegularTest)
+@@ -739,7 +929,40 @@ TEST_F(ComponentIntegrityTest, GetCertificateMultipleDerCertsTest)
+     EXPECT_EQ(rawBytes.size(), mockTransport->mockCertChain.size());
+ }
+ 
+-// Note: method_call tests are omitted because they require async testing
++// A failed SPDM exchange must be reported as the InternalFailure error that
++// MeasurementSet declares, not as a successful reply with empty fields.
++TEST_F(ComponentIntegrityTest, SignedMeasurementsFailureReturnsInternalFailure)
++{
++    mockTransport->setSpdmContext(makeDummyContext());
++    mockTransport->initStatus = LIBSPDM_STATUS_NEGOTIATION_FAIL;
++    mockTransport->setAsCurrentMock();
++
++    bool internalFailure = false;
++    bool replied = false;
++    asyncCtx->spawn(
++        [](spdm::ComponentIntegrity& ci, bool& internalFailure,
++           bool& replied) -> sdbusplus::async::task<> {
++            try
++            {
++                co_await ci.method_call(
++                    spdm::ComponentIntegrity::spdm_get_signed_measurements_t{},
++                    {1}, std::string(64, 'a'), 0);
++                replied = true;
++            }
++            catch (const sdbusplus::xyz::openbmc_project::Common::Error::
++                       InternalFailure&)
++            {
++                internalFailure = true;
++            }
++        }(*componentIntegrity, internalFailure, replied) |
++                                 sdbusplus::async::execution::then([this]() {
++                                     asyncCtx->request_stop();
++                                 }));
++    asyncCtx->run();
++
++    EXPECT_TRUE(internalFailure);
++    EXPECT_FALSE(replied);
++}
+ 
+ // Test getNegotiatedVersion with null transport
+ TEST_F(ComponentIntegrityTest, GetNegotiatedVersionNullTransportTest)
+-- 
+2.53.1-Meta
+

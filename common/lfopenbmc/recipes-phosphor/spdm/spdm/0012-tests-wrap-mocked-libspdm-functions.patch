@@ -1,0 +1,131 @@
+From 30a7641c87410e25642df719f159d04fd5cc58f7 Mon Sep 17 00:00:00 2001
+From: Ankita Gawade <angawade@nvidia.com>
+Date: Tue, 6 Oct 2026 19:24:29 +0530
+Subject: [PATCH 12/14] tests: wrap mocked libspdm functions
+
+The component-integrity test defines replacements for libspdm functions
+such as libspdm_deinit_context and libspdm_get_hash_size. When linked
+with static libspdm archives, extracted library objects also define
+some of these functions, causing duplicate-symbol errors.
+
+Use linker wrappers (--wrap) for the mocked calls and include the mocks
+only in the component-integrity test executable. Also return uint32_t
+from the libspdm_get_hash_size mock to match libspdm.
+
+Tested: Cross-built against libspdm 3.8.2; all 70 tests across six test
+        programs passed under QEMU.
+Change-Id: I62d8043e21aef9d17622f0b84c4746b85a2a58a1
+Signed-off-by: Ankita Gawade <angawade@nvidia.com>
+---
+ tests/meson.build      | 20 ++++++++++++++------
+ tests/mock_libspdm.cpp | 14 +++++++-------
+ 2 files changed, 21 insertions(+), 13 deletions(-)
+
+diff --git a/tests/meson.build b/tests/meson.build
+index 7d7c96a..0059749 100644
+--- a/tests/meson.build
++++ b/tests/meson.build
+@@ -5,10 +5,6 @@ test_deps = [
+     libspdm_dep,
+ ]
+ 
+-common_src = [
+-    'mock_libspdm.cpp',
+-]
+-
+ tests = [
+     'test_mctp_transport_discovery',
+     'test_mctp_helper',
+@@ -19,15 +15,27 @@ tests = [
+ ]
+ 
+ foreach t : tests
++    test_src = [t + '.cpp']
++    test_link_args = []
++    if t == 'test_component_integrity'
++        test_src += ['mock_libspdm.cpp']
++        test_link_args += [
++            '-Wl,--wrap=libspdm_init_connection',
++            '-Wl,--wrap=libspdm_deinit_context',
++            '-Wl,--wrap=libspdm_get_digest',
++            '-Wl,--wrap=libspdm_get_certificate',
++            '-Wl,--wrap=libspdm_get_hash_size',
++        ]
++    endif
+     test(
+         t,
+         executable(
+             t,
+-            t + '.cpp',
+-            common_src,
++            test_src,
+             link_with: spdmd_lib,
+             dependencies: spdmd_deps + test_deps,
+             include_directories: spdmd_includes,
++            link_args: test_link_args,
+         ),
+     )
+ endforeach
+diff --git a/tests/mock_libspdm.cpp b/tests/mock_libspdm.cpp
+index b36f903..035603b 100644
+--- a/tests/mock_libspdm.cpp
++++ b/tests/mock_libspdm.cpp
+@@ -21,7 +21,7 @@ typedef libspdm_return_t (*libspdm_get_digest_func_t)(void*, const uint32_t*,
+ typedef void (*libspdm_deinit_context_func_t)(void*);
+ typedef libspdm_return_t (*libspdm_get_cert_func_t)(void*, const uint32_t*,
+                                                     uint8_t, size_t*, void*);
+-typedef size_t (*libspdm_get_hash_size_func_t)(uint32_t);
++typedef uint32_t (*libspdm_get_hash_size_func_t)(uint32_t);
+ 
+ // Global function pointers that can be redirected
+ static libspdm_init_connection_func_t g_libspdm_init_connection = nullptr;
+@@ -78,8 +78,8 @@ extern "C" void set_real_libspdm_functions(
+ }
+ 
+ // Mock wrapper for libspdm_init_connection
+-extern "C" libspdm_return_t libspdm_init_connection(void* spdm_context,
+-                                                    bool get_version_only)
++extern "C" libspdm_return_t __wrap_libspdm_init_connection(
++    void* spdm_context, bool get_version_only)
+ {
+     if (g_mockDataValid && g_mockData.spdmContext == spdm_context)
+     {
+@@ -96,7 +96,7 @@ extern "C" libspdm_return_t libspdm_init_connection(void* spdm_context,
+ }
+ 
+ // Mock wrapper for libspdm_deinit_context
+-extern "C" void libspdm_deinit_context(void* spdm_context)
++extern "C" void __wrap_libspdm_deinit_context(void* spdm_context)
+ {
+     (void)spdm_context; // Suppress unused parameter warning
+ 
+@@ -111,7 +111,7 @@ extern "C" void libspdm_deinit_context(void* spdm_context)
+ }
+ 
+ // Mock wrapper for libspdm_get_digest
+-extern "C" libspdm_return_t libspdm_get_digest(
++extern "C" libspdm_return_t __wrap_libspdm_get_digest(
+     void* spdm_context, const uint32_t* session_id, uint8_t* slot_mask,
+     void* total_digest_buffer)
+ {
+@@ -141,7 +141,7 @@ extern "C" libspdm_return_t libspdm_get_digest(
+ }
+ 
+ // Mock wrapper for libspdm_get_certificate
+-extern "C" libspdm_return_t libspdm_get_certificate(
++extern "C" libspdm_return_t __wrap_libspdm_get_certificate(
+     void* spdm_context, const uint32_t* session_id, uint8_t slot_id,
+     size_t* cert_chain_size, void* cert_chain)
+ {
+@@ -172,7 +172,7 @@ extern "C" libspdm_return_t libspdm_get_certificate(
+ }
+ 
+ // Mock wrapper for libspdm_get_hash_size
+-extern "C" size_t libspdm_get_hash_size(uint32_t base_hash_algo)
++extern "C" uint32_t __wrap_libspdm_get_hash_size(uint32_t base_hash_algo)
+ {
+     (void)base_hash_algo;
+     // Always return 48 for the mock
+-- 
+2.53.1-Meta
+

@@ -1,0 +1,757 @@
+From 15dc238fca6267cab6067c02ea901b824a00aed5 Mon Sep 17 00:00:00 2001
+From: Chinmay Shripad Hegde <hosmanechinmay@gmail.com>
+Date: Fri, 22 Aug 2025 23:31:57 +0530
+Subject: [PATCH 09/14] spdmd: Add support for certificate D-Bus object
+
+- Create certificate D-Bus object and update properties
+- Changes to read leaf certificate from pem certificate chain
+- Methods to parse certificate leaf properties
+
+Tested:
+ - Certificate D-Bus object path and properties validation
+ - Unit tests to validate certificate property parser
+ - Verify all property values are as per the signature
+
+Change-Id: I883915f364f9cb30467bb73f4808b3c74ad08d5f
+Signed-off-by: Chinmay Shripad Hegde <hosmanechinmay@gmail.com>
+---
+ meson.build                            |   1 +
+ requester/certificate_dbus.cpp         | 164 ++++++++++++++++++++
+ requester/certificate_dbus.hpp         |  95 ++++++++++++
+ requester/component_integrity_dbus.cpp |  43 +++++-
+ requester/component_integrity_dbus.hpp |  31 +++-
+ tests/meson.build                      |   1 +
+ tests/test_certificate_dbus.cpp        | 205 +++++++++++++++++++++++++
+ tests/test_component_integrity.cpp     |  14 +-
+ 8 files changed, 533 insertions(+), 21 deletions(-)
+ create mode 100644 requester/certificate_dbus.cpp
+ create mode 100644 requester/certificate_dbus.hpp
+ create mode 100644 tests/test_certificate_dbus.cpp
+
+diff --git a/meson.build b/meson.build
+index 00c2f0b..0220835 100644
+--- a/meson.build
++++ b/meson.build
+@@ -94,6 +94,7 @@ spdmd_src = [
+     'requester/trusted_component_dbus.cpp',
+     'requester/spdm_device_secret_lib_stub.cpp',
+     'requester/libspdm_mctp_transport.cpp',
++    'requester/certificate_dbus.cpp',
+ ]
+ 
+ spdmd_lib = static_library(
+diff --git a/requester/certificate_dbus.cpp b/requester/certificate_dbus.cpp
+new file mode 100644
+index 0000000..31b4e71
+--- /dev/null
++++ b/requester/certificate_dbus.cpp
+@@ -0,0 +1,164 @@
++// SPDX-License-Identifier: Apache-2.0
++// SPDX-FileCopyrightText: Copyright OpenBMC Authors
++
++#include "certificate_dbus.hpp"
++
++extern "C"
++{
++#include "internal/libspdm_common_lib.h"
++#include "library/spdm_common_lib.h"
++#include "library/spdm_requester_lib.h"
++#include "library/spdm_return_status.h"
++}
++
++#include <cstring>
++#include <string>
++#include <vector>
++
++namespace spdm
++{
++
++Certificate::Certificate(sdbusplus::async::context& asyncCtx,
++                         const std::string& path, const std::string& pemChain,
++                         const std::vector<uint8_t>& leafCert) :
++    sdbusplus::aserver::xyz::openbmc_project::certs::Certificate<
++        Certificate, void>(asyncCtx, path.c_str()),
++    path(path)
++{
++    certificate_string(pemChain);
++    const auto [issuer_t, subject_t, notBefore, notAfter, keyUsage] =
++        parseCertificatePEM(leafCert);
++    issuer(issuer_t);
++    subject(subject_t);
++    valid_not_before(notBefore);
++    valid_not_after(notAfter);
++    key_usage(keyUsage);
++}
++
++std::string Certificate::getNameOneline(const X509_NAME* name)
++{
++    if (!name)
++        return "";
++    char buffer[256] = {};
++    if (X509_NAME_oneline(name, buffer, sizeof(buffer)))
++    {
++        return buffer;
++    }
++    return "";
++}
++
++uint64_t Certificate::asn1TimeToEpoch(const ASN1_TIME* time)
++{
++    if (!time)
++        return 0;
++
++    struct tm t;
++    memset(&t, 0, sizeof(t));
++    if (ASN1_TIME_to_tm(time, &t) != 1)
++        return 0;
++    time_t epoch = timegm(&t);
++    return static_cast<uint64_t>(epoch);
++}
++
++std::vector<std::string> Certificate::getKeyUsageStrings(
++    const ASN1_BIT_STRING* usage)
++{
++    std::vector<std::string> result;
++    if (!usage)
++        return result;
++
++    static const std::array<std::string_view, 9> keyUsageMap = {
++        "DigitalSignature", // 0
++        "NonRepudiation",   // 1
++        "KeyEncipherment",  // 2
++        "DataEncipherment", // 3
++        "KeyAgreement",     // 4
++        "KeyCertSign",      // 5
++        "CRLSigning",       // 6
++        "EncipherOnly",     // 7
++        "DecipherOnly"      // 8
++    };
++
++    for (int i = 0; i < static_cast<int>(keyUsageMap.size()); ++i)
++    {
++        if (ASN1_BIT_STRING_get_bit(usage, i))
++        {
++            result.emplace_back(keyUsageMap[i]);
++        }
++    }
++    return result;
++}
++
++std::string Certificate::getIssuerNameFromDer(const uint8_t* certPtr,
++                                              size_t certLen)
++{
++    if (!certPtr || certLen == 0)
++    {
++        return "";
++    }
++
++    const unsigned char* certDataPtr = certPtr;
++    X509* certificateX509 = d2i_X509(nullptr, &certDataPtr, certLen);
++    if (!certificateX509)
++    {
++        return "";
++    }
++
++    std::string issuerStr =
++        getNameOneline(X509_get_issuer_name(certificateX509));
++    X509_free(certificateX509);
++    return issuerStr;
++}
++
++std::tuple<std::string, std::string, uint64_t, uint64_t,
++           std::vector<std::string>>
++    Certificate::parseCertificatePEM(const std::vector<uint8_t>& leafCert)
++{
++    std::string issuer, subject;
++    uint64_t notBefore = 0, notAfter = 0;
++    std::vector<std::string> keyUsage;
++
++    if (leafCert.empty())
++    {
++        return {"", "", 0, 0, {}};
++    }
++
++    const unsigned char* certDataPtr = leafCert.data();
++    X509* certificateX509 = d2i_X509(nullptr, &certDataPtr, leafCert.size());
++    if (!certificateX509)
++    {
++        return {"", "", 0, 0, {}};
++    }
++
++    issuer = getNameOneline(X509_get_issuer_name(certificateX509));
++    subject = getNameOneline(X509_get_subject_name(certificateX509));
++    notBefore = asn1TimeToEpoch(X509_get0_notBefore(certificateX509));
++    notAfter = asn1TimeToEpoch(X509_get0_notAfter(certificateX509));
++
++    int critical = 0;
++    ASN1_BIT_STRING* usage = (ASN1_BIT_STRING*)X509_get_ext_d2i(
++        certificateX509, NID_key_usage, &critical, nullptr);
++    keyUsage = getKeyUsageStrings(usage);
++    if (usage)
++    {
++        ASN1_BIT_STRING_free(usage);
++    }
++
++    X509_free(certificateX509);
++    return {issuer, subject, notBefore, notAfter, keyUsage};
++}
++
++void Certificate::updateCertificateProperties(
++    const std::string& pemChain, const std::vector<uint8_t>& leafCert)
++{
++    certificate_string(pemChain);
++    const auto [issuer_t, subject_t, notBefore, notAfter, keyUsage] =
++        parseCertificatePEM(leafCert);
++    issuer(issuer_t);
++    subject(subject_t);
++    valid_not_before(notBefore);
++    valid_not_after(notAfter);
++    key_usage(keyUsage);
++}
++
++} // namespace spdm
+diff --git a/requester/certificate_dbus.hpp b/requester/certificate_dbus.hpp
+new file mode 100644
+index 0000000..a167335
+--- /dev/null
++++ b/requester/certificate_dbus.hpp
+@@ -0,0 +1,95 @@
++// SPDX-License-Identifier: Apache-2.0
++// SPDX-FileCopyrightText: Copyright OpenBMC Authors
++
++#pragma once
++
++#include "xyz/openbmc_project/Certs/Certificate/aserver.hpp"
++
++#include <openssl/pem.h>
++#include <openssl/x509.h>
++
++#include <sdbusplus/async/context.hpp>
++
++namespace spdm
++{
++
++/**
++ * @brief D-Bus Certificate interface implementation for SPDM devices.
++ * @details Exposes a single certificate slot retrieved from an SPDM responder
++ *          via the xyz.openbmc_project.Certs.Certificate D-Bus interface.
++ */
++class Certificate :
++    public sdbusplus::aserver::xyz::openbmc_project::certs::Certificate<
++        Certificate, void>
++{
++  public:
++    Certificate() = delete;
++    Certificate(const Certificate&) = delete;
++    Certificate& operator=(const Certificate&) = delete;
++    Certificate(Certificate&&) = delete;
++    Certificate& operator=(Certificate&&) = delete;
++
++    /**
++     * @brief Constructor for Certificate object
++     * @param asyncCtx Async context for D-Bus operations
++     * @param path D-Bus object path
++     * @param pemChain PEM-encoded certificate chain
++     * @param leafCert Leaf certificate
++     */
++    Certificate(sdbusplus::async::context& asyncCtx, const std::string& path,
++                const std::string& pemChain,
++                const std::vector<uint8_t>& leafCert);
++
++    /**
++     * @brief Update certificate properties
++     * @param pemChain PEM-encoded certificate chain
++     * @param leafCert Leaf certificate
++     */
++    void updateCertificateProperties(const std::string& pemChain,
++                                     const std::vector<uint8_t>& leafCert);
++
++    /**
++     * @brief Parse certificate PEM chain
++     * @param leafCert DER-encoded leaf certificate
++     * @return Tuple containing issuer, subject, notBefore, notAfter, and
++     * keyUsage
++     */
++    std::tuple<std::string, std::string, uint64_t, uint64_t,
++               std::vector<std::string>>
++        parseCertificatePEM(const std::vector<uint8_t>& leafCert);
++
++    /**
++     * @brief Get issuer name from DER-encoded certificate
++     * @param certPtr Pointer to DER-encoded certificate
++     * @param certLen Length of DER-encoded certificate
++     * @return Issuer name as a string
++     */
++    std::string getIssuerNameFromDer(const uint8_t* certPtr, size_t certLen);
++
++    /**
++     * @brief Get a one-line string representation of an X509_NAME
++     * @param name Pointer to X509_NAME
++     * @return String representation of the name
++     */
++    static std::string getNameOneline(const X509_NAME* name);
++
++    /**
++     * @brief Convert ASN1_TIME to epoch time
++     * @param time Pointer to ASN1_TIME
++     * @return Epoch time as uint64_t
++     */
++    static uint64_t asn1TimeToEpoch(const ASN1_TIME* time);
++
++    /**
++     * @brief Get key usage strings from ASN1_BIT_STRING
++     * @param usage Pointer to ASN1_BIT_STRING
++     * @return Vector of key usage strings
++     */
++    static std::vector<std::string> getKeyUsageStrings(
++        const ASN1_BIT_STRING* usage);
++
++  private:
++    std::string path;
++};
++
++} // namespace spdm
+diff --git a/requester/component_integrity_dbus.cpp b/requester/component_integrity_dbus.cpp
+index bcde494..5829ef2 100644
+--- a/requester/component_integrity_dbus.cpp
++++ b/requester/component_integrity_dbus.cpp
+@@ -158,10 +158,11 @@ auto ComponentIntegrity::method_call(
+ 
+         auto [slotMask, digestBuffer,
+               totalDigestSize] = getCertificateDigests();
+-        auto [certPem, certRaw, certRawSize] = getCertificate(slotId);
++        auto [certPem, certRaw, certLeaf] = getCertificate(slotId);
+ 
+         std::string signedMeas{};
+-        auto objectPath = sdbusplus::object_path(path);
++        std::string chassisId = sdbusplus::object_path(path).filename();
++        auto objectPath = updateCertificateObject(chassisId, certPem, certLeaf);
+         auto* spdmCtx =
+             reinterpret_cast<libspdm_context_t*>(transport->spdmContext.get());
+         auto hashAlgoStr = getHashingAlgorithmStr(
+@@ -185,12 +186,13 @@ auto ComponentIntegrity::method_call(
+     }
+ }
+ 
+-std::string ComponentIntegrity::derCertsToPem(
++std::tuple<std::string, std::vector<uint8_t>> ComponentIntegrity::derCertsToPem(
+     const std::vector<uint8_t>& derCerts)
+ {
+     std::string pemChain;
+     size_t index = 0;
+     size_t currentCertLen = 0;
++    std::vector<uint8_t> lastCert;
+     while (currentCertLen < derCerts.size())
+     {
+         const uint8_t* certPtr = nullptr;
+@@ -202,6 +204,8 @@ std::string ComponentIntegrity::derCertsToPem(
+             lg2::debug("No more certs found in certificate chain");
+             break; // No more certs
+         }
++        lastCert.assign(certPtr, certPtr + certLen);
++
+         std::string base64;
+         static const char b64_table[] =
+             "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+@@ -243,10 +247,10 @@ std::string ComponentIntegrity::derCertsToPem(
+         ++index;
+         currentCertLen += certLen;
+     }
+-    return pemChain;
++    return {pemChain, lastCert};
+ }
+ 
+-std::tuple<std::string, std::vector<uint8_t>, size_t>
++std::tuple<std::string, std::vector<uint8_t>, std::vector<uint8_t>>
+     ComponentIntegrity::getCertificate(size_t slotId)
+ {
+     if (!transport)
+@@ -300,8 +304,8 @@ std::tuple<std::string, std::vector<uint8_t>, size_t>
+     std::vector<uint8_t> derCerts(
+         certChain.begin() + spdm_cert_chain_header_size + hash_size,
+         certChain.end());
+-    std::string pemChain = derCertsToPem(derCerts);
+-    return {pemChain, certChain, certChainSize};
++    const auto [pemChain, leafCert] = derCertsToPem(derCerts);
++    return {pemChain, certChain, leafCert};
+ }
+ 
+ /**
+@@ -345,4 +349,29 @@ std::string ComponentIntegrity::getSigningAlgorithmStr(uint16_t algo)
+     }
+ }
+ 
++std::string ComponentIntegrity::updateCertificateObject(
++    const std::string& chassisId, const std::string& certPem,
++    const std::vector<uint8_t>& leafCert)
++{
++    std::string certId = "CertChain";
++    if (certPem.empty())
++    {
++        lg2::error("Certificate PEM is empty");
++        throw std::runtime_error("Certificate PEM is empty");
++    }
++    std::string objectPath =
++        "/xyz/openbmc_project/certs/devices/" + chassisId + "/" + certId;
++    if (certificateObject)
++    {
++        certificateObject->updateCertificateProperties(certPem, leafCert);
++    }
++    else
++    {
++        certificateObject =
++            std::make_shared<Certificate>(ctx, objectPath, certPem, leafCert);
++    }
++
++    return objectPath;
++}
++
+ } // namespace spdm
+diff --git a/requester/component_integrity_dbus.hpp b/requester/component_integrity_dbus.hpp
+index adb40d7..f1f6172 100644
+--- a/requester/component_integrity_dbus.hpp
++++ b/requester/component_integrity_dbus.hpp
+@@ -3,6 +3,7 @@
+ 
+ #pragma once
+ 
++#include "certificate_dbus.hpp"
+ #include "xyz/openbmc_project/Attestation/ComponentIntegrity/aserver.hpp"
+ #include "xyz/openbmc_project/Attestation/IdentityAuthentication/aserver.hpp"
+ #include "xyz/openbmc_project/Attestation/MeasurementSet/aserver.hpp"
+@@ -136,17 +137,19 @@ class ComponentIntegrity : public ComponentIntegrityServer
+     /**
+      * @brief Get certificate from SPDM device
+      * @param slotId Certificate slot ID
+-     * @return Tuple of (certificate, certificateSize)
++     * @return Tuple of (certificate, certificateSize, leaf certificate)
+      */
+-    std::tuple<std::string, std::vector<uint8_t>, size_t> getCertificate(
+-        size_t slotId);
++    std::tuple<std::string, std::vector<uint8_t>, std::vector<uint8_t>>
++        getCertificate(size_t slotId);
+ 
+     /**
+-     * @brief Convert DER certificates to PEM string
+-     * @param derCerts Vector of DER-encoded certificate bytes
+-     * @return std::string PEM-encoded certificate chain
++     * @brief Helper to convert DER certificate(s) to PEM string(s).
++     * @param derCerts Vector of DER-encoded certificate bytes.
++     * @return std::string PEM-encoded certificate chain and the last (leaf)
++     * certificate.
+      */
+-    std::string derCertsToPem(const std::vector<uint8_t>& derCerts);
++    std::tuple<std::string, std::vector<uint8_t>> derCertsToPem(
++        const std::vector<uint8_t>& derCerts);
+ 
+     /**
+      * @brief Convert hashing algorithm to string representation
+@@ -162,6 +165,17 @@ class ComponentIntegrity : public ComponentIntegrityServer
+      */
+     std::string getSigningAlgorithmStr(uint16_t algo);
+ 
++    /**
++     * @brief Update certificate object
++     * @param chassisId Chassis ID
++     * @param certPem PEM-encoded certificate chain
++     * @param leafCert Leaf certificate
++     * @return Object path of the certificate object
++     */
++    std::string updateCertificateObject(const std::string& chassisId,
++                                        const std::string& certPem,
++                                        const std::vector<uint8_t>& leafCert);
++
+   private:
+     std::shared_ptr<spdm::SpdmTransport> transport;
+ 
+@@ -174,6 +188,9 @@ class ComponentIntegrity : public ComponentIntegrityServer
+ 
+     // Friend declaration for testing
+     friend class spdm::test::ComponentIntegrityTest;
++
++    /** @brief Certificate object */
++    std::shared_ptr<Certificate> certificateObject = nullptr;
+ };
+ 
+ } // namespace spdm
+diff --git a/tests/meson.build b/tests/meson.build
+index 455530b..7d7c96a 100644
+--- a/tests/meson.build
++++ b/tests/meson.build
+@@ -15,6 +15,7 @@ tests = [
+     'test_spdm_discovery',
+     'test_policy_manager',
+     'test_component_integrity',
++    'test_certificate_dbus',
+ ]
+ 
+ foreach t : tests
+diff --git a/tests/test_certificate_dbus.cpp b/tests/test_certificate_dbus.cpp
+new file mode 100644
+index 0000000..5034d62
+--- /dev/null
++++ b/tests/test_certificate_dbus.cpp
+@@ -0,0 +1,205 @@
++// SPDX-License-Identifier: Apache-2.0
++// SPDX-FileCopyrightText: Copyright OpenBMC Authors
++
++#include "../requester/certificate_dbus.hpp"
++
++#include <memory>
++#include <sstream>
++#include <string>
++#include <tuple>
++#include <vector>
++
++#include <gtest/gtest.h>
++
++// Minimal PEM-encoded certificate chain for testing
++static const char* testPemChain =
++    "-----BEGIN CERTIFICATE-----\n"
++    "MIIBljCCATugAwIBAgIUDr9ucgGtoBPnc+y0e4rxbV3wmW8wCgYIKoZIzj0EAwIw\n"
++    "ODELMAkGA1UEBhMCVVMxEDAOBgNVBAoMB09wZW5CTUMxFzAVBgNVBAMMDlNQRE0g\n"
++    "VGVzdCBSb290MB4XDTI1MDgyMTEyMTcyN1oXDTM1MDgyMDEyMTcyN1owODELMAkG\n"
++    "A1UEBhMCVVMxEDAOBgNVBAoMB09wZW5CTUMxFzAVBgNVBAMMDlNQRE0gVGVzdCBS\n"
++    "b290MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEDLed9Rv+eHHNkHqecS4f3+Uv\n"
++    "U4BtB3oZBikRbCBLpiiQJMsw6ymjk9slsstXk5gESaNE3Fd79tAdHfa40rlX9qMj\n"
++    "MCEwDwYDVR0TAQH/BAUwAwEB/zAOBgNVHQ8BAf8EBAMCAYYwCgYIKoZIzj0EAwID\n"
++    "SQAwRgIhAPCvclaximTSHL1lnUe4FNFoyPVLZLlwT9Ss3IxqmrePAiEAj1Z6FsN+\n"
++    "i98OZQz0VqpD1QNHXr449VFiCU5m+YjrSjE=\n"
++    "-----END CERTIFICATE-----\n";
++
++static const std::vector<uint8_t> testLeafCert = {
++    0x30, 0x82, 0x01, 0x96, 0x30, 0x82, 0x01, 0x3b, 0xa0, 0x03, 0x02, 0x01,
++    0x02, 0x02, 0x14, 0x0e, 0xbf, 0x6e, 0x72, 0x01, 0xad, 0xa0, 0x13, 0xe7,
++    0x73, 0xec, 0xb4, 0x7b, 0x8a, 0xf1, 0x6d, 0x5d, 0xf0, 0x99, 0x6f, 0x30,
++    0x0a, 0x06, 0x08, 0x2a, 0x86, 0x48, 0xce, 0x3d, 0x04, 0x03, 0x02, 0x30,
++    0x38, 0x31, 0x0b, 0x30, 0x09, 0x06, 0x03, 0x55, 0x04, 0x06, 0x13, 0x02,
++    0x55, 0x53, 0x31, 0x10, 0x30, 0x0e, 0x06, 0x03, 0x55, 0x04, 0x0a, 0x0c,
++    0x07, 0x4f, 0x70, 0x65, 0x6e, 0x42, 0x4d, 0x43, 0x31, 0x17, 0x30, 0x15,
++    0x06, 0x03, 0x55, 0x04, 0x03, 0x0c, 0x0e, 0x53, 0x50, 0x44, 0x4d, 0x20,
++    0x54, 0x65, 0x73, 0x74, 0x20, 0x52, 0x6f, 0x6f, 0x74, 0x30, 0x1e, 0x17,
++    0x0d, 0x32, 0x35, 0x30, 0x38, 0x32, 0x31, 0x31, 0x32, 0x31, 0x37, 0x32,
++    0x37, 0x5a, 0x17, 0x0d, 0x33, 0x35, 0x30, 0x38, 0x32, 0x30, 0x31, 0x32,
++    0x31, 0x37, 0x32, 0x37, 0x5a, 0x30, 0x38, 0x31, 0x0b, 0x30, 0x09, 0x06,
++    0x03, 0x55, 0x04, 0x06, 0x13, 0x02, 0x55, 0x53, 0x31, 0x10, 0x30, 0x0e,
++    0x06, 0x03, 0x55, 0x04, 0x0a, 0x0c, 0x07, 0x4f, 0x70, 0x65, 0x6e, 0x42,
++    0x4d, 0x43, 0x31, 0x17, 0x30, 0x15, 0x06, 0x03, 0x55, 0x04, 0x03, 0x0c,
++    0x0e, 0x53, 0x50, 0x44, 0x4d, 0x20, 0x54, 0x65, 0x73, 0x74, 0x20, 0x52,
++    0x6f, 0x6f, 0x74, 0x30, 0x59, 0x30, 0x13, 0x06, 0x07, 0x2a, 0x86, 0x48,
++    0xce, 0x3d, 0x02, 0x01, 0x06, 0x08, 0x2a, 0x86, 0x48, 0xce, 0x3d, 0x03,
++    0x01, 0x07, 0x03, 0x42, 0x00, 0x04, 0x0c, 0xb7, 0x9d, 0xf5, 0x1b, 0xfe,
++    0x78, 0x71, 0xcd, 0x90, 0x7a, 0x9e, 0x71, 0x2e, 0x1f, 0xdf, 0xe5, 0x2f,
++    0x53, 0x80, 0x6d, 0x07, 0x7a, 0x19, 0x06, 0x29, 0x11, 0x6c, 0x20, 0x4b,
++    0xa6, 0x28, 0x90, 0x24, 0xcb, 0x30, 0xeb, 0x29, 0xa3, 0x93, 0xdb, 0x25,
++    0xb2, 0xcb, 0x57, 0x93, 0x98, 0x04, 0x49, 0xa3, 0x44, 0xdc, 0x57, 0x7b,
++    0xf6, 0xd0, 0x1d, 0x1d, 0xf6, 0xb8, 0xd2, 0xb9, 0x57, 0xf6, 0xa3, 0x23,
++    0x30, 0x21, 0x30, 0x0f, 0x06, 0x03, 0x55, 0x1d, 0x13, 0x01, 0x01, 0xff,
++    0x04, 0x05, 0x30, 0x03, 0x01, 0x01, 0xff, 0x30, 0x0e, 0x06, 0x03, 0x55,
++    0x1d, 0x0f, 0x01, 0x01, 0xff, 0x04, 0x04, 0x03, 0x02, 0x01, 0x86, 0x30,
++    0x0a, 0x06, 0x08, 0x2a, 0x86, 0x48, 0xce, 0x3d, 0x04, 0x03, 0x02, 0x03,
++    0x48, 0x00, 0x30, 0x45, 0x02, 0x20, 0xf0, 0xaf, 0x72, 0x56, 0xb1, 0x8a,
++    0x64, 0xd2, 0x1c, 0xbd, 0x65, 0x9d, 0x47, 0xb8, 0x14, 0xd1, 0x68, 0xc8,
++    0xf5, 0x4b, 0x64, 0xb9, 0x70, 0x4f, 0xd4, 0xac, 0xdc, 0x8c, 0x6a, 0x9a,
++    0xb7, 0x8f, 0x02, 0x21, 0x00, 0x8f, 0x56, 0x7a, 0x16, 0xc3, 0x7e, 0x8b,
++    0xdf, 0x0e, 0x65, 0x0c, 0xf4, 0x56, 0xaa, 0x43, 0xd5, 0x03, 0x47, 0x5e,
++    0xbe, 0x38, 0xf5, 0x51, 0x62, 0x09, 0x4e, 0x66, 0xf9, 0x88, 0xeb, 0x4a,
++    0x31};
++
++namespace
++{
++
++class CertificateDbusTest : public ::testing::Test
++{
++  public:
++    // Ensure destructor matches base class exception specification
++    ~CertificateDbusTest() noexcept override = default;
++
++  protected:
++    std::string path = "/xyz/openbmc_project/certs/spdm0";
++    std::string pemChain = testPemChain;
++    std::vector<uint8_t> leafCert = testLeafCert;
++    sdbusplus::async::context asyncCtx;
++};
++
++TEST_F(CertificateDbusTest, ConstructorAndUpdate)
++{
++    spdm::Certificate cert(asyncCtx, path, pemChain, leafCert);
++
++    // Update certificate properties with new values
++    std::string newPemChain = pemChain;
++    std::vector<uint8_t> newLeafCert = leafCert;
++    cert.updateCertificateProperties(newPemChain, newLeafCert);
++    // No exception means pass
++    SUCCEED();
++}
++
++TEST_F(CertificateDbusTest, ParseCertificatePEM)
++{
++    spdm::Certificate cert(asyncCtx, path, pemChain, leafCert);
++
++    // Instead of using the dummy DER, parse the PEM chain to DER and use that
++    BIO* bio = BIO_new_mem_buf(pemChain.data(), pemChain.size());
++    ASSERT_NE(bio, nullptr);
++    X509* x509 = PEM_read_bio_X509(bio, nullptr, nullptr, nullptr);
++    ASSERT_NE(x509, nullptr);
++
++    // Convert X509 to DER
++    int len = i2d_X509(x509, nullptr);
++    ASSERT_GT(len, 0);
++    std::vector<uint8_t> der(len);
++    unsigned char* p = der.data();
++    i2d_X509(x509, &p);
++
++    auto result = cert.parseCertificatePEM(der);
++    // Tuple: issuer, subject, notBefore, notAfter, keyUsage
++    EXPECT_EQ(std::get<0>(result).empty(), false); // issuer
++    EXPECT_EQ(std::get<1>(result).empty(), false); // subject
++    EXPECT_GT(std::get<2>(result), 0u);            // notBefore
++    EXPECT_GT(std::get<3>(result), 0u);            // notAfter
++    // keyUsage may be empty, but should be a vector
++    EXPECT_TRUE(typeid(std::get<4>(result)) ==
++                typeid(std::vector<std::string>));
++
++    X509_free(x509);
++    BIO_free(bio);
++}
++
++TEST_F(CertificateDbusTest, GetIssuerNameFromDer)
++{
++    spdm::Certificate cert(asyncCtx, path, pemChain, leafCert);
++
++    // Use DER from PEM for a real certificate
++    BIO* bio = BIO_new_mem_buf(pemChain.data(), pemChain.size());
++    ASSERT_NE(bio, nullptr);
++    X509* x509 = PEM_read_bio_X509(bio, nullptr, nullptr, nullptr);
++    ASSERT_NE(x509, nullptr);
++
++    int len = i2d_X509(x509, nullptr);
++    ASSERT_GT(len, 0);
++    std::vector<uint8_t> der(len);
++    unsigned char* p = der.data();
++    i2d_X509(x509, &p);
++
++    std::string issuer = cert.getIssuerNameFromDer(der.data(), der.size());
++    EXPECT_FALSE(issuer.empty());
++
++    X509_free(x509);
++    BIO_free(bio);
++}
++
++TEST_F(CertificateDbusTest, GetNameOneline)
++{
++    // Parse X509 from DER generated from PEM
++    BIO* bio = BIO_new_mem_buf(pemChain.data(), pemChain.size());
++    ASSERT_NE(bio, nullptr);
++    X509* x509 = PEM_read_bio_X509(bio, nullptr, nullptr, nullptr);
++    ASSERT_NE(x509, nullptr);
++
++    X509_NAME* name = X509_get_issuer_name(x509);
++    ASSERT_NE(name, nullptr);
++
++    std::string oneline = spdm::Certificate::getNameOneline(name);
++    EXPECT_FALSE(oneline.empty());
++
++    X509_free(x509);
++    BIO_free(bio);
++}
++
++TEST_F(CertificateDbusTest, Asn1TimeToEpoch)
++{
++    // Parse X509 from DER generated from PEM
++    BIO* bio = BIO_new_mem_buf(pemChain.data(), pemChain.size());
++    ASSERT_NE(bio, nullptr);
++    X509* x509 = PEM_read_bio_X509(bio, nullptr, nullptr, nullptr);
++    ASSERT_NE(x509, nullptr);
++
++    const ASN1_TIME* notBefore = X509_get0_notBefore(x509);
++    ASSERT_NE(notBefore, nullptr);
++
++    uint64_t epoch = spdm::Certificate::asn1TimeToEpoch(notBefore);
++    EXPECT_GT(epoch, 0u);
++
++    X509_free(x509);
++    BIO_free(bio);
++}
++
++TEST_F(CertificateDbusTest, GetKeyUsageStrings)
++{
++    // Parse X509 from DER generated from PEM
++    BIO* bio = BIO_new_mem_buf(pemChain.data(), pemChain.size());
++    ASSERT_NE(bio, nullptr);
++    X509* x509 = PEM_read_bio_X509(bio, nullptr, nullptr, nullptr);
++    ASSERT_NE(x509, nullptr);
++
++    ASN1_BIT_STRING* usage = (ASN1_BIT_STRING*)X509_get_ext_d2i(
++        x509, NID_key_usage, nullptr, nullptr);
++    // usage may be nullptr if not present, but function should handle it
++    std::vector<std::string> usages =
++        spdm::Certificate::getKeyUsageStrings(usage);
++    // Should be a vector (possibly empty)
++    EXPECT_TRUE(typeid(usages) == typeid(std::vector<std::string>));
++    if (usage)
++        ASN1_BIT_STRING_free(usage);
++
++    X509_free(x509);
++    BIO_free(bio);
++}
++
++} // namespace
+diff --git a/tests/test_component_integrity.cpp b/tests/test_component_integrity.cpp
+index 5254c0d..6065e84 100644
+--- a/tests/test_component_integrity.cpp
++++ b/tests/test_component_integrity.cpp
+@@ -168,8 +168,8 @@ class ComponentIntegrityTest : public ::testing::Test
+         return componentIntegrity->getCertificateDigests();
+     }
+ 
+-    std::tuple<std::string, std::vector<uint8_t>, size_t> getCertificate(
+-        size_t slotId)
++    std::tuple<std::string, std::vector<uint8_t>, std::vector<uint8_t>>
++        getCertificate(size_t slotId)
+     {
+         return componentIntegrity->getCertificate(slotId);
+     }
+@@ -626,10 +626,10 @@ TEST_F(ComponentIntegrityTest, GetCertificateSuccessTest)
+     mockTransport->setAsCurrentMock();
+     std::string pemChain;
+     std::vector<uint8_t> rawBytes;
+-    size_t rawSize = 0;
++    std::vector<uint8_t> leafCert;
+     try
+     {
+-        std::tie(pemChain, rawBytes, rawSize) = getCertificate(0);
++        std::tie(pemChain, rawBytes, leafCert) = getCertificate(0);
+     }
+     catch (const std::exception& ex)
+     {
+@@ -640,7 +640,7 @@ TEST_F(ComponentIntegrityTest, GetCertificateSuccessTest)
+ 
+     // The rawBytes should match the mockCertChain
+     EXPECT_EQ(rawBytes, mockTransport->mockCertChain);
+-    EXPECT_EQ(rawSize, mockTransport->mockCertChain.size());
++    EXPECT_EQ(rawBytes.size(), mockTransport->mockCertChain.size());
+ 
+     // The PEM should contain a base64 encoding of 0x01,0x02,0x03
+     // (which is AQID in base64)
+@@ -660,7 +660,7 @@ TEST_F(ComponentIntegrityTest, GetCertificateMultipleDerCertsTest)
+     mockTransport->mockCertChain = makeMockSpdmCertChain();
+     mockTransport->setAsCurrentMock();
+ 
+-    auto [pemChain, rawBytes, rawSize] = getCertificate(0);
++    auto [pemChain, rawBytes, leafCert] = getCertificate(0);
+ 
+     // Should contain three PEM blocks
+     size_t first = pemChain.find("-----BEGIN CERTIFICATE-----");
+@@ -677,7 +677,7 @@ TEST_F(ComponentIntegrityTest, GetCertificateMultipleDerCertsTest)
+ 
+     // Raw bytes should match
+     EXPECT_EQ(rawBytes, mockTransport->mockCertChain);
+-    EXPECT_EQ(rawSize, mockTransport->mockCertChain.size());
++    EXPECT_EQ(rawBytes.size(), mockTransport->mockCertChain.size());
+ }
+ 
+ // Note: method_call tests are omitted because they require async testing
+-- 
+2.52.1
+

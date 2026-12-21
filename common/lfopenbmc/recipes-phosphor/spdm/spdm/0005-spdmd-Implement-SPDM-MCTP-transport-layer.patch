@@ -1,7 +1,7 @@
-From 2c1b6a85e98498e2ce44c172564e8f0f70541b06 Mon Sep 17 00:00:00 2001
+From 6d6e09cccec02c86fcd8790b769874849451854d Mon Sep 17 00:00:00 2001
 From: Chinmay Shripad Hegde <hosmanechinmay@gmail.com>
 Date: Tue, 6 May 2025 22:54:34 +0530
-Subject: [PATCH 05/14] spdmd: Implement SPDM MCTP transport layer
+Subject: [PATCH] spdmd: Implement SPDM MCTP transport layer
 
 - Add SpdmMctpTransport class for MCTP-based SPDM communication
 - Integrate with libspdm library for SPDM protocol handling

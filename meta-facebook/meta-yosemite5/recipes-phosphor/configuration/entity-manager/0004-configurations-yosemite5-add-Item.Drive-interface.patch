@@ -1,4 +1,4 @@
-From 30e81290c3391bc8a3220acfddba0b286cd0690d Mon Sep 17 00:00:00 2001
+From 017a5c2859c269b2bf7062cbf631c9a5b33efa97 Mon Sep 17 00:00:00 2001
 From: Elton Wang <elton.wang.wiwynn@gmail.com>
 Date: Thu, 1 Oct 2026 05:58:15 +0000
 Subject: [PATCH] configurations: yosemite5: add Item.Drive interface
@@ -9,249 +9,489 @@ can control drive power.
 
 [1] https://gerrit.openbmc.org/c/openbmc/phosphor-state-manager/+/89401
 ---
- .../meta/yv5/yosemite5_rio_grande_ssd.json    | 72 ++++++++++++-------
- 1 file changed, 48 insertions(+), 24 deletions(-)
+ .../meta/yv5/yosemite5_rio_grande_ssd.json    | 144 ++++++++++++------
+ 1 file changed, 96 insertions(+), 48 deletions(-)
 
 diff --git a/configurations/meta/yv5/yosemite5_rio_grande_ssd.json b/configurations/meta/yv5/yosemite5_rio_grande_ssd.json
-index bea0c40..6952d45 100644
+index 2b5357a..074e8c5 100644
 --- a/configurations/meta/yv5/yosemite5_rio_grande_ssd.json
 +++ b/configurations/meta/yv5/yosemite5_rio_grande_ssd.json
-@@ -395,7 +395,8 @@
-         "Probe": [
-             "xyz.openbmc_project.Inventory.Source.DevicePresence({'Name': 'ssd0$'})"
-         ],
--        "Type": "Board"
-+        "Type": "Board",
+@@ -533,7 +533,8 @@
+             "Model": "$PRODUCT_PRODUCT_NAME",
+             "PartNumber": "$PRODUCT_PART_NUMBER",
+             "SerialNumber": "$PRODUCT_SERIAL_NUMBER"
+-        }
++        },
 +        "xyz.openbmc_project.Inventory.Item.Drive": {}
      },
      {
          "Exposes": [
-@@ -439,7 +440,8 @@
-         "Probe": [
-             "xyz.openbmc_project.Inventory.Source.DevicePresence({'Name': 'ssd1$'})"
-         ],
--        "Type": "Board"
-+        "Type": "Board",
+@@ -586,7 +587,8 @@
+             "Model": "$PRODUCT_PRODUCT_NAME",
+             "PartNumber": "$PRODUCT_PART_NUMBER",
+             "SerialNumber": "$PRODUCT_SERIAL_NUMBER"
+-        }
++        },
 +        "xyz.openbmc_project.Inventory.Item.Drive": {}
      },
      {
          "Exposes": [
-@@ -483,7 +485,8 @@
-         "Probe": [
-             "xyz.openbmc_project.Inventory.Source.DevicePresence({'Name': 'ssd2$'})"
-         ],
--        "Type": "Board"
-+        "Type": "Board",
+@@ -639,7 +641,8 @@
+             "Model": "$PRODUCT_PRODUCT_NAME",
+             "PartNumber": "$PRODUCT_PART_NUMBER",
+             "SerialNumber": "$PRODUCT_SERIAL_NUMBER"
+-        }
++        },
 +        "xyz.openbmc_project.Inventory.Item.Drive": {}
      },
      {
          "Exposes": [
-@@ -527,7 +530,8 @@
-         "Probe": [
-             "xyz.openbmc_project.Inventory.Source.DevicePresence({'Name': 'ssd3$'})"
-         ],
--        "Type": "Board"
-+        "Type": "Board",
+@@ -692,7 +695,8 @@
+             "Model": "$PRODUCT_PRODUCT_NAME",
+             "PartNumber": "$PRODUCT_PART_NUMBER",
+             "SerialNumber": "$PRODUCT_SERIAL_NUMBER"
+-        }
++        },
 +        "xyz.openbmc_project.Inventory.Item.Drive": {}
      },
      {
          "Exposes": [
-@@ -571,7 +575,8 @@
-         "Probe": [
-             "xyz.openbmc_project.Inventory.Source.DevicePresence({'Name': 'ssd4$'})"
-         ],
--        "Type": "Board"
-+        "Type": "Board",
+@@ -745,7 +749,8 @@
+             "Model": "$PRODUCT_PRODUCT_NAME",
+             "PartNumber": "$PRODUCT_PART_NUMBER",
+             "SerialNumber": "$PRODUCT_SERIAL_NUMBER"
+-        }
++        },
 +        "xyz.openbmc_project.Inventory.Item.Drive": {}
      },
      {
          "Exposes": [
-@@ -615,7 +620,8 @@
-         "Probe": [
-             "xyz.openbmc_project.Inventory.Source.DevicePresence({'Name': 'ssd5$'})"
-         ],
--        "Type": "Board"
-+        "Type": "Board",
+@@ -798,7 +803,8 @@
+             "Model": "$PRODUCT_PRODUCT_NAME",
+             "PartNumber": "$PRODUCT_PART_NUMBER",
+             "SerialNumber": "$PRODUCT_SERIAL_NUMBER"
+-        }
++        },
 +        "xyz.openbmc_project.Inventory.Item.Drive": {}
      },
      {
          "Exposes": [
-@@ -659,7 +665,8 @@
-         "Probe": [
-             "xyz.openbmc_project.Inventory.Source.DevicePresence({'Name': 'ssd6$'})"
-         ],
--        "Type": "Board"
-+        "Type": "Board",
+@@ -851,7 +857,8 @@
+             "Model": "$PRODUCT_PRODUCT_NAME",
+             "PartNumber": "$PRODUCT_PART_NUMBER",
+             "SerialNumber": "$PRODUCT_SERIAL_NUMBER"
+-        }
++        },
 +        "xyz.openbmc_project.Inventory.Item.Drive": {}
      },
      {
          "Exposes": [
-@@ -703,7 +710,8 @@
-         "Probe": [
-             "xyz.openbmc_project.Inventory.Source.DevicePresence({'Name': 'ssd7$'})"
-         ],
--        "Type": "Board"
-+        "Type": "Board",
+@@ -904,7 +911,8 @@
+             "Model": "$PRODUCT_PRODUCT_NAME",
+             "PartNumber": "$PRODUCT_PART_NUMBER",
+             "SerialNumber": "$PRODUCT_SERIAL_NUMBER"
+-        }
++        },
 +        "xyz.openbmc_project.Inventory.Item.Drive": {}
      },
      {
          "Exposes": [
-@@ -747,7 +755,8 @@
-         "Probe": [
-             "xyz.openbmc_project.Inventory.Source.DevicePresence({'Name': 'ssd8$'})"
-         ],
--        "Type": "Board"
-+        "Type": "Board",
+@@ -957,7 +965,8 @@
+             "Model": "$PRODUCT_PRODUCT_NAME",
+             "PartNumber": "$PRODUCT_PART_NUMBER",
+             "SerialNumber": "$PRODUCT_SERIAL_NUMBER"
+-        }
++        },
 +        "xyz.openbmc_project.Inventory.Item.Drive": {}
      },
      {
          "Exposes": [
-@@ -791,7 +800,8 @@
-         "Probe": [
-             "xyz.openbmc_project.Inventory.Source.DevicePresence({'Name': 'ssd9$'})"
-         ],
--        "Type": "Board"
-+        "Type": "Board",
+@@ -1010,7 +1019,8 @@
+             "Model": "$PRODUCT_PRODUCT_NAME",
+             "PartNumber": "$PRODUCT_PART_NUMBER",
+             "SerialNumber": "$PRODUCT_SERIAL_NUMBER"
+-        }
++        },
 +        "xyz.openbmc_project.Inventory.Item.Drive": {}
      },
      {
          "Exposes": [
-@@ -835,7 +845,8 @@
-         "Probe": [
-             "xyz.openbmc_project.Inventory.Source.DevicePresence({'Name': 'ssd10$'})"
-         ],
--        "Type": "Board"
-+        "Type": "Board",
+@@ -1063,7 +1073,8 @@
+             "Model": "$PRODUCT_PRODUCT_NAME",
+             "PartNumber": "$PRODUCT_PART_NUMBER",
+             "SerialNumber": "$PRODUCT_SERIAL_NUMBER"
+-        }
++        },
 +        "xyz.openbmc_project.Inventory.Item.Drive": {}
      },
      {
          "Exposes": [
-@@ -879,7 +890,8 @@
-         "Probe": [
-             "xyz.openbmc_project.Inventory.Source.DevicePresence({'Name': 'ssd11$'})"
-         ],
--        "Type": "Board"
-+        "Type": "Board",
+@@ -1116,7 +1127,8 @@
+             "Model": "$PRODUCT_PRODUCT_NAME",
+             "PartNumber": "$PRODUCT_PART_NUMBER",
+             "SerialNumber": "$PRODUCT_SERIAL_NUMBER"
+-        }
++        },
 +        "xyz.openbmc_project.Inventory.Item.Drive": {}
      },
      {
          "Exposes": [
-@@ -923,7 +935,8 @@
-         "Probe": [
-             "xyz.openbmc_project.Inventory.Source.DevicePresence({'Name': 'ssd12$'})"
-         ],
--        "Type": "Board"
-+        "Type": "Board",
+@@ -1169,7 +1181,8 @@
+             "Model": "$PRODUCT_PRODUCT_NAME",
+             "PartNumber": "$PRODUCT_PART_NUMBER",
+             "SerialNumber": "$PRODUCT_SERIAL_NUMBER"
+-        }
++        },
 +        "xyz.openbmc_project.Inventory.Item.Drive": {}
      },
      {
          "Exposes": [
-@@ -967,7 +980,8 @@
-         "Probe": [
-             "xyz.openbmc_project.Inventory.Source.DevicePresence({'Name': 'ssd13$'})"
-         ],
--        "Type": "Board"
-+        "Type": "Board",
+@@ -1222,7 +1235,8 @@
+             "Model": "$PRODUCT_PRODUCT_NAME",
+             "PartNumber": "$PRODUCT_PART_NUMBER",
+             "SerialNumber": "$PRODUCT_SERIAL_NUMBER"
+-        }
++        },
 +        "xyz.openbmc_project.Inventory.Item.Drive": {}
      },
      {
          "Exposes": [
-@@ -1011,7 +1025,8 @@
-         "Probe": [
-             "xyz.openbmc_project.Inventory.Source.DevicePresence({'Name': 'ssd14$'})"
-         ],
--        "Type": "Board"
-+        "Type": "Board",
+@@ -1275,7 +1289,8 @@
+             "Model": "$PRODUCT_PRODUCT_NAME",
+             "PartNumber": "$PRODUCT_PART_NUMBER",
+             "SerialNumber": "$PRODUCT_SERIAL_NUMBER"
+-        }
++        },
 +        "xyz.openbmc_project.Inventory.Item.Drive": {}
      },
      {
          "Exposes": [
-@@ -1055,7 +1070,8 @@
-         "Probe": [
-             "xyz.openbmc_project.Inventory.Source.DevicePresence({'Name': 'ssd15$'})"
-         ],
--        "Type": "Board"
-+        "Type": "Board",
+@@ -1328,7 +1343,8 @@
+             "Model": "$PRODUCT_PRODUCT_NAME",
+             "PartNumber": "$PRODUCT_PART_NUMBER",
+             "SerialNumber": "$PRODUCT_SERIAL_NUMBER"
+-        }
++        },
 +        "xyz.openbmc_project.Inventory.Item.Drive": {}
      },
      {
          "Exposes": [
-@@ -1099,7 +1115,8 @@
-         "Probe": [
-             "xyz.openbmc_project.Inventory.Source.DevicePresence({'Name': 'ssd16$'})"
-         ],
--        "Type": "Board"
-+        "Type": "Board",
+@@ -1381,7 +1397,8 @@
+             "Model": "$PRODUCT_PRODUCT_NAME",
+             "PartNumber": "$PRODUCT_PART_NUMBER",
+             "SerialNumber": "$PRODUCT_SERIAL_NUMBER"
+-        }
++        },
 +        "xyz.openbmc_project.Inventory.Item.Drive": {}
      },
      {
          "Exposes": [
-@@ -1143,7 +1160,8 @@
-         "Probe": [
-             "xyz.openbmc_project.Inventory.Source.DevicePresence({'Name': 'ssd17$'})"
-         ],
--        "Type": "Board"
-+        "Type": "Board",
+@@ -1434,7 +1451,8 @@
+             "Model": "$PRODUCT_PRODUCT_NAME",
+             "PartNumber": "$PRODUCT_PART_NUMBER",
+             "SerialNumber": "$PRODUCT_SERIAL_NUMBER"
+-        }
++        },
 +        "xyz.openbmc_project.Inventory.Item.Drive": {}
      },
      {
          "Exposes": [
-@@ -1187,7 +1205,8 @@
-         "Probe": [
-             "xyz.openbmc_project.Inventory.Source.DevicePresence({'Name': 'ssd18$'})"
-         ],
--        "Type": "Board"
-+        "Type": "Board",
+@@ -1487,7 +1505,8 @@
+             "Model": "$PRODUCT_PRODUCT_NAME",
+             "PartNumber": "$PRODUCT_PART_NUMBER",
+             "SerialNumber": "$PRODUCT_SERIAL_NUMBER"
+-        }
++        },
 +        "xyz.openbmc_project.Inventory.Item.Drive": {}
      },
      {
          "Exposes": [
-@@ -1231,7 +1250,8 @@
-         "Probe": [
-             "xyz.openbmc_project.Inventory.Source.DevicePresence({'Name': 'ssd19$'})"
-         ],
--        "Type": "Board"
-+        "Type": "Board",
+@@ -1540,7 +1559,8 @@
+             "Model": "$PRODUCT_PRODUCT_NAME",
+             "PartNumber": "$PRODUCT_PART_NUMBER",
+             "SerialNumber": "$PRODUCT_SERIAL_NUMBER"
+-        }
++        },
 +        "xyz.openbmc_project.Inventory.Item.Drive": {}
      },
      {
          "Exposes": [
-@@ -1275,7 +1295,8 @@
-         "Probe": [
-             "xyz.openbmc_project.Inventory.Source.DevicePresence({'Name': 'ssd20$'})"
-         ],
--        "Type": "Board"
-+        "Type": "Board",
+@@ -1593,7 +1613,8 @@
+             "Model": "$PRODUCT_PRODUCT_NAME",
+             "PartNumber": "$PRODUCT_PART_NUMBER",
+             "SerialNumber": "$PRODUCT_SERIAL_NUMBER"
+-        }
++        },
 +        "xyz.openbmc_project.Inventory.Item.Drive": {}
      },
      {
          "Exposes": [
-@@ -1319,7 +1340,8 @@
-         "Probe": [
-             "xyz.openbmc_project.Inventory.Source.DevicePresence({'Name': 'ssd21$'})"
-         ],
--        "Type": "Board"
-+        "Type": "Board",
+@@ -1646,7 +1667,8 @@
+             "Model": "$PRODUCT_PRODUCT_NAME",
+             "PartNumber": "$PRODUCT_PART_NUMBER",
+             "SerialNumber": "$PRODUCT_SERIAL_NUMBER"
+-        }
++        },
 +        "xyz.openbmc_project.Inventory.Item.Drive": {}
      },
      {
          "Exposes": [
-@@ -1363,7 +1385,8 @@
-         "Probe": [
-             "xyz.openbmc_project.Inventory.Source.DevicePresence({'Name': 'ssd22$'})"
-         ],
--        "Type": "Board"
-+        "Type": "Board",
+@@ -1699,7 +1721,8 @@
+             "Model": "$PRODUCT_PRODUCT_NAME",
+             "PartNumber": "$PRODUCT_PART_NUMBER",
+             "SerialNumber": "$PRODUCT_SERIAL_NUMBER"
+-        }
++        },
 +        "xyz.openbmc_project.Inventory.Item.Drive": {}
      },
      {
          "Exposes": [
-@@ -1407,6 +1430,7 @@
-         "Probe": [
-             "xyz.openbmc_project.Inventory.Source.DevicePresence({'Name': 'ssd23$'})"
-         ],
--        "Type": "Board"
-+        "Type": "Board",
+@@ -1752,7 +1775,8 @@
+             "Model": "$PRODUCT_PRODUCT_NAME",
+             "PartNumber": "$PRODUCT_PART_NUMBER",
+             "SerialNumber": "$PRODUCT_SERIAL_NUMBER"
+-        }
++        },
++        "xyz.openbmc_project.Inventory.Item.Drive": {}
+     },
+     {
+         "Exposes": [
+@@ -1799,7 +1823,8 @@
+             "Model": "NOT_SUPPORTED",
+             "PartNumber": "NOT_SUPPORTED",
+             "SerialNumber": "NOT_SUPPORTED"
+-        }
++        },
++        "xyz.openbmc_project.Inventory.Item.Drive": {}
+     },
+     {
+         "Exposes": [
+@@ -1846,7 +1871,8 @@
+             "Model": "NOT_SUPPORTED",
+             "PartNumber": "NOT_SUPPORTED",
+             "SerialNumber": "NOT_SUPPORTED"
+-        }
++        },
++        "xyz.openbmc_project.Inventory.Item.Drive": {}
+     },
+     {
+         "Exposes": [
+@@ -1893,7 +1919,8 @@
+             "Model": "NOT_SUPPORTED",
+             "PartNumber": "NOT_SUPPORTED",
+             "SerialNumber": "NOT_SUPPORTED"
+-        }
++        },
++        "xyz.openbmc_project.Inventory.Item.Drive": {}
+     },
+     {
+         "Exposes": [
+@@ -1940,7 +1967,8 @@
+             "Model": "NOT_SUPPORTED",
+             "PartNumber": "NOT_SUPPORTED",
+             "SerialNumber": "NOT_SUPPORTED"
+-        }
++        },
++        "xyz.openbmc_project.Inventory.Item.Drive": {}
+     },
+     {
+         "Exposes": [
+@@ -1987,7 +2015,8 @@
+             "Model": "NOT_SUPPORTED",
+             "PartNumber": "NOT_SUPPORTED",
+             "SerialNumber": "NOT_SUPPORTED"
+-        }
++        },
++        "xyz.openbmc_project.Inventory.Item.Drive": {}
+     },
+     {
+         "Exposes": [
+@@ -2034,7 +2063,8 @@
+             "Model": "NOT_SUPPORTED",
+             "PartNumber": "NOT_SUPPORTED",
+             "SerialNumber": "NOT_SUPPORTED"
+-        }
++        },
++        "xyz.openbmc_project.Inventory.Item.Drive": {}
+     },
+     {
+         "Exposes": [
+@@ -2081,7 +2111,8 @@
+             "Model": "NOT_SUPPORTED",
+             "PartNumber": "NOT_SUPPORTED",
+             "SerialNumber": "NOT_SUPPORTED"
+-        }
++        },
++        "xyz.openbmc_project.Inventory.Item.Drive": {}
+     },
+     {
+         "Exposes": [
+@@ -2128,7 +2159,8 @@
+             "Model": "NOT_SUPPORTED",
+             "PartNumber": "NOT_SUPPORTED",
+             "SerialNumber": "NOT_SUPPORTED"
+-        }
++        },
++        "xyz.openbmc_project.Inventory.Item.Drive": {}
+     },
+     {
+         "Exposes": [
+@@ -2175,7 +2207,8 @@
+             "Model": "NOT_SUPPORTED",
+             "PartNumber": "NOT_SUPPORTED",
+             "SerialNumber": "NOT_SUPPORTED"
+-        }
++        },
++        "xyz.openbmc_project.Inventory.Item.Drive": {}
+     },
+     {
+         "Exposes": [
+@@ -2222,7 +2255,8 @@
+             "Model": "NOT_SUPPORTED",
+             "PartNumber": "NOT_SUPPORTED",
+             "SerialNumber": "NOT_SUPPORTED"
+-        }
++        },
++        "xyz.openbmc_project.Inventory.Item.Drive": {}
+     },
+     {
+         "Exposes": [
+@@ -2269,7 +2303,8 @@
+             "Model": "NOT_SUPPORTED",
+             "PartNumber": "NOT_SUPPORTED",
+             "SerialNumber": "NOT_SUPPORTED"
+-        }
++        },
++        "xyz.openbmc_project.Inventory.Item.Drive": {}
+     },
+     {
+         "Exposes": [
+@@ -2316,7 +2351,8 @@
+             "Model": "NOT_SUPPORTED",
+             "PartNumber": "NOT_SUPPORTED",
+             "SerialNumber": "NOT_SUPPORTED"
+-        }
++        },
++        "xyz.openbmc_project.Inventory.Item.Drive": {}
+     },
+     {
+         "Exposes": [
+@@ -2363,7 +2399,8 @@
+             "Model": "NOT_SUPPORTED",
+             "PartNumber": "NOT_SUPPORTED",
+             "SerialNumber": "NOT_SUPPORTED"
+-        }
++        },
++        "xyz.openbmc_project.Inventory.Item.Drive": {}
+     },
+     {
+         "Exposes": [
+@@ -2410,7 +2447,8 @@
+             "Model": "NOT_SUPPORTED",
+             "PartNumber": "NOT_SUPPORTED",
+             "SerialNumber": "NOT_SUPPORTED"
+-        }
++        },
++        "xyz.openbmc_project.Inventory.Item.Drive": {}
+     },
+     {
+         "Exposes": [
+@@ -2457,7 +2495,8 @@
+             "Model": "NOT_SUPPORTED",
+             "PartNumber": "NOT_SUPPORTED",
+             "SerialNumber": "NOT_SUPPORTED"
+-        }
++        },
++        "xyz.openbmc_project.Inventory.Item.Drive": {}
+     },
+     {
+         "Exposes": [
+@@ -2504,7 +2543,8 @@
+             "Model": "NOT_SUPPORTED",
+             "PartNumber": "NOT_SUPPORTED",
+             "SerialNumber": "NOT_SUPPORTED"
+-        }
++        },
++        "xyz.openbmc_project.Inventory.Item.Drive": {}
+     },
+     {
+         "Exposes": [
+@@ -2551,7 +2591,8 @@
+             "Model": "NOT_SUPPORTED",
+             "PartNumber": "NOT_SUPPORTED",
+             "SerialNumber": "NOT_SUPPORTED"
+-        }
++        },
++        "xyz.openbmc_project.Inventory.Item.Drive": {}
+     },
+     {
+         "Exposes": [
+@@ -2598,7 +2639,8 @@
+             "Model": "NOT_SUPPORTED",
+             "PartNumber": "NOT_SUPPORTED",
+             "SerialNumber": "NOT_SUPPORTED"
+-        }
++        },
++        "xyz.openbmc_project.Inventory.Item.Drive": {}
+     },
+     {
+         "Exposes": [
+@@ -2645,7 +2687,8 @@
+             "Model": "NOT_SUPPORTED",
+             "PartNumber": "NOT_SUPPORTED",
+             "SerialNumber": "NOT_SUPPORTED"
+-        }
++        },
++        "xyz.openbmc_project.Inventory.Item.Drive": {}
+     },
+     {
+         "Exposes": [
+@@ -2692,7 +2735,8 @@
+             "Model": "NOT_SUPPORTED",
+             "PartNumber": "NOT_SUPPORTED",
+             "SerialNumber": "NOT_SUPPORTED"
+-        }
++        },
++        "xyz.openbmc_project.Inventory.Item.Drive": {}
+     },
+     {
+         "Exposes": [
+@@ -2739,7 +2783,8 @@
+             "Model": "NOT_SUPPORTED",
+             "PartNumber": "NOT_SUPPORTED",
+             "SerialNumber": "NOT_SUPPORTED"
+-        }
++        },
++        "xyz.openbmc_project.Inventory.Item.Drive": {}
+     },
+     {
+         "Exposes": [
+@@ -2786,7 +2831,8 @@
+             "Model": "NOT_SUPPORTED",
+             "PartNumber": "NOT_SUPPORTED",
+             "SerialNumber": "NOT_SUPPORTED"
+-        }
++        },
++        "xyz.openbmc_project.Inventory.Item.Drive": {}
+     },
+     {
+         "Exposes": [
+@@ -2833,7 +2879,8 @@
+             "Model": "NOT_SUPPORTED",
+             "PartNumber": "NOT_SUPPORTED",
+             "SerialNumber": "NOT_SUPPORTED"
+-        }
++        },
++        "xyz.openbmc_project.Inventory.Item.Drive": {}
+     },
+     {
+         "Exposes": [
+@@ -2880,6 +2927,7 @@
+             "Model": "NOT_SUPPORTED",
+             "PartNumber": "NOT_SUPPORTED",
+             "SerialNumber": "NOT_SUPPORTED"
+-        }
++        },
 +        "xyz.openbmc_project.Inventory.Item.Drive": {}
      }
  ]

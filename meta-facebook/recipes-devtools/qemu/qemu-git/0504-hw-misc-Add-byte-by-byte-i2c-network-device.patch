@@ -1,4 +1,4 @@
-From 47a26d6cb5ffee98ddb2d3d9c682adfff8f7038c Mon Sep 17 00:00:00 2001
+From 01689759b97e2682d4ad1b2d176eaf3f4d63dd15 Mon Sep 17 00:00:00 2001
 From: Peter Delevoryas <peter@pjd.dev>
 Date: Thu, 5 Jan 2023 01:13:45 -0800
 Subject: [PATCH] hw/misc: Add byte-by-byte i2c network device
@@ -544,10 +544,10 @@ index 0000000000..aaf8c85427
 +    return ret;
 +}
 diff --git a/tests/qtest/meson.build b/tests/qtest/meson.build
-index 7994696086..02690f23f8 100644
+index 7a96b49cd5..63aac70a8b 100644
 --- a/tests/qtest/meson.build
 +++ b/tests/qtest/meson.build
-@@ -235,6 +235,7 @@ qtests_npcm8xx = \
+@@ -236,6 +236,7 @@ qtests_npcm8xx = \
  qtests_aspeed = \
    ['aspeed-acry-test',
     'aspeed_gpio-test',
@@ -556,5 +556,5 @@ index 7994696086..02690f23f8 100644
     'aspeed-sbc-test',
     'aspeed_scu-test',
 -- 
-2.53.0-Meta
+2.53.1-Meta
 

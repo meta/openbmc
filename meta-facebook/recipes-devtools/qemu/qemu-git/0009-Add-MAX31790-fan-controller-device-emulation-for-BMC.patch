@@ -1,4 +1,4 @@
-From deea29c182c43de601c2fa86b9cdf1bfa5c83f56 Mon Sep 17 00:00:00 2001
+From b8543b931b2cf92f79629c2ad768bd0bfade72d6 Mon Sep 17 00:00:00 2001
 From: James Athappilly <jamesatha@meta.com>
 Date: Fri, 26 Jun 2026 14:40:22 -0700
 Subject: [PATCH] Add MAX31790 fan controller device emulation for BMC
@@ -16,10 +16,10 @@ management in servers.
  create mode 100644 hw/sensor/max31790.c
 
 diff --git a/hw/arm/Kconfig b/hw/arm/Kconfig
-index e9f796f718..f5e707ff5b 100644
+index 852e33fbcc..92d82a1509 100644
 --- a/hw/arm/Kconfig
 +++ b/hw/arm/Kconfig
-@@ -562,6 +562,7 @@ config ASPEED_SOC
+@@ -570,6 +570,7 @@ config ASPEED_SOC
      select LED
      select PMBUS
      select MAX31785
@@ -492,5 +492,5 @@ index fe36c9ef91..1945aa4edb 100644
  system_ss.add(when: 'CONFIG_ISL_PMBUS_VR', if_true: files('isl_pmbus_vr.c'))
  system_ss.add(when: 'CONFIG_MAX31785', if_true: files('max31785.c'))
 -- 
-2.53.0-Meta
+2.53.1-Meta
 

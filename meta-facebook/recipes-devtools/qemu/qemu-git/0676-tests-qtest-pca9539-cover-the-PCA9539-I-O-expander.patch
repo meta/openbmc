@@ -1,4 +1,4 @@
-From c5cb7c8002018ffaa469bb996e23a3cde20a658a Mon Sep 17 00:00:00 2001
+From a615cb0b7e69b1bb92a0c84e7918587616b2d107 Mon Sep 17 00:00:00 2001
 From: Emmanuel Blot <emmanuel.blot@free.fr>
 Date: Thu, 6 Aug 2026 17:24:49 +0200
 Subject: [PATCH] tests/qtest: pca9539: cover the PCA9539 I/O expander
@@ -23,10 +23,10 @@ Signed-off-by: Emmanuel Blot <emmanuel.blot@free.fr>
  create mode 100644 tests/qtest/pca9539-test.c
 
 diff --git a/tests/qtest/meson.build b/tests/qtest/meson.build
-index 7207b14b58..93e3360d90 100644
+index 01ca82c415..764f03a6d2 100644
 --- a/tests/qtest/meson.build
 +++ b/tests/qtest/meson.build
-@@ -358,6 +358,7 @@ qos_test_ss.add(
+@@ -361,6 +361,7 @@ qos_test_ss.add(
    'pca9552-test.c',
    'pca9554-test.c',
    'pca9555-test.c',

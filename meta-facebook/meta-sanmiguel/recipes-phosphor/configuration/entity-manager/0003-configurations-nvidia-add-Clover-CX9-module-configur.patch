@@ -1,4 +1,4 @@
-From 659957793c6efecfd73fa74885e9b178edfd324c Mon Sep 17 00:00:00 2001
+From 107d619a2060eda6b4cad72700fe9d161082de8e Mon Sep 17 00:00:00 2001
 From: Potin Lai <potin.lai@quantatw.com>
 Date: Thu, 5 Mar 2026 19:07:57 +0800
 Subject: [PATCH] configurations: nvidia: add Clover CX9 module configuration
@@ -27,10 +27,10 @@ Signed-off-by: Potin Lai <potin.lai@quantatw.com>
  create mode 100644 configurations/nvidia/clover_cx9.json
 
 diff --git a/configurations/meson.build b/configurations/meson.build
-index a0843a4..80ff767 100644
+index 82bd4d8..cd4effc 100644
 --- a/configurations/meson.build
 +++ b/configurations/meson.build
-@@ -376,6 +376,7 @@ configs = [
+@@ -377,6 +377,7 @@ configs = [
      'nvidia/bluefield4_b4240v.json',
      'nvidia/bmc_p3809.json',
      'nvidia/cable_cartridge.json',

@@ -1,7 +1,7 @@
-From 15dc238fca6267cab6067c02ea901b824a00aed5 Mon Sep 17 00:00:00 2001
+From 99e9cf98d0685c87644fd29377c722c27e9e707d Mon Sep 17 00:00:00 2001
 From: Chinmay Shripad Hegde <hosmanechinmay@gmail.com>
 Date: Fri, 22 Aug 2025 23:31:57 +0530
-Subject: [PATCH 09/14] spdmd: Add support for certificate D-Bus object
+Subject: [PATCH] spdmd: Add support for certificate D-Bus object
 
 - Create certificate D-Bus object and update properties
 - Changes to read leaf certificate from pem certificate chain
@@ -753,5 +753,5 @@ index 5254c0d..6065e84 100644
  
  // Note: method_call tests are omitted because they require async testing
 -- 
-2.52.1
+2.53.1-Meta
 

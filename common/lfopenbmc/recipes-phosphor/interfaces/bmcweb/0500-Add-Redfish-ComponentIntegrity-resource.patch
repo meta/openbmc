@@ -1,4 +1,4 @@
-From 5726553e2ee699937f2a88f7f5cfe2d198aa5405 Mon Sep 17 00:00:00 2001
+From 9e13a92812cf853c7d09cfb4220df6b3ac0ccabb Mon Sep 17 00:00:00 2001
 From: Gary Beihl <garybeihl@microsoft.com>
 Date: Tue, 31 Mar 2026 16:54:06 -0400
 Subject: [PATCH] Add Redfish ComponentIntegrity resource
@@ -54,7 +54,7 @@ Change-Id: Ic72221a400177164c03b739b3408b3f43cce6fe4
  create mode 100644 test/redfish-core/lib/component_integrity_test.cpp
 
 diff --git a/docs/Redfish.md b/docs/Redfish.md
-index 1d88ab9..59f3aa9 100644
+index 1d88ab92..59f3aa9d 100644
 --- a/docs/Redfish.md
 +++ b/docs/Redfish.md
 @@ -34,6 +34,7 @@ Fields common to all schemas
@@ -94,7 +94,7 @@ index 1d88ab9..59f3aa9 100644
  #### EventService
 diff --git a/redfish-core/lib/component_integrity.hpp b/redfish-core/lib/component_integrity.hpp
 new file mode 100644
-index 0000000..2b4d665
+index 00000000..2b4d6659
 --- /dev/null
 +++ b/redfish-core/lib/component_integrity.hpp
 @@ -0,0 +1,765 @@
@@ -864,7 +864,7 @@ index 0000000..2b4d665
 +
 +} // namespace redfish
 diff --git a/redfish-core/lib/service_root.hpp b/redfish-core/lib/service_root.hpp
-index 6193215..78e509a 100644
+index 61932151..78e509a4 100644
 --- a/redfish-core/lib/service_root.hpp
 +++ b/redfish-core/lib/service_root.hpp
 @@ -84,6 +84,8 @@ inline void handleServiceRootGetImpl(
@@ -877,7 +877,7 @@ index 6193215..78e509a 100644
      asyncResp->res.jsonValue["Links"]["ManagerProvidingService"]["@odata.id"] =
          boost::urls::format("/redfish/v1/Managers/{}",
 diff --git a/redfish-core/src/redfish.cpp b/redfish-core/src/redfish.cpp
-index e59c2f5..a67cbf1 100644
+index e59c2f56..a67cbf1f 100644
 --- a/redfish-core/src/redfish.cpp
 +++ b/redfish-core/src/redfish.cpp
 @@ -12,6 +12,7 @@
@@ -898,7 +898,7 @@ index e59c2f5..a67cbf1 100644
      requestRoutesFabricSwitchPort(app);
  
 diff --git a/test/meson.build b/test/meson.build
-index 44b01a3..3f7a5cc 100644
+index f2417c80..234dbdf5 100644
 --- a/test/meson.build
 +++ b/test/meson.build
 @@ -62,6 +62,7 @@ srcfiles_unittest = files(
@@ -911,7 +911,7 @@ index 44b01a3..3f7a5cc 100644
      'redfish-core/lib/fan_test.cpp',
 diff --git a/test/redfish-core/lib/component_integrity_test.cpp b/test/redfish-core/lib/component_integrity_test.cpp
 new file mode 100644
-index 0000000..14d31d1
+index 00000000..14d31d1e
 --- /dev/null
 +++ b/test/redfish-core/lib/component_integrity_test.cpp
 @@ -0,0 +1,762 @@
@@ -1678,7 +1678,7 @@ index 0000000..14d31d1
 +} // namespace
 +} // namespace redfish
 diff --git a/test/redfish-core/lib/service_root_test.cpp b/test/redfish-core/lib/service_root_test.cpp
-index 20d0c13..715ebef 100644
+index 20d0c13f..715ebef1 100644
 --- a/test/redfish-core/lib/service_root_test.cpp
 +++ b/test/redfish-core/lib/service_root_test.cpp
 @@ -39,6 +39,10 @@ void assertServiceRootGet(crow::Response& res)

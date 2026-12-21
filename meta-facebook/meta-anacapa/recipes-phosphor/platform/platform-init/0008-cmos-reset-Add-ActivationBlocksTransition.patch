@@ -1,4 +1,4 @@
-From 9669e355dc867c0f003b55180aecf5d64332ccd7 Mon Sep 17 00:00:00 2001
+From d9e6ee6e4858cc3a28395f6b59225c0c3a2dad4d Mon Sep 17 00:00:00 2001
 From: Oliver Brewka <oliver.brewka@9elements.com>
 Date: Tue, 17 Mar 2026 18:16:09 +0100
 Subject: [PATCH] cmos-reset: Add ActivationBlocksTransition
@@ -50,7 +50,7 @@ index 8050ff9..af8eccc 100644
  
      if (restorePowerState)
 diff --git a/cmos-reset/cmos_reset.hpp b/cmos-reset/cmos_reset.hpp
-index 23afc3b..b21c7e7 100644
+index 4457e11..9dfcc96 100644
 --- a/cmos-reset/cmos_reset.hpp
 +++ b/cmos-reset/cmos_reset.hpp
 @@ -4,6 +4,7 @@
@@ -59,8 +59,8 @@ index 23afc3b..b21c7e7 100644
  #include <xyz/openbmc_project/Common/FactoryReset/event.hpp>
 +#include <xyz/openbmc_project/Software/ActivationBlocksTransition/aserver.hpp>
  
- namespace cmos
- {
+ #include <functional>
+ 
 -- 
 2.53.1-Meta
 

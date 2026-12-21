@@ -1,7 +1,7 @@
-From b9b41a028c455192ad584e77396917a314dc7eac Mon Sep 17 00:00:00 2001
+From ca979660bd8b9e4be49e75122b107a449dbc0fdd Mon Sep 17 00:00:00 2001
 From: Chinmay Shripad Hegde <hosmanechinmay@gmail.com>
 Date: Thu, 21 Aug 2025 22:00:41 +0530
-Subject: [PATCH 08/14] spdmd: Implement Certificate
+Subject: [PATCH] spdmd: Implement Certificate
 
 - Add method to retrieve the certificate chain for a given slot
 - Integrate the changes in GetSignedMeasurement D-Bus call

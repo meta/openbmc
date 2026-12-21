@@ -1,7 +1,7 @@
-From 9e2164318a84eefa25e7cae075d0f2e6b50bbaeb Mon Sep 17 00:00:00 2001
+From 0df0ad37ca2f113a73f48db0a97f1dbdc0c037ea Mon Sep 17 00:00:00 2001
 From: Rupa Sri Lekha Kandula <rupa.sri.lekha.kandula@intel.com>
 Date: Thu, 3 Sep 2026 14:07:32 +0530
-Subject: [PATCH 11/14] spdm: Fix version response for getSignedMeasurements
+Subject: [PATCH] spdm: Fix version response for getSignedMeasurements
 MIME-Version: 1.0
 Content-Type: text/plain; charset=UTF-8
 Content-Transfer-Encoding: 8bit

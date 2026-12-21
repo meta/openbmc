@@ -1,4 +1,4 @@
-From 28aded526b15a53c7271a00f9f0c1ce1d395daca Mon Sep 17 00:00:00 2001
+From 8cd2ff41d2569d8e0230898b17dbce8fd07a3266 Mon Sep 17 00:00:00 2001
 From: Emmanuel Blot <emmanuel.blot@free.fr>
 Date: Thu, 6 Aug 2026 18:18:58 +0200
 Subject: [PATCH] hw/arm: yosemite5: add Facebook Yosemite 5 BMC machine
@@ -29,7 +29,7 @@ Signed-off-by: Emmanuel Blot <emmanuel.blot@free.fr>
  create mode 100644 hw/arm/aspeed_ast2600_yosemite5.c
 
 diff --git a/docs/system/arm/aspeed.rst b/docs/system/arm/aspeed.rst
-index f50b57513d..e8f0240717 100644
+index 1d9d097e9d..61aeccad52 100644
 --- a/docs/system/arm/aspeed.rst
 +++ b/docs/system/arm/aspeed.rst
 @@ -39,6 +39,7 @@ AST2600 SoC based machines :
@@ -263,10 +263,10 @@ index 0000000000..dd9bcdc9a6
 +
 +DEFINE_TYPES(aspeed_ast2600_yosemite5_types)
 diff --git a/hw/arm/meson.build b/hw/arm/meson.build
-index 3c766f70e6..8893b06bd3 100644
+index 5c89daa81c..c6f312f729 100644
 --- a/hw/arm/meson.build
 +++ b/hw/arm/meson.build
-@@ -68,6 +68,7 @@ arm_common_ss.add(when: 'CONFIG_ASPEED_SOC', if_true: files(
+@@ -69,6 +69,7 @@ arm_common_ss.add(when: 'CONFIG_ASPEED_SOC', if_true: files(
    'aspeed_ast2600_rainier.c',
    'aspeed_ast2600_santabarbara.c',
    'aspeed_ast2600_sanmiguel.c',

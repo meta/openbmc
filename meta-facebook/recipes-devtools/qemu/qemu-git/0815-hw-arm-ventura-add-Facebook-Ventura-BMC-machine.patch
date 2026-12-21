@@ -1,4 +1,4 @@
-From 680971c972acb4e82e322e8e4d160341ef4eccc5 Mon Sep 17 00:00:00 2001
+From 30ebdc8c2da89ffeac32c1aba3da1c985b68233b Mon Sep 17 00:00:00 2001
 From: Emmanuel Blot <emmanuel.blot@free.fr>
 Date: Fri, 7 Aug 2026 17:43:53 +0200
 Subject: [PATCH] hw/arm: ventura: add Facebook Ventura BMC machine
@@ -30,7 +30,7 @@ Signed-off-by: Emmanuel Blot <emmanuel.blot@free.fr>
  create mode 100644 hw/arm/aspeed_ast2600_ventura.c
 
 diff --git a/docs/system/arm/aspeed.rst b/docs/system/arm/aspeed.rst
-index b011ceca0d..c95a95b8b2 100644
+index f2bc473045..b635eebba2 100644
 --- a/docs/system/arm/aspeed.rst
 +++ b/docs/system/arm/aspeed.rst
 @@ -40,6 +40,7 @@ AST2600 SoC based machines :
@@ -209,10 +209,10 @@ index 0000000000..8013a9f992
 +
 +DEFINE_TYPES(aspeed_ast2600_ventura_types)
 diff --git a/hw/arm/meson.build b/hw/arm/meson.build
-index 79f366127a..388538566e 100644
+index f69f5bd372..2076bcef07 100644
 --- a/hw/arm/meson.build
 +++ b/hw/arm/meson.build
-@@ -69,6 +69,7 @@ arm_common_ss.add(when: 'CONFIG_ASPEED_SOC', if_true: files(
+@@ -70,6 +70,7 @@ arm_common_ss.add(when: 'CONFIG_ASPEED_SOC', if_true: files(
    'aspeed_ast2600_rainier.c',
    'aspeed_ast2600_santabarbara.c',
    'aspeed_ast2600_sanmiguel.c',
@@ -221,5 +221,5 @@ index 79f366127a..388538566e 100644
    'aspeed_ast10x0.c',
    'aspeed_ast10x0_evb.c',
 -- 
-2.53.0-Meta
+2.53.1-Meta
 

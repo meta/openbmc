@@ -1,7 +1,7 @@
-From aa8c9e4712b33519b592ca0bdf8f9901ecd557c2 Mon Sep 17 00:00:00 2001
+From 7db17c40a91f3d0f0f658bdd1002dbbb4a94e07a Mon Sep 17 00:00:00 2001
 From: Chinmay Shripad Hegde <hosmanechinmay@gmail.com>
 Date: Tue, 6 May 2025 20:59:55 +0530
-Subject: [PATCH 03/14] spdmd: Add SpdmTransport class for common functions
+Subject: [PATCH] spdmd: Add SpdmTransport class for common functions
 
 - Implement base SpdmTransport class with common
   SPDM functionality

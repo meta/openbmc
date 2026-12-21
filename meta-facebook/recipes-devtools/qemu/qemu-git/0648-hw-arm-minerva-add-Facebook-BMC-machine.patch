@@ -1,4 +1,4 @@
-From 9c15235f962ca9e88706d498d756a8b7091a3e81 Mon Sep 17 00:00:00 2001
+From 8a77a3f6b3de288cc0fa6e54fc192821c78271eb Mon Sep 17 00:00:00 2001
 From: Emmanuel Blot <emmanuel.blot@free.fr>
 Date: Mon, 20 Jul 2026 10:43:47 +0200
 Subject: [PATCH] hw/arm: minerva: add Facebook BMC machine
@@ -25,7 +25,7 @@ Signed-off-by: Emmanuel Blot <emmanuel.blot@free.fr>
  create mode 100644 hw/arm/aspeed_ast2600_minerva.c
 
 diff --git a/docs/system/arm/aspeed.rst b/docs/system/arm/aspeed.rst
-index 2e23123cc6..c915a430af 100644
+index 093bf7c163..76dc1d0ea8 100644
 --- a/docs/system/arm/aspeed.rst
 +++ b/docs/system/arm/aspeed.rst
 @@ -36,6 +36,7 @@ AST2600 SoC based machines :
@@ -223,10 +223,10 @@ index 0000000000..93abc64770
 +
 +DEFINE_TYPES(aspeed_ast2600_minerva_types)
 diff --git a/hw/arm/meson.build b/hw/arm/meson.build
-index 06334bcff5..bf4685ada3 100644
+index 1f13b6d159..76438f6ca9 100644
 --- a/hw/arm/meson.build
 +++ b/hw/arm/meson.build
-@@ -63,6 +63,7 @@ arm_common_ss.add(when: 'CONFIG_ASPEED_SOC', if_true: files(
+@@ -64,6 +64,7 @@ arm_common_ss.add(when: 'CONFIG_ASPEED_SOC', if_true: files(
    'aspeed_ast2600_fby35.c',
    'aspeed_ast2600_fuji.c',
    'aspeed_ast2600_gb200nvl.c',
@@ -235,5 +235,5 @@ index 06334bcff5..bf4685ada3 100644
    'aspeed_ast2600_sanmiguel.c',
    'aspeed_ast10x0.c',
 -- 
-2.53.0-Meta
+2.53.1-Meta
 

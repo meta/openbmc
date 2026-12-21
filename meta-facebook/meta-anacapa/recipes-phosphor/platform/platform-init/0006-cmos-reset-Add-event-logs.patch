@@ -1,4 +1,4 @@
-From 965a0f9d38d333113d3beb3820da585e1051d890 Mon Sep 17 00:00:00 2001
+From f5101ca7b08b0f6a78b01f4335f29d0a62e47eeb Mon Sep 17 00:00:00 2001
 From: Oliver Brewka <oliver.brewka@9elements.com>
 Date: Sun, 5 Apr 2026 22:11:26 +0200
 Subject: [PATCH] cmos-reset: Add event logs
@@ -126,7 +126,7 @@ index c8b72e2..8dee77a 100644
  
  sdbusplus::async::task<bool> CmosReset::doReset()
 diff --git a/cmos-reset/cmos_reset.hpp b/cmos-reset/cmos_reset.hpp
-index 73eb39c..23afc3b 100644
+index e12228d..4457e11 100644
 --- a/cmos-reset/cmos_reset.hpp
 +++ b/cmos-reset/cmos_reset.hpp
 @@ -3,6 +3,7 @@
@@ -135,9 +135,9 @@ index 73eb39c..23afc3b 100644
  #include <xyz/openbmc_project/Common/FactoryReset/aserver.hpp>
 +#include <xyz/openbmc_project/Common/FactoryReset/event.hpp>
  
- namespace cmos
- {
-@@ -13,6 +14,11 @@ constexpr const char* busName = "xyz.openbmc_project.Software.Host.Updater0";
+ #include <functional>
+ 
+@@ -15,6 +16,11 @@ constexpr const char* busName = "xyz.openbmc_project.Software.Host.Updater0";
  using CmosResetMethod =
      std::function<sdbusplus::async::task<bool>(sdbusplus::async::context& ctx)>;
  

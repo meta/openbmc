@@ -1,4 +1,4 @@
-From d1ff54f6328d7df9aa2b53c5254457c36e0bedbe Mon Sep 17 00:00:00 2001
+From 104afa05e78fb37f51ca2d5700b3d428ba68319d Mon Sep 17 00:00:00 2001
 From: Oliver Brewka <oliver.brewka@9elements.com>
 Date: Mon, 16 Mar 2026 06:22:02 +0100
 Subject: [PATCH] cmos-reset: Add cmos reset service
@@ -61,13 +61,13 @@ Change-Id: Ia385ab1ccf48b441ffcd449385350c0dec21aae5
 Signed-off-by: Oliver Brewka <oliver.brewka@9elements.com>
 ---
  cmos-reset/cmos_reset.cpp                     | 62 +++++++++++++++++++
- cmos-reset/cmos_reset.hpp                     | 42 +++++++++++++
+ cmos-reset/cmos_reset.hpp                     | 44 +++++++++++++
  ..._project.Software.Host.Updater0.service.in | 12 ++++
  meson.build                                   | 18 +++++-
  platform.cpp                                  | 47 ++++++++++++++
  platforms/meta/catalina.cpp                   |  9 +++
  platforms/meta/platforms.hpp                  |  2 +
- 7 files changed, 190 insertions(+), 2 deletions(-)
+ 7 files changed, 192 insertions(+), 2 deletions(-)
  create mode 100644 cmos-reset/cmos_reset.cpp
  create mode 100644 cmos-reset/cmos_reset.hpp
  create mode 100644 cmos-reset/xyz.openbmc_project.Software.Host.Updater0.service.in
@@ -142,15 +142,17 @@ index 0000000..c8b72e2
 +} // namespace cmos
 diff --git a/cmos-reset/cmos_reset.hpp b/cmos-reset/cmos_reset.hpp
 new file mode 100644
-index 0000000..73eb39c
+index 0000000..e12228d
 --- /dev/null
 +++ b/cmos-reset/cmos_reset.hpp
-@@ -0,0 +1,42 @@
+@@ -0,0 +1,44 @@
 +// SPDX-License-Identifier: Apache-2.0
 +// SPDX-FileCopyrightText: Copyright OpenBMC Authors
 +
 +#include <sdbusplus/bus.hpp>
 +#include <xyz/openbmc_project/Common/FactoryReset/aserver.hpp>
++
++#include <functional>
 +
 +namespace cmos
 +{

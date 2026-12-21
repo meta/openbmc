@@ -1,7 +1,7 @@
-From 30a7641c87410e25642df719f159d04fd5cc58f7 Mon Sep 17 00:00:00 2001
+From 14cc3d3191a6ae06abcdcd8ff9aad43f4600bb4c Mon Sep 17 00:00:00 2001
 From: Ankita Gawade <angawade@nvidia.com>
 Date: Tue, 6 Oct 2026 19:24:29 +0530
-Subject: [PATCH 12/14] tests: wrap mocked libspdm functions
+Subject: [PATCH] tests: wrap mocked libspdm functions
 
 The component-integrity test defines replacements for libspdm functions
 such as libspdm_deinit_context and libspdm_get_hash_size. When linked

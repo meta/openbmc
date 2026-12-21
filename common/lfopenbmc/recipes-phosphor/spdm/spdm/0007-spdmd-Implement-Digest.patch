@@ -1,7 +1,7 @@
-From 9a6b347d24458cb267c50c8fd49f5478f9c623dd Mon Sep 17 00:00:00 2001
+From 85b9345b3393a394a5306bbd4f1ce7aed36f673e Mon Sep 17 00:00:00 2001
 From: Ratan Gupta <ratankgupta31@gmail.com>
 Date: Mon, 28 Jul 2025 23:17:38 +0530
-Subject: [PATCH 07/14] spdmd: Implement Digest
+Subject: [PATCH] spdmd: Implement Digest
 
 The digest functionality enables retrieval of
 certificate digests from SPDM devices,

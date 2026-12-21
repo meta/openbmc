@@ -1,4 +1,4 @@
-From 4e91c8fd8dde8d6ad2e82daa84f96ac1ec3817b2 Mon Sep 17 00:00:00 2001
+From 307ccb17b90925558bb3bc92f49f6651643d5d47 Mon Sep 17 00:00:00 2001
 From: Emmanuel Blot <emmanuel.blot@free.fr>
 Date: Fri, 7 Aug 2026 12:09:47 +0200
 Subject: [PATCH] hw/arm: harma: add Facebook Harma BMC machine
@@ -25,7 +25,7 @@ Signed-off-by: Emmanuel Blot <emmanuel.blot@free.fr>
  create mode 100644 hw/arm/aspeed_ast2600_harma.c
 
 diff --git a/docs/system/arm/aspeed.rst b/docs/system/arm/aspeed.rst
-index bef1c9986f..b011ceca0d 100644
+index 61aeccad52..f2bc473045 100644
 --- a/docs/system/arm/aspeed.rst
 +++ b/docs/system/arm/aspeed.rst
 @@ -39,6 +39,7 @@ AST2600 SoC based machines :
@@ -232,10 +232,10 @@ index 0000000000..a87ca37957
 +
 +DEFINE_TYPES(aspeed_ast2600_harma_types)
 diff --git a/hw/arm/meson.build b/hw/arm/meson.build
-index 69b98348c5..79f366127a 100644
+index c6f312f729..f69f5bd372 100644
 --- a/hw/arm/meson.build
 +++ b/hw/arm/meson.build
-@@ -64,6 +64,7 @@ arm_common_ss.add(when: 'CONFIG_ASPEED_SOC', if_true: files(
+@@ -65,6 +65,7 @@ arm_common_ss.add(when: 'CONFIG_ASPEED_SOC', if_true: files(
    'aspeed_ast2600_fby35.c',
    'aspeed_ast2600_fuji.c',
    'aspeed_ast2600_gb200nvl.c',
@@ -244,5 +244,5 @@ index 69b98348c5..79f366127a 100644
    'aspeed_ast2600_rainier.c',
    'aspeed_ast2600_santabarbara.c',
 -- 
-2.53.0-Meta
+2.53.1-Meta
 

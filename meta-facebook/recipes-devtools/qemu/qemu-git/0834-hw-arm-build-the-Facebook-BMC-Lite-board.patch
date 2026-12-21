@@ -1,4 +1,4 @@
-From a2bddba5e3a81006d55500a85a9728acecee7a95 Mon Sep 17 00:00:00 2001
+From d8e5a49a45727ac06a7ed6761552e7dbc0d9bc9e Mon Sep 17 00:00:00 2001
 From: Uchenna Mark Ezeobi <uezeobi@meta.com>
 Date: Thu, 17 Dec 2026 16:52:14 -0800
 Subject: [PATCH] hw/arm: build the Facebook BMC-Lite board
@@ -11,10 +11,10 @@ do_patch, so each BMC-Lite platform is added by editing that one file.
  1 file changed, 1 insertion(+)
 
 diff --git a/hw/arm/meson.build b/hw/arm/meson.build
-index 9ef791f..1be6f77 100644
+index 2076bcef07..661d3d4c02 100644
 --- a/hw/arm/meson.build
 +++ b/hw/arm/meson.build
-@@ -61,6 +61,7 @@ arm_common_ss.add(when: 'CONFIG_ASPEED_SOC', if_true: files(
+@@ -62,6 +62,7 @@ arm_common_ss.add(when: 'CONFIG_ASPEED_SOC', if_true: files(
    'aspeed_ast2600_catalina.c',
    'aspeed_ast2600_clemente.c',
    'aspeed_ast2600_evb.c',

@@ -1,8 +1,7 @@
-From 72fbfb77363f0e5b73dceafde6985aa8554d7223 Mon Sep 17 00:00:00 2001
+From 802422b339c0b6dc00a19ce13f15b4cc502241dc Mon Sep 17 00:00:00 2001
 From: Amithash Prasad <amithash@meta.com>
 Date: Fri, 11 Dec 2026 11:26:47 -0800
-Subject: [PATCH 14/14] spdmd: associate ComponentIntegrity with its inventory
- object
+Subject: [PATCH] spdmd: associate ComponentIntegrity with its inventory object
 
 Redfish ComponentIntegrity reports the resource it attests in
 TargetComponentURI, which bmcweb derives from an "authenticating"

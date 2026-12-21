@@ -1,4 +1,4 @@
-From 6c72fc8447935f1a9aa19ddd341604bc3df0f4ab Mon Sep 17 00:00:00 2001
+From 7fbaadef7a494e3eef736a1416641ec0a021aba2 Mon Sep 17 00:00:00 2001
 From: Peter Delevoryas <peter@pjd.dev>
 Date: Fri, 26 Aug 2022 07:12:09 -0700
 Subject: [PATCH] tests: Create qtest for Aspeed I2C controller
@@ -164,10 +164,10 @@ index 0000000000..675b534a45
 +    return g_test_run();
 +}
 diff --git a/tests/qtest/meson.build b/tests/qtest/meson.build
-index 02690f23f8..b91deb25dd 100644
+index 63aac70a8b..da0a2b0f24 100644
 --- a/tests/qtest/meson.build
 +++ b/tests/qtest/meson.build
-@@ -236,6 +236,7 @@ qtests_aspeed = \
+@@ -237,6 +237,7 @@ qtests_aspeed = \
    ['aspeed-acry-test',
     'aspeed_gpio-test',
     'aspeed_i2c-test',
@@ -176,5 +176,5 @@ index 02690f23f8..b91deb25dd 100644
     'aspeed-sbc-test',
     'aspeed_scu-test',
 -- 
-2.53.0-Meta
+2.53.1-Meta
 

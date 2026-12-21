@@ -1,7 +1,7 @@
-From 3512f63465245fa1c2c500032018b8894579e268 Mon Sep 17 00:00:00 2001
+From 15ce97ccba3e56fcaab58bb09de6f37abaae63dd Mon Sep 17 00:00:00 2001
 From: Ratan Gupta <ratankgupta31@gmail.com>
 Date: Thu, 25 Sep 2025 15:24:01 +0530
-Subject: [PATCH 10/14] spdm: Implement Get Signed Measurements functionality
+Subject: [PATCH] spdm: Implement Get Signed Measurements functionality
 
 - Add spdmGetSignedMeasurements D-Bus method
 - Implement measurement index validation

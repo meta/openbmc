@@ -1,7 +1,7 @@
-From 8358a1fabda2febd2cf80197996dafbccd268cde Mon Sep 17 00:00:00 2001
+From d78d632754b961f6b0baa1255623439abfddbd6e Mon Sep 17 00:00:00 2001
 From: Ankita Gawade <angawade@nvidia.com>
 Date: Tue, 6 Oct 2026 19:32:36 +0530
-Subject: [PATCH 13/14] spdmd: return the signed measurement transcript
+Subject: [PATCH] spdmd: return the signed measurement transcript
 
 SPDMGetSignedMeasurements returns only the measurement records. It does
 not ask the responder for a signature and ignores the caller's nonce,

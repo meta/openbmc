@@ -1,7 +1,7 @@
-From cb833ef6b10c770cbe327940b26d0608b5e675f4 Mon Sep 17 00:00:00 2001
+From a3346175b8d6cd367ef6a0abae9ced5b4007befe Mon Sep 17 00:00:00 2001
 From: Chinmay Shripad Hegde <hosmanechinmay@gmail.com>
 Date: Tue, 6 May 2025 17:24:47 +0530
-Subject: [PATCH 01/14] spdmd: Add Trusted Component D-Bus object
+Subject: [PATCH] spdmd: Add Trusted Component D-Bus object
 
 Create a TrustedComponent D-Bus object for each discovered SPDM
 responder under /xyz/openbmc_project/inventory/trusted_components.

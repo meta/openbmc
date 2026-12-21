@@ -1,8 +1,7 @@
-From ef73db4b04c1c47e39791b60cf1a68ad3118ac29 Mon Sep 17 00:00:00 2001
+From ea1f065602fab5d729a81f5bc32790e4a8ba8ecc Mon Sep 17 00:00:00 2001
 From: Ratan Gupta <ratankgupta31@gmail.com>
 Date: Tue, 6 May 2025 22:43:24 +0530
-Subject: [PATCH 04/14] spdmd: Add MCTP helper functions for SPDM MCTP
- transport
+Subject: [PATCH] spdmd: Add MCTP helper functions for SPDM MCTP transport
 
 Implement MctpMessageTransport class for MCTP message
 encoding/decoding

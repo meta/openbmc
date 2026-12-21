@@ -1,7 +1,7 @@
-From e9469490d74b102ebe47762de600170bcd41d05b Mon Sep 17 00:00:00 2001
+From fffe1f8c2d0b6e0c3dee1b2f66736086e40025a3 Mon Sep 17 00:00:00 2001
 From: Ratan Gupta <ratankgupta31@gmail.com>
 Date: Mon, 28 Jul 2025 16:27:56 +0530
-Subject: [PATCH 06/14] spdmd: Add test cases for  mctp_helper
+Subject: [PATCH] spdmd: Add test cases for mctp_helper
 
 Implement test coverage for MctpMessageTransport
 encoding/decoding, MctpIoClass socket operations,

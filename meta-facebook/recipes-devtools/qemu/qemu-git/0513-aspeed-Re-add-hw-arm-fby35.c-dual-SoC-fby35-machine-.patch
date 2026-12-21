@@ -1,4 +1,4 @@
-From 632838d42a8e1955a7a49ff19b75b7725bfe0810 Mon Sep 17 00:00:00 2001
+From 94c935778d3351d30d80f9f96cefd341fe336157 Mon Sep 17 00:00:00 2001
 From: Pete O_o <pmb@meta.com>
 Date: Thu, 2 Jul 2026 09:55:37 -0700
 Subject: [PATCH] aspeed: Re-add hw/arm/fby35.c (dual-SoC fby35 machine removed
@@ -225,10 +225,10 @@ index 0000000000..8dbd43651c
 +
 +DEFINE_TYPES(fby35_types);
 diff --git a/hw/arm/meson.build b/hw/arm/meson.build
-index bcc068de04..f1c0529b77 100644
+index 2401c7811d..1f13b6d159 100644
 --- a/hw/arm/meson.build
 +++ b/hw/arm/meson.build
-@@ -75,7 +75,8 @@ arm_common_ss.add(when: 'CONFIG_ASPEED_SOC', if_true: files(
+@@ -76,7 +76,8 @@ arm_common_ss.add(when: 'CONFIG_ASPEED_SOC', if_true: files(
    'aspeed_ast27x0-fc.c',
    'aspeed_ast27x0-ssp.c',
    'aspeed_ast27x0-tsp.c',
@@ -239,5 +239,5 @@ index bcc068de04..f1c0529b77 100644
  arm_common_ss.add(when: 'CONFIG_MPS2', if_true: files('mps2-tz.c'))
  arm_common_ss.add(when: 'CONFIG_MSF2', if_true: files('msf2-soc.c'))
 -- 
-2.54.0
+2.53.1-Meta
 

@@ -1,4 +1,4 @@
-From 69c9a40f4ae8d270225a81f85c0522870320a10b Mon Sep 17 00:00:00 2001
+From a74251b2992fa4263d16baf254ddbfb38eb908fc Mon Sep 17 00:00:00 2001
 From: Manoj Kumar Prabakaran <manojkumar.prabakaran@arm.com>
 Date: Fri, 7 Aug 2026 18:33:11 +0530
 Subject: [PATCH] dsp: platform: Add tagged numeric sensor decode API
@@ -18,16 +18,16 @@ Signed-off-by: Manoj Kumar Prabakaran <manojkumar.prabakaran@arm.com>
  include/libpldm/platform.h  |  64 +++++++++++++--
  src/dsp/platform.c          | 151 ++++++++++++++++++++----------------
  src/msgbuf.h                |  15 +++-
- src/msgbuf/core.h           |  87 +++++++++++++++++++++
+ src/msgbuf/core.h           |  48 ++++++++++++
  src/msgbuf/platform.h       |  39 +++++++++-
  tests/unit/dsp/platform.cpp |  63 ++++++++++++---
- 7 files changed, 335 insertions(+), 85 deletions(-)
+ 7 files changed, 296 insertions(+), 85 deletions(-)
 
 diff --git a/CHANGELOG.md b/CHANGELOG.md
-index 4387a33..4a42674 100644
+index 6c4435d..83bbe30 100644
 --- a/CHANGELOG.md
 +++ b/CHANGELOG.md
-@@ -121,6 +121,7 @@ Change categories:
+@@ -140,6 +140,7 @@ Change categories:
  ### Added
  
  - fru: New constants for additional bound on GetFRURecordTable payload size
@@ -36,7 +36,7 @@ index 4387a33..4a42674 100644
  - libpldm++ support for fw update pkg v1.2.0
  - libpldm++ support for fw update pkg v1.3.0
 diff --git a/include/libpldm/platform.h b/include/libpldm/platform.h
-index 9bec375..37933db 100644
+index 5c5f681..a82e513 100644
 --- a/include/libpldm/platform.h
 +++ b/include/libpldm/platform.h
 @@ -96,10 +96,11 @@ enum pldm_platform_transfer_flag {
@@ -80,7 +80,7 @@ index 9bec375..37933db 100644
  
  /** @brief PLDM PlatformEventMessage response status
   */
-@@ -842,6 +847,32 @@ typedef union {
+@@ -819,6 +824,32 @@ typedef union {
  	int32_t value_s32;
  } union_sensor_data_size;
  
@@ -113,7 +113,7 @@ index 9bec375..37933db 100644
  /** @struct pldm_value_pdr_hdr
   *
   *  Structure representing PLDM PDR header for unpacked value
-@@ -2620,6 +2651,29 @@ int decode_numeric_sensor_data(const uint8_t *sensor_data,
+@@ -2574,6 +2605,29 @@ int decode_numeric_sensor_data(const uint8_t *sensor_data,
  			       uint8_t *sensor_data_size,
  			       uint32_t *present_reading);
  
@@ -144,10 +144,10 @@ index 9bec375..37933db 100644
   *
   *  @param[in] pdr_data - pdr data for numeric sensor
 diff --git a/src/dsp/platform.c b/src/dsp/platform.c
-index 09982b6..c969b47 100644
+index 5b0c512..b7ad95c 100644
 --- a/src/dsp/platform.c
 +++ b/src/dsp/platform.c
-@@ -1725,93 +1725,98 @@ int decode_numeric_sensor_data(const uint8_t *sensor_data,
+@@ -1567,93 +1567,98 @@ int decode_numeric_sensor_data(const uint8_t *sensor_data,
  			       uint8_t *previous_event_state,
  			       uint8_t *sensor_data_size,
  			       uint32_t *present_reading)
@@ -305,7 +305,7 @@ index 09982b6..c969b47 100644
  }
  
  LIBPLDM_ABI_STABLE
-@@ -2468,7 +2473,7 @@ int decode_get_sensor_reading_resp(
+@@ -2310,7 +2315,7 @@ int decode_get_sensor_reading_resp(
  		return pldm_xlate_errno(pldm_msgbuf_discard(buf, rc));
  	}
  
@@ -314,7 +314,7 @@ index 09982b6..c969b47 100644
  		return pldm_msgbuf_discard(buf, PLDM_ERROR_INVALID_DATA);
  	}
  
-@@ -2509,7 +2514,7 @@ int encode_get_sensor_reading_resp(uint8_t instance_id, uint8_t completion_code,
+@@ -2351,7 +2356,7 @@ int encode_get_sensor_reading_resp(uint8_t instance_id, uint8_t completion_code,
  		return PLDM_ERROR_INVALID_LENGTH;
  	}
  
@@ -323,7 +323,7 @@ index 09982b6..c969b47 100644
  		return PLDM_ERROR_INVALID_DATA;
  	}
  
-@@ -2533,15 +2538,15 @@ int encode_get_sensor_reading_resp(uint8_t instance_id, uint8_t completion_code,
+@@ -2375,15 +2380,15 @@ int encode_get_sensor_reading_resp(uint8_t instance_id, uint8_t completion_code,
  	response->previous_state = previous_state;
  	response->event_state = event_state;
  
@@ -343,7 +343,7 @@ index 09982b6..c969b47 100644
  		if (payload_length !=
  		    PLDM_GET_SENSOR_READING_MIN_RESP_BYTES + 1) {
  			return PLDM_ERROR_INVALID_LENGTH;
-@@ -2551,8 +2556,8 @@ int encode_get_sensor_reading_resp(uint8_t instance_id, uint8_t completion_code,
+@@ -2393,8 +2398,8 @@ int encode_get_sensor_reading_resp(uint8_t instance_id, uint8_t completion_code,
  		val = htole16(val);
  		memcpy(response->present_reading, &val, 2);
  
@@ -354,7 +354,7 @@ index 09982b6..c969b47 100644
  		if (payload_length !=
  		    PLDM_GET_SENSOR_READING_MIN_RESP_BYTES + 3) {
  			return PLDM_ERROR_INVALID_LENGTH;
-@@ -2561,6 +2566,16 @@ int encode_get_sensor_reading_resp(uint8_t instance_id, uint8_t completion_code,
+@@ -2403,6 +2408,16 @@ int encode_get_sensor_reading_resp(uint8_t instance_id, uint8_t completion_code,
  		memcpy(&val, present_reading, sizeof(val));
  		val = htole32(val);
  		memcpy(response->present_reading, &val, 4);
@@ -371,7 +371,7 @@ index 09982b6..c969b47 100644
  	}
  
  	return PLDM_SUCCESS;
-@@ -3111,7 +3126,7 @@ int decode_numeric_effecter_pdr_data(
+@@ -2967,7 +2982,7 @@ int decode_numeric_effecter_pdr_data(
  	if (rc) {
  		return pldm_xlate_errno(pldm_msgbuf_discard(buf, rc));
  	}
@@ -428,11 +428,11 @@ index 24cf6e2..ae79ef2 100644
  /**
   * Insert an array of data into the msgbuf instance
 diff --git a/src/msgbuf/core.h b/src/msgbuf/core.h
-index 430e3d8..8b2ff53 100644
+index bc9b709..bac35ec 100644
 --- a/src/msgbuf/core.h
 +++ b/src/msgbuf/core.h
-@@ -652,6 +652,66 @@ pldm__msgbuf_extract_int32(struct pldm_msgbuf_ro *ctx, void *dst)
- 	return pldm__msgbuf_ro_invalidate(ctx);
+@@ -623,6 +623,47 @@ pldm__msgbuf_extract_int32(struct pldm_msgbuf_ro *ctx, void *dst)
+ 	return pldm__msgbuf_extract_uint32(ctx, dst);
  }
  
 +LIBPLDM_CC_NONNULL
@@ -442,23 +442,26 @@ index 430e3d8..8b2ff53 100644
 +{
 +	uint64_t ldst;
 +
++	if (!ctx->cursor) {
++		return pldm__msgbuf_ro_invalidate(ctx);
++	}
++
 +	static_assert(
 +		// NOLINTNEXTLINE(bugprone-sizeof-expression)
 +		sizeof(ldst) < INTMAX_MAX,
 +		"The following addition may not uphold the runtime assertion");
 +
 +	if (ctx->remaining >= (intmax_t)sizeof(ldst)) {
-+		assert(ctx->cursor);
 +		memcpy(&ldst, ctx->cursor, sizeof(ldst));
 +		ldst = le64toh(ldst);
 +		memcpy(dst, &ldst, sizeof(ldst));
 +		ctx->cursor += sizeof(ldst);
-+		ctx->remaining -= sizeof(ldst);
++		ctx->remaining -= (intmax_t)sizeof(ldst);
 +		return 0;
 +	}
 +
 +	if (ctx->remaining > INTMAX_MIN + (intmax_t)sizeof(ldst)) {
-+		ctx->remaining -= sizeof(ldst);
++		ctx->remaining -= (intmax_t)sizeof(ldst);
 +		return -EOVERFLOW;
 +	}
 +
@@ -470,35 +473,13 @@ index 430e3d8..8b2ff53 100644
 +// NOLINTNEXTLINE(bugprone-reserved-identifier,cert-dcl37-c,cert-dcl51-cpp)
 +pldm__msgbuf_extract_int64(struct pldm_msgbuf_ro *ctx, void *dst)
 +{
-+	int64_t ldst;
-+
-+	static_assert(
-+		// NOLINTNEXTLINE(bugprone-sizeof-expression)
-+		sizeof(ldst) < INTMAX_MAX,
-+		"The following addition may not uphold the runtime assertion");
-+
-+	if (ctx->remaining >= (intmax_t)sizeof(ldst)) {
-+		assert(ctx->cursor);
-+		memcpy(&ldst, ctx->cursor, sizeof(ldst));
-+		ldst = (int64_t)le64toh((uint64_t)ldst);
-+		memcpy(dst, &ldst, sizeof(ldst));
-+		ctx->cursor += sizeof(ldst);
-+		ctx->remaining -= sizeof(ldst);
-+		return 0;
-+	}
-+
-+	if (ctx->remaining > INTMAX_MIN + (intmax_t)sizeof(ldst)) {
-+		ctx->remaining -= sizeof(ldst);
-+		return -EOVERFLOW;
-+	}
-+
-+	return pldm__msgbuf_ro_invalidate(ctx);
++	return pldm__msgbuf_extract_uint64(ctx, dst);
 +}
 +
  LIBPLDM_CC_NONNULL
  LIBPLDM_CC_ALWAYS_INLINE int
  // NOLINTNEXTLINE(bugprone-reserved-identifier,cert-dcl37-c,cert-dcl51-cpp)
-@@ -792,6 +852,33 @@ pldm_msgbuf_insert_uint64(struct pldm_msgbuf_rw *ctx, const uint64_t src)
+@@ -747,6 +788,13 @@ pldm_msgbuf_insert_uint64(struct pldm_msgbuf_rw *ctx, const uint64_t src)
  	return pldm__msgbuf_rw_invalidate(ctx);
  }
  
@@ -506,32 +487,12 @@ index 430e3d8..8b2ff53 100644
 +LIBPLDM_CC_ALWAYS_INLINE int
 +pldm_msgbuf_insert_int64(struct pldm_msgbuf_rw *ctx, const int64_t src)
 +{
-+	int64_t val = (int64_t)htole64((uint64_t)src);
-+
-+	static_assert(
-+		// NOLINTNEXTLINE(bugprone-sizeof-expression)
-+		sizeof(src) < INTMAX_MAX,
-+		"The following addition may not uphold the runtime assertion");
-+
-+	if (ctx->remaining >= (intmax_t)sizeof(src)) {
-+		assert(ctx->cursor);
-+		memcpy(ctx->cursor, &val, sizeof(val));
-+		ctx->cursor += sizeof(src);
-+		ctx->remaining -= sizeof(src);
-+		return 0;
-+	}
-+
-+	if (ctx->remaining > INTMAX_MIN + (intmax_t)sizeof(src)) {
-+		ctx->remaining -= sizeof(src);
-+		return -EOVERFLOW;
-+	}
-+
-+	return pldm__msgbuf_rw_invalidate(ctx);
++	return pldm_msgbuf_insert_uint64(ctx, (uint64_t)src);
 +}
 +
  LIBPLDM_CC_NONNULL
  LIBPLDM_CC_ALWAYS_INLINE int
- pldm_msgbuf_insert_real32(struct pldm_msgbuf_rw *ctx, const real32_t src)
+ pldm_msgbuf_insert_uint32(struct pldm_msgbuf_rw *ctx, const uint32_t src)
 diff --git a/src/msgbuf/platform.h b/src/msgbuf/platform.h
 index 3b3b094..4a100bb 100644
 --- a/src/msgbuf/platform.h
@@ -599,10 +560,10 @@ index 3b3b094..4a100bb 100644
  
  	return -PLDM_ERROR_INVALID_DATA;
 diff --git a/tests/unit/dsp/platform.cpp b/tests/unit/dsp/platform.cpp
-index 69b3e3e..98d5291 100644
+index a874513..78b7ea1 100644
 --- a/tests/unit/dsp/platform.cpp
 +++ b/tests/unit/dsp/platform.cpp
-@@ -3316,6 +3316,7 @@ TEST(PlatformEventMessage, testGoodNumericSensorEventDataDecodeRequest)
+@@ -3262,6 +3262,7 @@ TEST(PlatformEventMessage, testGoodNumericSensorEventDataDecodeRequest)
          eventDataArr{};
      struct pldm_sensor_event_numeric_sensor_state* sensorData =
          (struct pldm_sensor_event_numeric_sensor_state*)eventDataArr.data();
@@ -610,7 +571,7 @@ index 69b3e3e..98d5291 100644
  
      size_t sensorDataLength =
          PLDM_SENSOR_EVENT_NUMERIC_SENSOR_STATE_32BIT_DATA_LENGTH;
-@@ -3338,10 +3339,8 @@ TEST(PlatformEventMessage, testGoodNumericSensorEventDataDecodeRequest)
+@@ -3284,10 +3285,8 @@ TEST(PlatformEventMessage, testGoodNumericSensorEventDataDecodeRequest)
      uint32_t retPresentReading;
  
      auto rc = decode_numeric_sensor_data(
@@ -623,7 +584,7 @@ index 69b3e3e..98d5291 100644
      EXPECT_EQ(rc, PLDM_SUCCESS);
      EXPECT_EQ(retEventState, eventState);
      EXPECT_EQ(retPreviousEventState, previousEventState);
-@@ -3358,16 +3357,60 @@ TEST(PlatformEventMessage, testGoodNumericSensorEventDataDecodeRequest)
+@@ -3304,16 +3303,60 @@ TEST(PlatformEventMessage, testGoodNumericSensorEventDataDecodeRequest)
      sensorData->sensor_data_size = sensorDataSize;
      sensorDataLength = PLDM_SENSOR_EVENT_NUMERIC_SENSOR_STATE_16BIT_DATA_LENGTH;
  
@@ -689,7 +650,7 @@ index 69b3e3e..98d5291 100644
  }
  
  TEST(PlatformEventMessage, testBadNumericSensorEventDataDecodeRequest)
-@@ -3949,7 +3992,7 @@ TEST(GetSensorReading, testBadEncodeResponse)
+@@ -3895,7 +3938,7 @@ TEST(GetSensorReading, testBadEncodeResponse)
          // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast)
          reinterpret_cast<uint8_t*>(&presentReading), response,
          responseMsg.size() - hdrSize);

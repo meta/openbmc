@@ -1,4 +1,4 @@
-From ba1f605ae9a3ad7a769f5f975d5d9fca5be7e7c2 Mon Sep 17 00:00:00 2001
+From 41b846c3b47a88ffd33b67876d9b2d882122ab8c Mon Sep 17 00:00:00 2001
 From: Emmanuel Blot <emmanuel.blot@free.fr>
 Date: Wed, 5 Aug 2026 16:40:36 +0200
 Subject: [PATCH] hw/arm: clemente: add Facebook Clemente BMC machine
@@ -26,7 +26,7 @@ Signed-off-by: Emmanuel Blot <emmanuel.blot@free.fr>
  create mode 100644 hw/arm/aspeed_ast2600_clemente.c
 
 diff --git a/docs/system/arm/aspeed.rst b/docs/system/arm/aspeed.rst
-index c915a430af..ca924461ac 100644
+index 76dc1d0ea8..8f1d11ab76 100644
 --- a/docs/system/arm/aspeed.rst
 +++ b/docs/system/arm/aspeed.rst
 @@ -34,6 +34,7 @@ AST2600 SoC based machines :
@@ -276,10 +276,10 @@ index 0000000000..bf5a13bc49
 +
 +DEFINE_TYPES(aspeed_ast2600_clemente_types)
 diff --git a/hw/arm/meson.build b/hw/arm/meson.build
-index bf4685ada3..8e5125002a 100644
+index 76438f6ca9..ffc2c00605 100644
 --- a/hw/arm/meson.build
 +++ b/hw/arm/meson.build
-@@ -59,6 +59,7 @@ arm_common_ss.add(when: 'CONFIG_ASPEED_SOC', if_true: files(
+@@ -60,6 +60,7 @@ arm_common_ss.add(when: 'CONFIG_ASPEED_SOC', if_true: files(
    'aspeed_ast2600_anacapa.c',
    'aspeed_ast2600_bletchley.c',
    'aspeed_ast2600_catalina.c',
@@ -288,5 +288,5 @@ index bf4685ada3..8e5125002a 100644
    'aspeed_ast2600_fby35.c',
    'aspeed_ast2600_fuji.c',
 -- 
-2.53.0-Meta
+2.53.1-Meta
 

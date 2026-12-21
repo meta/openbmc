@@ -1,4 +1,4 @@
-From dcaaf91a01df5ebb332c02f342c78f717eaddd69 Mon Sep 17 00:00:00 2001
+From a9140851556cc6c3de5c6e34328655ba18a45a40 Mon Sep 17 00:00:00 2001
 From: James Athappilly <jamesatha@meta.com>
 Date: Fri, 26 Jun 2026 16:42:14 -0700
 Subject: [PATCH] Add PCF8563 Real-Time Clock device emulation for BMC
@@ -15,10 +15,10 @@ for maintaining system time.
  create mode 100644 hw/rtc/pcf8563.c
 
 diff --git a/hw/arm/Kconfig b/hw/arm/Kconfig
-index f5e707ff5b..53bbfa724b 100644
+index 92d82a1509..86f2fceada 100644
 --- a/hw/arm/Kconfig
 +++ b/hw/arm/Kconfig
-@@ -541,6 +541,7 @@ config ASPEED_SOC
+@@ -549,6 +549,7 @@ config ASPEED_SOC
      imply E1000E_PCI_EXPRESS
      select ASPEED_UDC
      select DS1338
@@ -294,5 +294,5 @@ index 0000000000..3d7bac6bf3
 +
 +type_init(pcf8563_register_types)
 -- 
-2.53.0-Meta
+2.53.1-Meta
 

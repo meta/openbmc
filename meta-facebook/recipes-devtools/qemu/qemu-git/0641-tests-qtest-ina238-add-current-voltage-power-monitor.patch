@@ -1,4 +1,4 @@
-From 5ed4a97be77f31143c9ad62a9c5ab07689a17b42 Mon Sep 17 00:00:00 2001
+From 856a80249d90726a0f5c68de13677c8f7c2d5677 Mon Sep 17 00:00:00 2001
 From: Emmanuel Blot <emmanuel.blot@free.fr>
 Date: Tue, 21 Jul 2026 14:33:30 +0200
 Subject: [PATCH] tests/qtest: ina238: add current/voltage/power monitor test
@@ -199,10 +199,10 @@ index 0000000000..6e59ed30b5
 +}
 +libqos_init(ina238_register_nodes);
 diff --git a/tests/qtest/meson.build b/tests/qtest/meson.build
-index 7bac5ac07c..d135f65f55 100644
+index c17c82c351..3c6fcb797e 100644
 --- a/tests/qtest/meson.build
 +++ b/tests/qtest/meson.build
-@@ -346,6 +346,7 @@ qos_test_ss.add(
+@@ -349,6 +349,7 @@ qos_test_ss.add(
    'eepro100-test.c',
    'es1370-test.c',
    'ina230-test.c',

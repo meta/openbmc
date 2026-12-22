@@ -1,0 +1,257 @@
+From 554eb4955a40f6a710b57a01a251a9ad87cead9b Mon Sep 17 00:00:00 2001
+From: JJ del Rio <jjdelrio@meta.com>
+Date: Sun, 20 Dec 2026 14:25:17 -0800
+Subject: [PATCH] nvme_manager: read the drive identity once, not every poll
+
+The daemon reads command 8, and the VPD model number where a vendor
+needs it, on every poll. Vendor, serial and model cannot change while
+a drive stays present, powered and answering. The long transfers are
+also the ones that go wrong in the field. On Bletchley sleds the drive
+stops answering part-way through the 23-byte reply often enough to
+matter, and the malformed transfer disturbs another chip on the same
+bus.
+
+Cache the three identity fields per bus after the first good read, and
+poll only command 0 in steady state. Drop the cached identity whenever
+the drive goes away, loses power good, stops answering command 0, or
+reports that it is not ready, which covers hot swap on platforms with
+no present or power-good pin.
+
+Validate the command 8 reply before trusting it. A truncated read can
+report success with the serial breaking off into 0xff bytes, and today
+that shortened serial reaches the inventory. The reply now has to carry
+the expected length and a printable serial, and a malformed reply is
+logged with its bus and retried like any other SMBus failure.
+
+Publish a first reading at startup as well, so a platform that polls
+less often does not leave the inventory empty for a full interval. A
+drive with no object yet also gets one even when its first read fails,
+because consumers such as fan control cannot start while a sensor path
+is missing, and a long interval would turn a few retries into minutes.
+DriveLifeUsed gets its own change check while this is here, since a
+stable cached serial would otherwise freeze it for good.
+
+Tested by building nvme_main with meson in the OpenBMC unit test
+container. The reply validation also passes a normal traced reply
+and rejects traced truncations, a bad length byte and an all-zero
+reply, in an offline harness. Nothing here has run on hardware yet,
+and the validation still needs a reply from each drive vendor the
+fleet carries before firmware relies on it.
+Upstream-Status: Pending
+---
+ nvme_manager.cpp | 86 +++++++++++++++++++++++++++++++++++++++++++++---
+ nvme_manager.hpp | 13 ++++++++
+ 2 files changed, 95 insertions(+), 4 deletions(-)
+
+diff --git a/nvme_manager.cpp b/nvme_manager.cpp
+index 7350717..43cda4c 100644
+--- a/nvme_manager.cpp
++++ b/nvme_manager.cpp
+@@ -71,6 +71,7 @@ void Nvme::setNvmeInventoryProperties(
+     static std::unordered_map<int, std::string> preSerial;
+     static std::unordered_map<int, std::string> preSmartWarning;
+     static std::unordered_map<int, std::string> preStatusFlags;
++    static std::unordered_map<int, std::string> preDriveLifeUsed;
+ 
+     if (preSerial[config.busID].compare(nvmeData.serialNumber) != 0)
+     {
+@@ -85,10 +86,15 @@ void Nvme::setNvmeInventoryProperties(
+         util::SDBusPlus::setProperty(bus, INVENTORY_BUSNAME, inventoryPath,
+                                      ASSET_IFACE, "Model",
+                                      nvmeData.modelNumber);
++        preSerial[config.busID] = nvmeData.serialNumber;
++    }
++
++    if (preDriveLifeUsed[config.busID].compare(nvmeData.driveLifeUsed) != 0)
++    {
+         util::SDBusPlus::setProperty(bus, INVENTORY_BUSNAME, inventoryPath,
+                                      NVME_STATUS_IFACE, "DriveLifeUsed",
+                                      nvmeData.driveLifeUsed);
+-        preSerial[config.busID] = nvmeData.serialNumber;
++        preDriveLifeUsed[config.busID] = nvmeData.driveLifeUsed;
+     }
+ 
+     if (preStatusFlags[config.busID].compare(nvmeData.statusFlags) != 0)
+@@ -232,6 +238,36 @@ std::string intToHex(int input)
+     return tmp.str();
+ }
+ 
++// A truncated SMBus read can still report success, with the serial
++// breaking off into 0xff bytes. Such a reply must not be cached, and
++// it must not reach the inventory either.
++bool validIdentityReply(const unsigned char* rsp)
++{
++    if (rsp[0] != CODE_8_LENGTH - 1)
++    {
++        return false;
++    }
++    bool seen = false;
++    bool ended = false;
++    for (int offset = SERIALNUMBER_START_INDEX; offset < SERIALNUMBER_END_INDEX;
++         offset++)
++    {
++        if (rsp[offset] == 0)
++        {
++            ended = true;
++        }
++        else if (ended || rsp[offset] < ' ' || rsp[offset] > '~')
++        {
++            return false;
++        }
++        else if (rsp[offset] >= '!')
++        {
++            seen = true;
++        }
++    }
++    return seen;
++}
++
+ /** @brief Get NVMe info over smbus  */
+ bool Nvme::getNVMeInfobyBusID(int busID,
+                               phosphor::nvme::Nvme::NVMeData& nvmeData)
+@@ -263,6 +299,7 @@ bool Nvme::getNVMeInfobyBusID(int busID,
+             isErrorSmbus[busID] = true;
+         }
+ 
++        identities.erase(busID);
+         nvmeData.present = false;
+ 
+         return nvmeData.present;
+@@ -280,6 +317,7 @@ bool Nvme::getNVMeInfobyBusID(int busID,
+             isErrorSmbus[busID] = true;
+         }
+ 
++        identities.erase(busID);
+         smbus.smbusClose(busID);
+         nvmeData.present = false;
+         return nvmeData.present;
+@@ -292,6 +330,7 @@ bool Nvme::getNVMeInfobyBusID(int busID,
+             log<level::ERR>("Drive not ready!");
+             isErrorSmbus[busID] = true;
+         }
++        identities.erase(busID);
+         smbus.smbusClose(busID);
+         return false;
+     }
+@@ -302,6 +341,17 @@ bool Nvme::getNVMeInfobyBusID(int busID,
+     nvmeData.sensorValue = static_cast<int8_t>(rsp_data_command_0[3]);
+     nvmeData.wcTemp = static_cast<int8_t>(rsp_data_command_0[5]);
+ 
++    auto identity = identities.find(busID);
++    if (identity != identities.end())
++    {
++        nvmeData.vendor = identity->second.vendor;
++        nvmeData.serialNumber = identity->second.serialNumber;
++        nvmeData.modelNumber = identity->second.modelNumber;
++        smbus.smbusClose(busID);
++        isErrorSmbus[busID] = false;
++        return nvmeData.present;
++    }
++
+     tx_data = COMMAND_CODE_8;
+ 
+     res_int = smbus.SendSmbusRWCmdRAW(busID, NVME_SSD_SLAVE_ADDRESS, &tx_data,
+@@ -321,6 +371,20 @@ bool Nvme::getNVMeInfobyBusID(int busID,
+         return nvmeData.present;
+     }
+ 
++    if (!validIdentityReply(rsp_data_command_8))
++    {
++        if (isErrorSmbus[busID] != true)
++        {
++            log<level::ERR>("Malformed command code 8 reply!",
++                            entry("BUS=%d", busID));
++            isErrorSmbus[busID] = true;
++        }
++
++        smbus.smbusClose(busID);
++        nvmeData.present = false;
++        return nvmeData.present;
++    }
++
+     nvmeData.vendor =
+         intToHex(rsp_data_command_8[1]) + " " + intToHex(rsp_data_command_8[2]);
+ 
+@@ -378,6 +442,9 @@ bool Nvme::getNVMeInfobyBusID(int busID,
+             nvmeData.modelNumber.erase(0, nvmeData.vendor.size());
+     }
+ 
++    identities[busID] = {nvmeData.vendor, nvmeData.serialNumber,
++                         nvmeData.modelNumber};
++
+     smbus.smbusClose(busID);
+ 
+     isErrorSmbus[busID] = false;
+@@ -389,7 +456,11 @@ void Nvme::run()
+ {
+     init();
+ 
+-    std::function<void()> callback(std::bind(&Nvme::read, this));
++    // Publish a first reading now. Platforms that poll less often
++    // would otherwise leave the inventory empty for a full interval
++    // after every start.
++    read();
++
+     try
+     {
+         u_int64_t interval = monitorIntervalSec * 1000000;
+@@ -594,9 +665,14 @@ void Nvme::readNvmeData(NVMeConfig& config, bool isPwrGood)
+     }
+     else
+     {
+-        if (nvmeSmbusErrCnt[config.busID] < maxSmbusErrorRetry)
++        if (nvmeSmbusErrCnt[config.busID] < maxSmbusErrorRetry &&
++            nvmes.find(config.index) != nvmes.end())
+         {
+-            // Return early so that we retry
++            // Return early so that we retry. A drive with no object yet
++            // still gets one below, because consumers such as fan
++            // control cannot start while a sensor path is missing, and
++            // a long poll interval would otherwise turn a few retries
++            // into minutes.
+             nvmeSmbusErrCnt[config.busID]++;
+             log<level::INFO>("getNVMeInfobyBusID failed, retry...",
+                              entry("INDEX=%s", config.index.c_str()),
+@@ -688,6 +764,7 @@ void Nvme::read()
+                          config.locateLedControllerBusName,
+                          config.locateLedControllerPath, false);
+ 
++            identities.erase(config.busID);
+             nvmeData = NVMeData();
+             setNvmeInventoryProperties(config, false, nvmeData, inventoryPath);
+             nvmes.erase(config.index);
+@@ -707,6 +784,7 @@ void Nvme::read()
+                          config.locateLedControllerBusName,
+                          config.locateLedControllerPath, false);
+ 
++            identities.erase(config.busID);
+             nvmeData = NVMeData();
+             setNvmeInventoryProperties(config, true, nvmeData, inventoryPath);
+ 
+diff --git a/nvme_manager.hpp b/nvme_manager.hpp
+index 2bd13a5..f9936c8 100644
+--- a/nvme_manager.hpp
++++ b/nvme_manager.hpp
+@@ -163,6 +163,19 @@ class Nvme
+     uint16_t maxSmbusErrorRetry;
+     /** @brief Map of each NVMe smbus error count */
+     std::unordered_map<int, uint16_t> nvmeSmbusErrCnt;
++
++    /** @brief Identity fields that cannot change while a drive stays
++     *         present, powered and answering. Reading them once keeps
++     *         the long command 8 (and VPD) transfers off the bus in
++     *         steady state.
++     */
++    struct NVMeIdentity
++    {
++        std::string vendor;
++        std::string serialNumber;
++        std::string modelNumber;
++    };
++    std::unordered_map<int, NVMeIdentity> identities;
+ };
+ } // namespace nvme
+ } // namespace phosphor
+-- 
+2.53.1-Meta
+

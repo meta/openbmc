@@ -8,3 +8,7 @@ EXTRA_OEMESON:append = " \
   -Dterminus-discovery-retry-count=10 \
   -Dresponse-time-out=4800 \
 "
+
+do_install:append:openbmc-fb-lf() {
+    rm -f ${D}/usr/share/pldm/host_eid
+}

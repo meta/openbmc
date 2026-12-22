@@ -55,8 +55,14 @@ SERDES_FIELDS+=(ffe_float_tap_0{1..9}_dac ffe_float_tap_1{0..2}_dac)
 SERDES_FIELDS+=(gc_dac lo_peak hi_peak)
 LINK_HEALTH_FIELDS=(link_down_unintentional link_down_intentional)
 LINK_HEALTH_FIELDS+=(link_err_recovery link_downed)
-OSFP_FLAGS=(disconnected not_ready bad unsupported comms_fault power_fault)
-OSFP_FLAGS+=(thermal_fault)
+# OSFP one-byte fields, indexed by their offset in the structure
+OSFP_FLAGS=([617]=flag_disconnected flag_not_ready flag_bad flag_unsupported)
+OSFP_FLAGS+=(flag_comms_fault flag_power_fault flag_thermal_fault)
+OSFP_VALID_FLAGS=([609]=fw_active_valid [612]=fw_inactive_valid)
+OSFP_VALID_FLAGS+=([615]=temp_valid temp_thresh_valid)
+OSFP_VALID_FLAGS+=([659]=state_valid dp_state_valid lane_mon_valid)
+OSFP_VALID_FLAGS+=(lane_thresh_valid supply_valid supply_thresh_valid)
+OSFP_VALID_FLAGS+=(vdm_ext_valid_any vdm_ferc_valid_any)
 OSFP_MOD_STATES=(RSRVD_0 LOW_PWR PWR_UP READY PWR_DN FAULT)
 PCIE_PORT_STATES=(OFF DOWN MACUP LINKUP UP FAULT)
 PCIE_PORT_EVENTS=(MACDN MACUP LINKDN LINKUP BUSCHG POWERDN)
@@ -232,27 +238,27 @@ function format_cmis_f16()
     printf -v FORMATTED '%.2e' "${mantissa}e${exponent}"
 }
 
-# Prints the OSFP VDM rows whose bit is set in mask $4. $1 label, $2 first
-# type ID, $3 type count, $5 offset of the values, $6 offset of their flags.
+# Prints every OSFP VDM row with its valid flags. $1 label, $2 first type ID,
+# $3 type count, $4 supported mask, $5 offset of the values, $6 of the flags.
 function print_osfp_vdm_rows()
 {
     local label=$1 first_type=$2 type_count=$3 mask=$4
-    local values_at=$5 valid_at=$6 type_index lane entry row
-    ((mask)) || return 0
-    printf '  %s  mask=0x%04x\n' "$label" "$mask"
+    local values_at=$5 valid_at=$6 type_index lane entry row valid
+    printf '  %s  supported_mask=0x%04x\n' "$label" "$mask"
+    printf '    Type'
+    printf '  %-8s' L{0..7}
+    printf '  valid[L0..L7]\n'
     for ((type_index = 0; type_index < type_count; type_index++)); do
-        ((mask >> type_index & 1)) || continue
         row=""
+        valid=""
         for ((lane = 0; lane < 8; lane++)); do
             entry=$((type_index * 8 + lane))
-            ((RESP_BYTES[valid_at + entry])) || continue
             read_uint16 $((values_at + 2 * entry))
             format_cmis_f16 "$VALUE"
-            row+="${row:+  }L$lane=$FORMATTED"
+            row+="  $FORMATTED"
+            valid+=" ${RESP_BYTES[valid_at + entry]}"
         done
-        if [ -n "$row" ]; then
-            printf '    Type %2d: %s\n' $((first_type + type_index)) "$row"
-        fi
+        printf '    %4d%s %s\n' $((first_type + type_index)) "$row" "$valid"
     done
 }
 
@@ -260,7 +266,7 @@ function print_osfp_vdm_rows()
 function print_osfp_transceiver()
 {
     local base=$1 size=$2 strings_at u8_block1_at u8_block2_at valid_at
-    local i flags=""
+    local i
     if ((size != 876)); then
         echo "  OSFP: skipped, $size bytes is not the 876 byte v0.0.2 layout," \
             "the only one this decoder understands"
@@ -270,96 +276,73 @@ function print_osfp_transceiver()
     u8_block1_at=$((strings_at + 48))
     u8_block2_at=$((u8_block1_at + 22))
     valid_at=$((u8_block2_at + 42))
-    if ((RESP_BYTES[u8_block1_at] == 0)); then
-        echo "  (empty cage)"
-        return
-    fi
 
+    echo "  present         : ${RESP_BYTES[u8_block1_at]}"
     echo "  vendor          : $(read_ascii_string "$strings_at" 16)"
     echo "  part_num        : $(read_ascii_string $((strings_at + 16)) 16)"
     echo "  serial_num      : $(read_ascii_string $((strings_at + 32)) 16)"
     read_uint32 "$base"
-    printf '  sff8042_code    : 0x%08x\n' "$VALUE"
+    printf '  sff8024_code    : 0x%08x\n' "$VALUE"
     printf '  trans_type      : %d  media: %d  subtype: %d\n' \
         "${RESP_BYTES[u8_block1_at + 2]}" "${RESP_BYTES[u8_block1_at + 3]}" \
         "${RESP_BYTES[u8_block1_at + 4]}"
     read_uint32 $((base + 4))
     echo "  cable_length    : $VALUE m"
-    if ((RESP_BYTES[u8_block1_at + 5])); then
-        read_uint16 $((base + 8))
-        printf '  fw_active       : %d.%d.%d\n' \
-            "${RESP_BYTES[u8_block1_at + 6]}" "${RESP_BYTES[u8_block1_at + 7]}" "$VALUE"
-    fi
-    if ((RESP_BYTES[u8_block1_at + 8])); then
-        read_uint16 $((base + 10))
-        printf '  fw_inactive     : %d.%d.%d\n' \
-            "${RESP_BYTES[u8_block1_at + 9]}" "${RESP_BYTES[u8_block1_at + 10]}" "$VALUE"
-    fi
-    if ((RESP_BYTES[u8_block1_at + 11])); then
-        echo "  temp            : $(read_temperature $((base + 12))) C"
-    fi
-    if ((RESP_BYTES[u8_block1_at + 12])); then
-        echo "  temp_alarm      : [$(read_temperature $((base + 20)))," \
-            "$(read_temperature $((base + 18)))] C"
-        echo "  temp_warn       : [$(read_temperature $((base + 16)))," \
-            "$(read_temperature $((base + 14)))] C"
-    fi
-    for ((i = 0; i < 7; i++)); do
-        if ((RESP_BYTES[u8_block1_at + 13 + i])); then
-            flags+="${flags:+, }${OSFP_FLAGS[i]}"
-        fi
+    # Readings print even when invalid; these flags tell which ones to trust.
+    echo "  valid           :"
+    for i in "${!OSFP_VALID_FLAGS[@]}"; do
+        printf '    %-20s= %d\n' "${OSFP_VALID_FLAGS[i]}" "${RESP_BYTES[base + i]}"
     done
+    read_uint16 $((base + 8))
+    printf '  fw_active       : %d.%d.%d\n' \
+        "${RESP_BYTES[u8_block1_at + 6]}" "${RESP_BYTES[u8_block1_at + 7]}" "$VALUE"
+    read_uint16 $((base + 10))
+    printf '  fw_inactive     : %d.%d.%d\n' \
+        "${RESP_BYTES[u8_block1_at + 9]}" "${RESP_BYTES[u8_block1_at + 10]}" "$VALUE"
+    echo "  temp            : $(read_temperature $((base + 12))) C"
+    echo "  temp_alarm      : [$(read_temperature $((base + 20)))," \
+        "$(read_temperature $((base + 18)))] C"
+    echo "  temp_warn       : [$(read_temperature $((base + 16)))," \
+        "$(read_temperature $((base + 14)))] C"
     printf '  ready           : %d  los_mask: 0x%02x\n' \
         "${RESP_BYTES[u8_block1_at + 1]}" "${RESP_BYTES[u8_block1_at + 20]}"
-    if [ -n "$flags" ]; then
-        echo "  flags           : $flags"
-    fi
+    echo "  flags           :"
+    for i in "${!OSFP_FLAGS[@]}"; do
+        printf '    %-20s= %d\n' "${OSFP_FLAGS[i]}" "${RESP_BYTES[base + i]}"
+    done
 
-    if ((RESP_BYTES[u8_block2_at + 33])); then
-        enum_name -v "${RESP_BYTES[u8_block2_at]}" "${OSFP_MOD_STATES[@]}"
-        printf '  mod_state       : %s  fault_cause: 0x%02x\n' \
-            "$TEXT" "${RESP_BYTES[u8_block2_at + 1]}"
-        printf '  flags(mod/tv/a12/a3c): %02x %02x %02x %02x\n' \
-            "${RESP_BYTES[u8_block2_at + 2]}" "${RESP_BYTES[u8_block2_at + 3]}" \
-            "${RESP_BYTES[u8_block2_at + 4]}" "${RESP_BYTES[u8_block2_at + 5]}"
-        printf '  power_class     : %d  max_power: %s W\n' \
-            "${RESP_BYTES[u8_block2_at + 6]}" \
-            "$(format_fixed_point "${RESP_BYTES[u8_block2_at + 7]}" 4 2)"
-    fi
-    if ((RESP_BYTES[u8_block2_at + 34])); then
-        TEXT=""
-        for ((i = 0; i < 8; i++)); do
-            printf -v VALUE '%x' "${RESP_BYTES[u8_block2_at + 8 + i]}"
-            TEXT+="${TEXT:+ }$VALUE"
-        done
-        echo "  dp_state[]      : $TEXT"
-    fi
-    if ((RESP_BYTES[u8_block2_at + 37])); then
-        read_uint16 $((base + 222))
-        printf -v FORMATTED '%.3f' "${VALUE}e-4"
-        echo "  vcc             : $FORMATTED V"
-        read_int16 $((base + 230))
-        echo "  aux_mon[]       : $(format_value_list $((base + 224)) 3 int16)" \
-            "  custom: $VALUE"
-    fi
-    if ((RESP_BYTES[u8_block2_at + 38])); then
-        echo "  vcc_thresh      : $(format_value_list $((base + 232)) 4 uint16)" \
-            " (hi_al,lo_al,hi_wn,lo_wn, 100uV)"
-        echo "  aux_thresh      : $(format_value_list $((base + 240)) 12 int16)"
-    fi
-    if ((RESP_BYTES[u8_block2_at + 35])); then
-        echo "  tx_power (0.1uW): $(format_value_list $((base + 150)) 8 uint16)"
-        echo "  rx_power (0.1uW): $(format_value_list $((base + 166)) 8 uint16)"
-        echo "  tx_bias  (2uA)  : $(format_value_list $((base + 182)) 8 uint16)"
-        echo "  tx_pwr_flags    : $(format_value_list $((u8_block2_at + 16)) 4 hex8)"
-        echo "  rx_pwr_flags    : $(format_value_list $((u8_block2_at + 24)) 4 hex8)"
-        echo "  tx_bias_flags   : $(format_value_list $((u8_block2_at + 20)) 4 hex8)"
-    fi
-    if ((RESP_BYTES[u8_block2_at + 36])); then
-        echo "  tx_power_thresh : $(format_value_list $((base + 198)) 4 uint16)"
-        echo "  rx_power_thresh : $(format_value_list $((base + 214)) 4 uint16)"
-        echo "  tx_bias_thresh  : $(format_value_list $((base + 206)) 4 uint16)"
-    fi
+    enum_name -v "${RESP_BYTES[u8_block2_at]}" "${OSFP_MOD_STATES[@]}"
+    printf '  mod_state       : %s  fault_cause: 0x%02x\n' \
+        "$TEXT" "${RESP_BYTES[u8_block2_at + 1]}"
+    printf '  flags(mod/tv/a12/a3c): %02x %02x %02x %02x\n' \
+        "${RESP_BYTES[@]:u8_block2_at + 2:4}"
+    printf '  power_class     : %d  max_power: %s W\n' \
+        "${RESP_BYTES[u8_block2_at + 6]}" \
+        "$(format_fixed_point "${RESP_BYTES[u8_block2_at + 7]}" 4 2)"
+    TEXT=""
+    for ((i = 0; i < 8; i++)); do
+        printf -v VALUE '%x' "${RESP_BYTES[u8_block2_at + 8 + i]}"
+        TEXT+="${TEXT:+ }$VALUE"
+    done
+    echo "  dp_state[]      : $TEXT"
+    read_uint16 $((base + 222))
+    printf -v FORMATTED '%.3f' "${VALUE}e-4"
+    echo "  vcc             : $FORMATTED V"
+    read_int16 $((base + 230))
+    echo "  aux_mon[]       : $(format_value_list $((base + 224)) 3 int16)" \
+        "  custom: $VALUE"
+    echo "  vcc_thresh      : $(format_value_list $((base + 232)) 4 uint16)" \
+        " (hi_al,lo_al,hi_wn,lo_wn, 100uV)"
+    echo "  aux_thresh      : $(format_value_list $((base + 240)) 12 int16)"
+    echo "  tx_power (0.1uW): $(format_value_list $((base + 150)) 8 uint16)"
+    echo "  rx_power (0.1uW): $(format_value_list $((base + 166)) 8 uint16)"
+    echo "  tx_bias  (2uA)  : $(format_value_list $((base + 182)) 8 uint16)"
+    echo "  tx_pwr_flags    : $(format_value_list $((u8_block2_at + 16)) 4 hex8)"
+    echo "  rx_pwr_flags    : $(format_value_list $((u8_block2_at + 24)) 4 hex8)"
+    echo "  tx_bias_flags   : $(format_value_list $((u8_block2_at + 20)) 4 hex8)"
+    echo "  tx_power_thresh : $(format_value_list $((base + 198)) 4 uint16)"
+    echo "  rx_power_thresh : $(format_value_list $((base + 214)) 4 uint16)"
+    echo "  tx_bias_thresh  : $(format_value_list $((base + 206)) 4 uint16)"
     printf '  masks tx_fault/tx_lol/rx_lol/tx_eq/rx_los: %02x %02x %02x %02x %02x\n' \
         "${RESP_BYTES[u8_block2_at + 28]}" "${RESP_BYTES[u8_block2_at + 29]}" \
         "${RESP_BYTES[u8_block2_at + 30]}" "${RESP_BYTES[u8_block2_at + 31]}" \
@@ -412,7 +395,7 @@ function print_ltssm_history_entry()
 function print_pcie_port_state()
 {
     local base=$1 size=$2 port cur_gen cur_width cap_gen cap_width
-    local reversed="" state event mac_up fault_reason
+    local state event mac_up
     if ((size < 44)); then
         echo "  PCIe Port: truncated ($size bytes)"
         return
@@ -429,10 +412,8 @@ function print_pcie_port_state()
     cap_gen=$TEXT
     read_int32 $((base + 8))
     cap_width=$VALUE
-    if ((RESP_BYTES[base + 20])); then
-        reversed="reversed"
-    fi
-    echo "  port $port: $cur_gen x$cur_width  (cap $cap_gen x$cap_width)  $reversed"
+    echo "  port $port: $cur_gen x$cur_width  (cap $cap_gen x$cap_width)" \
+        " cur_reversed=${RESP_BYTES[base + 20]}"
 
     read_int32 $((base + 36))
     enum_name -v "$VALUE" "${PCIE_PORT_STATES[@]}"
@@ -455,16 +436,10 @@ function print_pcie_port_state()
     printf '%04x\n' "$VALUE"
 
     if ((size >= 124)); then
-        fault_reason=$(read_ascii_string $((base + 44)) 80)
-        if [ -n "$fault_reason" ]; then
-            echo "  fault_reason      : $fault_reason"
-        fi
+        echo "  fault_reason      : $(read_ascii_string $((base + 44)) 80)"
     fi
     if ((size >= 204)); then
-        fault_reason=$(read_ascii_string $((base + 124)) 80)
-        if [ -n "$fault_reason" ]; then
-            echo "  last_fault_reason : $fault_reason"
-        fi
+        echo "  last_fault_reason : $(read_ascii_string $((base + 124)) 80)"
     fi
 }
 
@@ -614,7 +589,7 @@ function parse_category_descriptions()
         read_le_uint "$RECORD_DATA_OFFSET" $((RECORD_LEN > 8 ? 8 : RECORD_LEN))
         case $((field % details)) in
             0)
-                printf -v TEXT '0x%04x' $((VALUE & 0xfff))
+                printf -v TEXT '0x%04x' "$VALUE"
                 CATEGORY_ID[index]=$TEXT
                 CATEGORY_NAME[index]=""
                 CATEGORY_VERSION[index]="?"

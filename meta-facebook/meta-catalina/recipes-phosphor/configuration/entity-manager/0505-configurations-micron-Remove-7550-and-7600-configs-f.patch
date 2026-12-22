@@ -1,0 +1,108 @@
+From 3ee7c7a4235a7383d0e71d320bad642db4ffd8ec Mon Sep 17 00:00:00 2001
+From: Alex Wang <alex.ts.wang@fii-foxconn.com>
+Date: Tue, 15 Dec 2026 00:08:19 +0800
+Subject: [PATCH] configurations: micron: Remove 7550 and 7600 configs for
+ Clemente
+
+Clemente already defines its Micron SSDs in
+meta/clemente/clemente_hdd_nvme.json (HDDBOARD{0,1}_SSD{0,1}_TEMP_C).
+The generic micron/7550.json and micron/7600.json configurations probe
+only the FRU product name and manufacturer, so they also match the
+Clemente SSDs and add a second temperature sensor (NVMe <n> Temp) and
+inventory item (SSD 7550/7600 <n>) for the same drive.
+
+Remove both configurations from the Clemente build.
+
+Signed-off-by: Alex Wang <alex.ts.wang@fii-foxconn.com>
+---
+ configurations/meson.build      |  2 --
+ configurations/micron/7550.json | 28 ----------------------------
+ configurations/micron/7600.json | 28 ----------------------------
+ 3 files changed, 58 deletions(-)
+ delete mode 100644 configurations/micron/7550.json
+ delete mode 100644 configurations/micron/7600.json
+
+diff --git a/configurations/meson.build b/configurations/meson.build
+index f45162b..f3eaa2e 100644
+--- a/configurations/meson.build
++++ b/configurations/meson.build
+@@ -371,8 +371,6 @@ configs = [
+     'meta/yv5/yosemite5_t22_chassis.json',
+     'meta/yv5/yosemite5_t2_chassis.json',
+     'micron/7450.json',
+-    'micron/7550.json',
+-    'micron/7600.json',
+     'nuvoton/npcm8xx_evb.json',
+     'nvidia/bluefield4_b4240v.json',
+     'nvidia/bmc_p3809.json',
+diff --git a/configurations/micron/7550.json b/configurations/micron/7550.json
+deleted file mode 100644
+index e4475de..0000000
+--- a/configurations/micron/7550.json
++++ /dev/null
+@@ -1,28 +0,0 @@
+-{
+-    "Exposes": [
+-        {
+-            "Address": "$address",
+-            "Bus": "$bus",
+-            "Name": "NVMe $index FRU",
+-            "Type": "EEPROM"
+-        },
+-        {
+-            "Address": "0x6a",
+-            "Bus": "$bus",
+-            "Name": "NVMe $index Temp",
+-            "Type": "NVME1000"
+-        }
+-    ],
+-    "Name": "SSD 7550 $index",
+-    "Probe": "xyz.openbmc_project.FruDevice({'PRODUCT_PRODUCT_NAME': '7550', 'PRODUCT_MANUFACTURER': 'MICRON'})",
+-    "Type": "NVMe",
+-    "xyz.openbmc_project.Inventory.Decorator.Asset": {
+-        "Manufacturer": "$PRODUCT_MANUFACTURER",
+-        "Model": "$PRODUCT_PRODUCT_NAME",
+-        "PartNumber": "$PRODUCT_PART_NUMBER",
+-        "SerialNumber": "$PRODUCT_SERIAL_NUMBER"
+-    },
+-    "xyz.openbmc_project.Inventory.Item.Chassis": {
+-        "Type": "xyz.openbmc_project.Inventory.Item.Chassis.ChassisType.Module"
+-    }
+-}
+diff --git a/configurations/micron/7600.json b/configurations/micron/7600.json
+deleted file mode 100644
+index 770c484..0000000
+--- a/configurations/micron/7600.json
++++ /dev/null
+@@ -1,28 +0,0 @@
+-{
+-    "Exposes": [
+-        {
+-            "Address": "$address",
+-            "Bus": "$bus",
+-            "Name": "NVMe $index FRU",
+-            "Type": "EEPROM"
+-        },
+-        {
+-            "Address": "0x6a",
+-            "Bus": "$bus",
+-            "Name": "NVMe $index Temp",
+-            "Type": "NVME1000"
+-        }
+-    ],
+-    "Name": "SSD 7600 $index",
+-    "Probe": "xyz.openbmc_project.FruDevice({'PRODUCT_PRODUCT_NAME': '7600', 'PRODUCT_MANUFACTURER': 'MICRON'})",
+-    "Type": "NVMe",
+-    "xyz.openbmc_project.Inventory.Decorator.Asset": {
+-        "Manufacturer": "$PRODUCT_MANUFACTURER",
+-        "Model": "$PRODUCT_PRODUCT_NAME",
+-        "PartNumber": "$PRODUCT_PART_NUMBER",
+-        "SerialNumber": "$PRODUCT_SERIAL_NUMBER"
+-    },
+-    "xyz.openbmc_project.Inventory.Item.Chassis": {
+-        "Type": "xyz.openbmc_project.Inventory.Item.Chassis.ChassisType.Module"
+-    }
+-}
+-- 
+2.43.0
+

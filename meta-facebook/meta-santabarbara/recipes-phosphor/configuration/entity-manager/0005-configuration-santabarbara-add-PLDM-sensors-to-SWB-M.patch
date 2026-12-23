@@ -4,22 +4,83 @@ Date: Wed, 10 Jun 2026 10:33:08 +0800
 Subject: [PATCH] configuration: santabarbara: add PLDM sensors to SWB
  MCTPI2CTarget
 
-Add PLDMSensors (TEMP_C) and Inventory fields to SWB_SCO1-4 in the AEB
-switch board config and SWB_PEX in the BRCM switch board config.
+Add PLDMSensors (TEMP_C) and Inventory fields to MCTPI2CTarget entries:
+- SWB_SCO1-4 in AEB and AEB VR-RTT switch board configs
+- SWB_PEX in BRCM and BRCM VR-SNI switch board configs
 
 Ref: https://gerrit.openbmc.org/c/openbmc/entity-manager/+/91145
 Change-Id: I953d1fdab22ca08b54d588b383e0efe4c112769a
 Signed-off-by: Freddie Jheng <Freddie.Jheng@quantatw.com>
 ---
- .../santabarbara_pcie_switch_board_aeb.json   | 28 +++++++++++++++++++
- .../santabarbara_pcie_switch_board_brcm.json  |  7 +++++
- 2 files changed, 35 insertions(+)
+ .../santabarbara_pcie_switch_board_aeb.json        | 28 ++++++++++++++++++++++
+ .../santabarbara_pcie_switch_board_aeb_vr_rtt.json | 28 ++++++++++++++++++++++
+ .../santabarbara_pcie_switch_board_brcm.json       |  7 ++++++
+ ...santabarbara_pcie_switch_board_brcm_vr_sni.json |  7 ++++++
+ 4 files changed, 70 insertions(+)
 
 diff --git a/configurations/meta/santabarbara/santabarbara_pcie_switch_board_aeb.json b/configurations/meta/santabarbara/santabarbara_pcie_switch_board_aeb.json
 index 65d5214..28013ca 100644
 --- a/configurations/meta/santabarbara/santabarbara_pcie_switch_board_aeb.json
 +++ b/configurations/meta/santabarbara/santabarbara_pcie_switch_board_aeb.json
 @@ -486,25 +486,53 @@
+         {
+             "Address": "0x20",
+             "Bus": "114",
++            "Inventory": "",
+             "Name": "SWB_SCO1",
++            "PLDMSensors": [
++                {
++                    "ID": 6144,
++                    "Name": "TEMP_C"
++                }
++            ],
+             "Type": "MCTPI2CTarget"
+         },
+         {
+             "Address": "0x21",
+             "Bus": "115",
++            "Inventory": "",
+             "Name": "SWB_SCO2",
++            "PLDMSensors": [
++                {
++                    "ID": 6144,
++                    "Name": "TEMP_C"
++                }
++            ],
+             "Type": "MCTPI2CTarget"
+         },
+         {
+             "Address": "0x22",
+             "Bus": "116",
++            "Inventory": "",
+             "Name": "SWB_SCO3",
++            "PLDMSensors": [
++                {
++                    "ID": 6144,
++                    "Name": "TEMP_C"
++                }
++            ],
+             "Type": "MCTPI2CTarget"
+         },
+         {
+             "Address": "0x23",
+             "Bus": "117",
++            "Inventory": "",
+             "Name": "SWB_SCO4",
++            "PLDMSensors": [
++                {
++                    "ID": 6144,
++                    "Name": "TEMP_C"
++                }
++            ],
+             "Type": "MCTPI2CTarget"
+         },
+         {
+diff --git a/configurations/meta/santabarbara/santabarbara_pcie_switch_board_aeb_vr_rtt.json b/configurations/meta/santabarbara/santabarbara_pcie_switch_board_aeb_vr_rtt.json
+index 1111111..2222222 100644
+--- a/configurations/meta/santabarbara/santabarbara_pcie_switch_board_aeb_vr_rtt.json
++++ b/configurations/meta/santabarbara/santabarbara_pcie_switch_board_aeb_vr_rtt.json
+@@ -682,25 +682,53 @@
          {
              "Address": "0x20",
              "Bus": "114",
@@ -92,6 +153,24 @@ index fa53a6e..ee88286 100644
              "Type": "MCTPI2CTarget"
          },
          {
+diff --git a/configurations/meta/santabarbara/santabarbara_pcie_switch_board_brcm_vr_sni.json b/configurations/meta/santabarbara/santabarbara_pcie_switch_board_brcm_vr_sni.json
+index 3333333..4444444 100644
+--- a/configurations/meta/santabarbara/santabarbara_pcie_switch_board_brcm_vr_sni.json
++++ b/configurations/meta/santabarbara/santabarbara_pcie_switch_board_brcm_vr_sni.json
+@@ -468,7 +468,14 @@
+         {
+             "Address": "0x62",
+             "Bus": "114",
++            "Inventory": "",
+             "Name": "SWB_PEX",
++            "PLDMSensors": [
++                {
++                    "ID": 1,
++                    "Name": "TEMP_C"
++                }
++            ],
+             "Type": "MCTPI2CTarget"
+         },
+         {
 -- 
 2.53.0-Meta
-

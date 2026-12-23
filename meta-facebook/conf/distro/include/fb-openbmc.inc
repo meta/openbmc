@@ -35,7 +35,10 @@ EXTRA_USERS_PARAMS += " \
 
 OPENBMC_FB_DEFAULT_FEATURE = "ext2 ipv6 largefile usbgadget usbhost nfs zeroconf package-management ipv4 ptest"
 OPENBMC_BOARD_FEATURE ?= ""
-DISTRO_FEATURES = "${DISTRO_FEATURES_LIBC} ${OPENBMC_FB_DEFAULT_FEATURE} ${OPENBMC_BOARD_FEATURE}"
+# NOTE: this used to reference ${DISTRO_FEATURES_LIBC}, which upstream
+# removed after rocko. The rocko libc-* features it supplied are
+# restored by conf/distro/openbmc-yocto-rocko.inc on rocko only.
+DISTRO_FEATURES = "${OPENBMC_FB_DEFAULT_FEATURE} ${OPENBMC_BOARD_FEATURE}"
 DISTRO_FEATURES_OPTED_OUT = "\
     pulseaudio bluez5 gobject-introspection-data ldconfig seccomp vulkan"
 

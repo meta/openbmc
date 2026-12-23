@@ -19,3 +19,10 @@ BB_DANGLINGAPPENDS_WARNONLY = "1"
 # Master eliminated the virtual/${TARGET_PREFIX} variables, so we needed to
 # adjust some recipes to use `${VIRTUAL_CROSS_CC}` and populate it here.
 VIRTUAL_CROSS_CC ?= "virtual/${TARGET_PREFIX}gcc"
+
+# fb-openbmc.inc's DISTRO_FEATURES used to reference
+# ${DISTRO_FEATURES_LIBC}, which upstream removed after rocko (where
+# default-distrovars defined it with the libc-* features). Restore
+# those features for rocko here. This file is only included on rocko
+# (via fb-base.inc), where upstream still defines the variable.
+DISTRO_FEATURES_append = " ${DISTRO_FEATURES_LIBC}"

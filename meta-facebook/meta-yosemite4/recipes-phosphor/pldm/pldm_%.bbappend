@@ -33,6 +33,7 @@ do_install:append() {
     install -d ${D}${systemd_system_unitdir}/pldmd.service.d
     install -m 0644 ${UNPACKDIR}/yosemite4.conf ${D}${systemd_system_unitdir}/pldmd.service.d/
 
+    install -d ${D}${libexecdir}/${PN}
     install -m 0755 ${UNPACKDIR}/pldmd-exit-handler ${D}${libexecdir}/${PN}/
     install -m 0644 ${UNPACKDIR}/pldmd-exit-handler.service ${D}${systemd_system_unitdir}
 }

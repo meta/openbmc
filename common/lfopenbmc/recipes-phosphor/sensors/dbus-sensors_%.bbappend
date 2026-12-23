@@ -34,16 +34,15 @@ SRC_URI:append = " \
     file://0031-PSUSensor-add-RAA229639-and-RAA229640-support.patch \
     file://0032-smbpbi-add-sensor-reading-retry-on-next-polling-when.patch \
     file://0033-fansensor-Log-fan-presence-events.patch \
-    file://0034-nvidia-gpu-fix-running-association-direction.patch \
-    file://0035-mctp-add-an-sdbusplus-async-MCTP-requester.patch \
-    file://0036-amd-bulk-telemetry-add-bulk-telemetry-sensor-service.patch \
-    file://0037-amd-bulk-telemetry-add-OCP-VDM-message-header-and-re.patch \
-    file://0038-amd-bulk-telemetry-add-bulk-telemetry-command-encodi.patch \
-    file://0039-amd-bulk-telemetry-discover-MCTP-endpoints-and-poll-.patch \
-    file://0040-amd-bulk-telemetry-publish-OSFP-transceiver-telemetr.patch \
-    file://0041-amd-bulk-telemetry-publish-MAC-and-RDMA-port-counter.patch \
-    file://0042-amd-bulk-telemetry-publish-the-PCIe-link-and-its-err.patch \
-    file://0043-psusensor-mark-device-rejected-sensors-unavailable.patch \
+    file://0034-mctp-add-an-sdbusplus-async-MCTP-requester.patch \
+    file://0035-amd-bulk-telemetry-add-bulk-telemetry-sensor-service.patch \
+    file://0036-amd-bulk-telemetry-add-OCP-VDM-message-header-and-re.patch \
+    file://0037-amd-bulk-telemetry-add-bulk-telemetry-command-encodi.patch \
+    file://0038-amd-bulk-telemetry-discover-MCTP-endpoints-and-poll-.patch \
+    file://0039-amd-bulk-telemetry-publish-OSFP-transceiver-telemetr.patch \
+    file://0040-amd-bulk-telemetry-publish-MAC-and-RDMA-port-counter.patch \
+    file://0041-amd-bulk-telemetry-publish-the-PCIe-link-and-its-err.patch \
+    file://0042-psusensor-mark-device-rejected-sensors-unavailable.patch \
 "
 
 SRC_URI:append:mf-fb-liquid-cooled = " \

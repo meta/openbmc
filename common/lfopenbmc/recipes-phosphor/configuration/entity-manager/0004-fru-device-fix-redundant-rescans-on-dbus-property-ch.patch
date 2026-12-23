@@ -1,4 +1,4 @@
-From 0659b47cf6e90917d04b27e1bcff8bcf1a2dfd69 Mon Sep 17 00:00:00 2001
+From 7b5eb21b4527a0827c9d6893274f006ee744aeb8 Mon Sep 17 00:00:00 2001
 From: Potin Lai <potin.lai@quantatw.com>
 Date: Wed, 30 Sep 2026 20:03:35 +0800
 Subject: [PATCH] fru-device: fix redundant rescans on dbus property changes
@@ -31,10 +31,10 @@ Change-Id: I80eed110a5fef99df7207c9508ab2135e5554cf6
  1 file changed, 8 insertions(+), 8 deletions(-)
 
 diff --git a/src/fru_device/main.cpp b/src/fru_device/main.cpp
-index 084f967..f984f1e 100644
+index da866e0..e18b055 100644
 --- a/src/fru_device/main.cpp
 +++ b/src/fru_device/main.cpp
-@@ -99,17 +99,17 @@ int main()
+@@ -95,17 +95,17 @@ int main()
              auto findState = values.find("CurrentHostState");
              if (findState != values.end())
              {

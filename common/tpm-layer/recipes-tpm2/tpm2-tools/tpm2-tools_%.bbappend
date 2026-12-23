@@ -5,4 +5,4 @@ RDEPENDS:${PN}:remove = "${@bb.utils.contains('DISTRO_FEATURES', 'systemd', '', 
 FILESEXTRAPATHS:prepend := "${THISDIR}/${PN}:"
 
 # meta-phosphor already supplies this backport when that layer is present.
-SRC_URI:append = "${@' file://0001-use-asn1-getters.patch' if d.getVar('PV') == '5.7' and 'phosphor-layer' not in d.getVar('BBFILE_COLLECTIONS').split() else ''}"
+SRC_URI:append = "${@' file://0001-use-asn1-getters.patch' if d.getVar('PV') == '5.7' and 'meta-phosphor' not in d.getVar('BBFILE_COLLECTIONS').split() else ''}"

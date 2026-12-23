@@ -16,9 +16,9 @@ BBLAYERS ?= " \
   ##OEROOT##/meta-security/meta-tpm \
   ##OEROOT##/meta-phosphor \
   ##OEROOT##/meta-aspeed \
-  ##OEROOT##/meta-facebook \
+  ##OEROOT##/meta-facebook/meta-common \
   ##OEROOT##/meta-facebook/meta-bletchley \
-  ##OEROOT##/meta-facebook/meta-bletchley/meta-bletchley15 \
+  ##OEROOT##/meta-facebook/meta-bletchley15 \
   ##OEROOT##/../.. \
   ##OEROOT##/../../meta-facebook \
   ##OEROOT##/../../meta-facebook/meta-bletchley \

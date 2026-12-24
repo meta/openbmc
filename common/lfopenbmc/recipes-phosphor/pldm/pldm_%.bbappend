@@ -100,6 +100,7 @@ SRC_URI:append:openbmc-fb-lf = " \
 # 0043 https://gerrit.openbmc.org/c/openbmc/pldm/+/98114
 # 0044 https://gerrit.openbmc.org/c/openbmc/pldm/+/98115
 # 0045 https://gerrit.openbmc.org/c/openbmc/pldm/+/98116
+# 0046 https://gerrit.openbmc.org/c/openbmc/pldm/+/98258
 SRC_URI:append:openbmc-fb-lf = " \
     file://0039-fw-update-defer-freeing-a-completed-item-updater.patch \
     file://0040-fw-update-answer-a-retried-Transfer-Verify-ApplyComp.patch \
@@ -108,6 +109,7 @@ SRC_URI:append:openbmc-fb-lf = " \
     file://0043-fw-update-fail-the-update-when-a-request-cannot-be-s.patch \
     file://0044-fw-update-fail-an-update-whose-device-goes-away-or-i.patch \
     file://0045-fw-update-time-the-waits-for-VerifyComplete-and-Appl.patch \
+    file://0046-fw-update-resolve-Board-property-for-MCTPUSBDevice.patch \
 "
 
 # Build pldm with NDEBUG so assert() compiles out. stdexec's

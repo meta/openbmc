@@ -1,0 +1,323 @@
+From 90ddf131cb109822d48902393a7433b8683f0440 Mon Sep 17 00:00:00 2001
+From: Peter Yin <peter.yin@quantatw.com>
+Date: Wed, 23 Dec 2026 15:27:25 +0800
+Subject: [PATCH] fw-update: resolve board path from MCTPUSBDevice Board
+ property
+
+Entity-Manager exposes MCTPUSBDevice records under a Platform
+configuration object (for example,
+'/xyz/openbmc_project/inventory/system/platform/<Platform>/<Name>'),
+where the parent does not implement
+xyz.openbmc_project.Inventory.Item.Board. Because getBoardPath() only
+queries GetAncestors for Inventory.Item.Board, firmware inventory
+entries fall back to the placeholder PLDM_Device board path and
+Terminus uses the platform path as inventoryPath for PLDM sensors.
+
+Add a shared pldm::utils::getBoardPathFromMctpUsb() helper that reads
+the Board property from xyz.openbmc_project.Configuration.MCTPUSBDevice,
+sanitizes it using Entity-Manager's object path rules, and looks up the
+actual matching xyz.openbmc_project.Inventory.Item.Board object path
+under '/xyz/openbmc_project/inventory/system'. Reuse this lookup in both
+fw-update/firmware_inventory_manager.cpp and platform-mc/terminus.cpp so
+firmware inventory and PLDM sensors associate with the same resolved
+board path while keeping their existing fallbacks if no board matches.
+
+Upstream-Status: Submitted [https://gerrit.openbmc.org/c/openbmc/pldm/+/98258]
+Signed-off-by: Peter Yin <peter.yin@quantatw.com>
+---
+ common/utils.cpp                              |  58 ++++++++
+ common/utils.hpp                              |  16 +++
+ fw-update/firmware_inventory_manager.cpp      |  10 ++
+ .../test/firmware_inventory_manager_test.cpp  | 126 ++++++++++++++++++
+ platform-mc/terminus.cpp                      |   5 +
+ 5 files changed, 215 insertions(+)
+
+diff --git a/common/utils.cpp b/common/utils.cpp
+index 8e35ec4..7d3c3b9 100644
+--- a/common/utils.cpp
++++ b/common/utils.cpp
+@@ -11,6 +11,7 @@
+ 
+ #include <xyz/openbmc_project/BIOSConfig/Manager/client.hpp>
+ #include <xyz/openbmc_project/Common/error.hpp>
++#include <xyz/openbmc_project/Inventory/Item/Board/common.hpp>
+ #include <xyz/openbmc_project/Inventory/Item/common.hpp>
+ #include <xyz/openbmc_project/Logging/Create/client.hpp>
+ #include <xyz/openbmc_project/ObjectMapper/client.hpp>
+@@ -41,6 +42,8 @@ using BIOSConfigManager =
+     sdbusplus::client::xyz::openbmc_project::bios_config::Manager<>;
+ using PLDMEvent = sdbusplus::common::xyz::openbmc_project::pldm::Event;
+ using InventoryItem = sdbusplus::common::xyz::openbmc_project::inventory::Item;
++using InventoryItemBoard =
++    sdbusplus::common::xyz::openbmc_project::inventory::item::Board;
+ 
+ constexpr const char* MCTP_INTERFACE_CC = "au.com.codeconstruct.MCTP.Endpoint1";
+ constexpr const char* MCTP_ENDPOINT_RECOVER_METHOD = "Recover";
+@@ -1162,5 +1165,60 @@ size_t MMapHandler::getSize() const
+     return size;
+ }
+ 
++std::optional<std::filesystem::path> getBoardPathFromMctpUsb(
++    const DBusHandler& handler, const std::string& path)
++{
++    constexpr auto mctpUsbDeviceInterface =
++        "xyz.openbmc_project.Configuration.MCTPUSBDevice";
++    constexpr auto inventorySystemPath =
++        "/xyz/openbmc_project/inventory/system";
++
++    std::string boardName;
++    try
++    {
++        auto boardVal = handler.getDbusPropertyVariant(
++            path.c_str(), "Board", mctpUsbDeviceInterface);
++        const auto* board = std::get_if<std::string>(&boardVal);
++        if (!board || board->empty())
++        {
++            return std::nullopt;
++        }
++        boardName = *board;
++        for (char& ch : boardName)
++        {
++            if (!std::isalnum(static_cast<unsigned char>(ch)) && ch != '_')
++            {
++                ch = '_';
++            }
++        }
++    }
++    catch (const std::exception&)
++    {
++        return std::nullopt;
++    }
++
++    try
++    {
++        auto boardPaths = handler.getSubTreePaths(
++            inventorySystemPath, 0, {InventoryItemBoard::interface});
++        for (const auto& candidate : boardPaths)
++        {
++            std::filesystem::path candidatePath(candidate);
++            if (candidatePath.filename() == boardName)
++            {
++                return candidatePath;
++            }
++        }
++    }
++    catch (const std::exception& e)
++    {
++        error(
++            "Failed to resolve board path for Board '{BOARD}' from '{PATH}': {ERROR}",
++            "BOARD", boardName, "PATH", path, "ERROR", e);
++    }
++
++    return std::nullopt;
++}
++
+ } // namespace utils
+ } // namespace pldm
+diff --git a/common/utils.hpp b/common/utils.hpp
+index 18fbd3e..4a7ea46 100644
+--- a/common/utils.hpp
++++ b/common/utils.hpp
+@@ -869,5 +869,21 @@ class MMapHandler
+     bool ownsFd = false;
+ };
+ 
++/** @brief Resolve the Inventory.Item.Board D-Bus path from an MCTPUSBDevice
++ *         Board property
++ *
++ *  Reads the "Board" property from
++ *  xyz.openbmc_project.Configuration.MCTPUSBDevice at @p path, sanitizes it
++ *  using Entity-Manager's object path rules, and returns the matching
++ *  xyz.openbmc_project.Inventory.Item.Board object path under
++ *  /xyz/openbmc_project/inventory/system.
++ *
++ *  @param[in] handler - D-Bus handler for querying properties and subtree paths
++ *  @param[in] path - D-Bus object path of the MCTPUSBDevice configuration
++ *  @return Resolved board path if found, std::nullopt otherwise
++ */
++std::optional<std::filesystem::path> getBoardPathFromMctpUsb(
++    const DBusHandler& handler, const std::string& path);
++
+ } // namespace utils
+ } // namespace pldm
+diff --git a/fw-update/firmware_inventory_manager.cpp b/fw-update/firmware_inventory_manager.cpp
+index 393e0a2..820663f 100644
+--- a/fw-update/firmware_inventory_manager.cpp
++++ b/fw-update/firmware_inventory_manager.cpp
+@@ -90,6 +90,11 @@ std::optional<std::filesystem::path> getBoardPath(
+     }
+     catch (const sdbusplus::exception_t& e)
+     {
++        if (auto boardPath =
++                pldm::utils::getBoardPathFromMctpUsb(handler, path))
++        {
++            return boardPath;
++        }
+         error("Failed to get ancestors for path {PATH}: {ERROR}", "PATH", path,
+               "ERROR", e);
+         return std::nullopt;
+@@ -97,6 +102,11 @@ std::optional<std::filesystem::path> getBoardPath(
+ 
+     if (response.empty())
+     {
++        if (auto boardPath =
++                pldm::utils::getBoardPathFromMctpUsb(handler, path))
++        {
++            return boardPath;
++        }
+         error(
+             "Failed to get unique board path for Inventory path {PATH}, found: {SIZE}",
+             "PATH", path, "SIZE", response.size());
+diff --git a/fw-update/test/firmware_inventory_manager_test.cpp b/fw-update/test/firmware_inventory_manager_test.cpp
+index 1663383..6852094 100644
+--- a/fw-update/test/firmware_inventory_manager_test.cpp
++++ b/fw-update/test/firmware_inventory_manager_test.cpp
+@@ -105,3 +105,129 @@ TEST(GetBoardPath_WithMockHandler, ReturnsExpectedBoardPath)
+               std::string::npos);
+     EXPECT_EQ(inventory->getVersion().version(), firmwareVersion);
+ }
++
++TEST(GetBoardPath_WithMctpUsbPlatformConfig, ResolvesBoardProperty)
++{
++    MockdBusHandler mockHandler;
++    InventoryPath platformConfigPath =
++        "/xyz/openbmc_project/inventory/system/platform/Test_Platform/CPU_0";
++
++    EXPECT_CALL(mockHandler, getAncestors(platformConfigPath, ::testing::_))
++        .WillOnce(::testing::Return(pldm::utils::GetAncestorsResponse{}));
++    EXPECT_CALL(
++        mockHandler,
++        getDbusPropertyVariant(
++            ::testing::StrEq(platformConfigPath), ::testing::StrEq("Board"),
++            ::testing::StrEq(
++                "xyz.openbmc_project.Configuration.MCTPUSBDevice")))
++        .WillOnce(::testing::Return(
++            pldm::utils::PropertyValue{std::string("Test Board 0")}));
++    EXPECT_CALL(mockHandler,
++                getSubTreePaths("/xyz/openbmc_project/inventory/system", 0,
++                                ::testing::_))
++        .WillOnce(::testing::Return(pldm::utils::GetSubTreePathsResponse{
++            "/xyz/openbmc_project/inventory/system/board/Other_Board",
++            "/xyz/openbmc_project/inventory/system/chassis/Test_Board_0"}));
++
++    auto boardPath = getBoardPath(mockHandler, platformConfigPath);
++    ASSERT_TRUE(boardPath.has_value());
++    EXPECT_EQ(*boardPath,
++              "/xyz/openbmc_project/inventory/system/chassis/Test_Board_0");
++}
++
++TEST(GetBoardPath_WithMctpUsbPlatformConfig, ReturnsNulloptWhenBoardNotFound)
++{
++    MockdBusHandler mockHandler;
++    InventoryPath platformConfigPath =
++        "/xyz/openbmc_project/inventory/system/platform/Test_Platform/CPU_0";
++
++    EXPECT_CALL(mockHandler, getAncestors(platformConfigPath, ::testing::_))
++        .WillOnce(::testing::Return(pldm::utils::GetAncestorsResponse{}));
++    EXPECT_CALL(
++        mockHandler,
++        getDbusPropertyVariant(
++            ::testing::StrEq(platformConfigPath), ::testing::StrEq("Board"),
++            ::testing::StrEq(
++                "xyz.openbmc_project.Configuration.MCTPUSBDevice")))
++        .WillOnce(::testing::Return(
++            pldm::utils::PropertyValue{std::string("Missing_Board")}));
++    EXPECT_CALL(mockHandler,
++                getSubTreePaths("/xyz/openbmc_project/inventory/system", 0,
++                                ::testing::_))
++        .WillOnce(::testing::Return(pldm::utils::GetSubTreePathsResponse{
++            "/xyz/openbmc_project/inventory/system/board/Other_Board"}));
++
++    auto boardPath = getBoardPath(mockHandler, platformConfigPath);
++    EXPECT_FALSE(boardPath.has_value());
++}
++
++TEST(GetBoardPath_WithMctpUsbPlatformConfig,
++     CreateFirmwareEntryUsesResolvedBoardName)
++{
++    MockdBusHandler mockHandler;
++    InventoryPath platformConfigPath =
++        "/xyz/openbmc_project/inventory/system/platform/Test_Platform/CPU_0";
++
++    EXPECT_CALL(mockHandler, getAncestors(platformConfigPath, ::testing::_))
++        .WillOnce(::testing::Return(pldm::utils::GetAncestorsResponse{}));
++    EXPECT_CALL(
++        mockHandler,
++        getDbusPropertyVariant(
++            ::testing::StrEq(platformConfigPath), ::testing::StrEq("Board"),
++            ::testing::StrEq(
++                "xyz.openbmc_project.Configuration.MCTPUSBDevice")))
++        .WillOnce(::testing::Return(
++            pldm::utils::PropertyValue{std::string("Test_Board_0")}));
++    EXPECT_CALL(mockHandler,
++                getSubTreePaths("/xyz/openbmc_project/inventory/system", 0,
++                                ::testing::_))
++        .WillOnce(::testing::Return(pldm::utils::GetSubTreePathsResponse{
++            "/xyz/openbmc_project/inventory/system/board/Test_Board_0"}));
++
++    Configurations configurations;
++    pldm::eid endpointId = 16;
++    pldm::UUID endpointUuid = "uuid";
++    pldm::MctpMedium endpointMedium = "medium";
++    pldm::NetworkId endpointNetId = 1;
++    pldm::MctpInfoName endpointName = "CPU_0";
++    configurations[platformConfigPath] =
++        std::make_tuple(endpointId, endpointUuid, endpointMedium, endpointNetId,
++                        endpointName, std::nullopt);
++
++    Event event(sdeventplus::Event::get_default());
++    TestInstanceIdDb instanceIdDb;
++    requester::Handler<requester::Request> handler(
++        nullptr, event, instanceIdDb, false, seconds(1), 2, milliseconds(100));
++
++    DescriptorMap descriptorMap{};
++    ComponentInfoMap componentInfoMap{};
++    DownstreamDescriptorMap downstreamDescriptorMap{};
++
++    AggregateUpdateManager updateManager(
++        event, handler, instanceIdDb, descriptorMap, downstreamDescriptorMap,
++        componentInfoMap);
++
++    FirmwareInventoryManagerTest inventoryManager(&mockHandler, configurations,
++                                                  updateManager);
++
++    SoftwareIdentifier softwareIdentifier{endpointId, 100};
++    SoftwareName softwareName{"CPU_0"};
++    std::string firmwareVersion{"1.0.0"};
++    base::Descriptors firmwareDescriptors;
++    ComponentInfo firmwareComponentInfo;
++
++    inventoryManager.createFirmwareEntry(
++        softwareIdentifier, softwareName, firmwareVersion, firmwareDescriptors,
++        firmwareComponentInfo, nullptr);
++
++    auto inventoryIt =
++        inventoryManager.getSoftwareMap().find(softwareIdentifier);
++    ASSERT_NE(inventoryIt, inventoryManager.getSoftwareMap().end());
++    const auto* inventory =
++        static_cast<FirmwareInventoryTestInstance*>(inventoryIt->second.get());
++    ASSERT_NE(inventory, nullptr);
++    EXPECT_NE(inventory->getSoftwarePath().find(
++                  "/xyz/openbmc_project/software/Test_Board_0_CPU_0_"),
++              std::string::npos);
++    EXPECT_EQ(inventory->getVersion().version(), firmwareVersion);
++}
+diff --git a/platform-mc/terminus.cpp b/platform-mc/terminus.cpp
+index fee448d..7857879 100644
+--- a/platform-mc/terminus.cpp
++++ b/platform-mc/terminus.cpp
+@@ -310,6 +310,11 @@ void Terminus::parseTerminusPDRs()
+         std::string pathStr(*assocPath);
+         sdbusplus::object_path path(pathStr);
+         inventoryPath = path.parent_path().str;
++        if (auto boardPath = pldm::utils::getBoardPathFromMctpUsb(
++                pldm::utils::DBusHandler(), pathStr))
++        {
++            inventoryPath = boardPath->string();
++        }
+         lg2::info("Terminus ID {TID}: Using associated EM inventory path {PATH}.",
+                       "TID", tid, "PATH", inventoryPath);
+     }
+-- 
+2.43.0
+

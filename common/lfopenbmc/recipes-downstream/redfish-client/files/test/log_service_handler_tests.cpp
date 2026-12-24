@@ -6,6 +6,7 @@
 #include <redfish_client/core/cper_mapper.hpp>
 #include <redfish_client/core/instinct_cper_mapper.hpp>
 #include <redfish_client/core/instinct_amc_mapper.hpp>
+#include <redfish_client/core/cpld_fault_mapper.hpp>
 #include <redfish_client/core/hgx_ps_run_pwr_fault_mapper.hpp>
 #include <redfish_client/core/hgx_thermal_mapper.hpp>
 #include <redfish_client/core/hgx_leak_detector_mapper.hpp>
@@ -43,6 +44,7 @@ class LogServiceHandlerTest : public ::testing::Test
             {"/redfish/v1/Chassis/HGX_GPU_2/Sensors/HGX_GPU_2_DRAM_0_Temp_0",
              "temperature", "HGX_GPU2_DRAM_TEMP_C"}};
 
+        registry.registerMapper(std::make_unique<CpldFaultMapper>(), 111);
         registry.registerMapper(std::make_unique<HgxPsRunPwrFaultMapper>(), 110);
         registry.registerMapper(std::make_unique<HgxLeakDetectorMapper>(), 109);
         registry.registerMapper(std::make_unique<SensorThresholdMapper>(testMappers), 106);
@@ -827,6 +829,235 @@ TEST_F(LogServiceHandlerTest, PsRunPwrFaultMapperTest)
         EXPECT_EQ("2025-12-27T18:17:30+00:00"s,
                   failureData.at("Created").get<std::string>());
     }
+}
+
+static constexpr const char* kCpldPwrFaultEntryCollectionJson = R"(
+{
+    "@odata.id": "/redfish/v1/Systems/HGX_Baseboard_0/LogServices/EventLog/Entries",
+    "@odata.type": "#LogEntryCollection.LogEntryCollection",
+    "Members@odata.count": 6,
+    "Members": [
+        {
+            "@odata.id": "/redfish/v1/Systems/HGX_Baseboard_0/LogServices/EventLog/Entries/4309",
+            "@odata.type": "#LogEntry.v1_15_0.LogEntry",
+            "Created": "2026-12-10T18:17:30+00:00",
+            "EntryType": "Event",
+            "Id": "4309",
+            "Message": "CPLD_1 power fault sample 1.",
+            "MessageArgs": [
+                "CPLD_1",
+                "PWR_FAIL_SYS{0x1};PWR_FAIL_POWER_ON{0x1};PWR_FAIL_VDD_1V8_3V3_LEVEL{0x1}"
+            ],
+            "Oem": {
+                "Nvidia": {
+                    "ErrorId": "CPLD-PSEQ-FAULT"
+                }
+            },
+            "MessageId": "ResourceEvent.1.0.ResourceErrorsDetected",
+            "Name": "System Event Log Entry",
+            "Severity": "Critical"
+        },
+        {
+            "@odata.id": "/redfish/v1/Systems/HGX_Baseboard_0/LogServices/EventLog/Entries/4310",
+            "@odata.type": "#LogEntry.v1_15_0.LogEntry",
+            "Created": "2026-12-10T18:17:31+00:00",
+            "EntryType": "Event",
+            "Id": "4310",
+            "Message": "CPLD_1 power fault sample 2.",
+            "MessageArgs": [
+                "CPLD_1",
+                "PWR_FAIL_SYS{0x1};PWR_FAIL_RUN_TIME{0x1};PWR_FAIL_CPU{0x1};PWR_FAIL_12V_HSCC{0x1}"
+            ],
+            "Oem": {
+                "Nvidia": {
+                    "ErrorId": "CPLD-PSEQ-FAULT"
+                }
+            },
+            "MessageId": "ResourceEvent.1.0.ResourceErrorsDetected",
+            "Name": "System Event Log Entry",
+            "Severity": "Critical"
+        },
+        {
+            "@odata.id": "/redfish/v1/Systems/HGX_Baseboard_0/LogServices/EventLog/Entries/4311",
+            "@odata.type": "#LogEntry.v1_15_0.LogEntry",
+            "Created": "2026-12-10T18:17:32+00:00",
+            "EntryType": "Event",
+            "Id": "4311",
+            "Message": "CPLD_1 power fault sample 3.",
+            "MessageArgs": [
+                "CPLD_1",
+                "PWR_FAIL_GPU2_THERM_OVERT{0x1}"
+            ],
+            "Oem": {
+                "Nvidia": {
+                    "ErrorId": "CPLD-PSEQ-FAULT"
+                }
+            },
+            "MessageId": "ResourceEvent.1.0.ResourceErrorsDetected",
+            "Name": "System Event Log Entry",
+            "Severity": "Critical"
+        },
+        {
+            "@odata.id": "/redfish/v1/Systems/HGX_Baseboard_0/LogServices/EventLog/Entries/4312",
+            "@odata.type": "#LogEntry.v1_15_0.LogEntry",
+            "Created": "2026-12-10T18:17:33+00:00",
+            "EntryType": "Event",
+            "Id": "4312",
+            "Message": "CPLD_0 power fault sample 4.",
+            "MessageArgs": [
+                "CPLD_0",
+                "PWR_FAIL_RUN_TIME{0x1};PWR_FAIL_GPU{0x1};PWR_FAIL_PS_HBI_GS_VDD{0x1};PWR_FAIL_PS_HBMVDDQL{0x1}"
+            ],
+            "Oem": {
+                "Nvidia": {
+                    "ErrorId": "CPLD-PSEQ-FAULT"
+                }
+            },
+            "MessageId": "ResourceEvent.1.0.ResourceErrorsDetected",
+            "Name": "System Event Log Entry",
+            "Severity": "Critical"
+        },
+        {
+            "@odata.id": "/redfish/v1/Systems/HGX_Baseboard_0/LogServices/EventLog/Entries/4313",
+            "@odata.type": "#LogEntry.v1_15_0.LogEntry",
+            "Created": "2026-12-10T18:17:34+00:00",
+            "EntryType": "Event",
+            "Id": "4313",
+            "Message": "CPLD_0 power fault sample 5.",
+            "MessageArgs": [
+                "CPLD_0",
+                "PWR_FAIL_GPU2_THERM_OVERT{0x1}"
+            ],
+            "Oem": {
+                "Nvidia": {
+                    "ErrorId": "CPLD-PSEQ-FAULT"
+                }
+            },
+            "MessageId": "ResourceEvent.1.0.ResourceErrorsDetected",
+            "Name": "System Event Log Entry",
+            "Severity": "Critical"
+        },
+        {
+            "@odata.id": "/redfish/v1/Systems/HGX_Baseboard_0/LogServices/EventLog/Entries/4314",
+            "@odata.type": "#LogEntry.v1_15_0.LogEntry",
+            "Created": "2026-12-10T18:17:35+00:00",
+            "EntryType": "Event",
+            "Id": "4314",
+            "Message": "CPLD_1 power fault with unspecified rail.",
+            "MessageArgs": [
+                "CPLD_1",
+                ""
+            ],
+            "Oem": {
+                "Nvidia": {
+                    "ErrorId": "CPLD-PSEQ-FAULT"
+                }
+            },
+            "MessageId": "ResourceEvent.1.0.ResourceErrorsDetected",
+            "Name": "System Event Log Entry",
+            "Severity": "Critical"
+        }
+    ]
+}
+)";
+
+TEST_F(LogServiceHandlerTest, CpldPwrFaultMapperTest)
+{
+    sdbusplus::async::context ctx;
+    auto logServiceHandler =
+        std::make_shared<LogServiceHandler>(ctx, "fake.url", std::nullopt);
+
+    auto logEntryCollection =
+        redfish_binding::LogEntryCollection::parseLogEntryCollection(
+            kCpldPwrFaultEntryCollectionJson);
+
+    using namespace std::string_literals;
+
+    runAsync(ctx, [&]() -> sdbusplus::async::task<> {
+      co_await logServiceHandler->commit(logEntryCollection);
+    }());
+
+    std::vector<std::string> expectedPowerRails = {
+        "/xyz/openbmc_project/inventory/system/board/NVIDIA_HMC/HGX_ProcessorModule_1/PWR_FAIL_SYS"s,
+        "/xyz/openbmc_project/inventory/system/board/NVIDIA_HMC/HGX_ProcessorModule_1/PWR_FAIL_POWER_ON"s,
+        "/xyz/openbmc_project/inventory/system/board/NVIDIA_HMC/HGX_ProcessorModule_1/PWR_FAIL_VDD_1V8_3V3_LEVEL"s,
+        "/xyz/openbmc_project/inventory/system/board/NVIDIA_HMC/HGX_ProcessorModule_1/PWR_FAIL_SYS"s,
+        "/xyz/openbmc_project/inventory/system/board/NVIDIA_HMC/HGX_ProcessorModule_1/PWR_FAIL_RUN_TIME"s,
+        "/xyz/openbmc_project/inventory/system/board/NVIDIA_HMC/HGX_ProcessorModule_1/PWR_FAIL_CPU"s,
+        "/xyz/openbmc_project/inventory/system/board/NVIDIA_HMC/HGX_ProcessorModule_1/PWR_FAIL_12V_HSCC"s,
+        "/xyz/openbmc_project/inventory/system/board/NVIDIA_HMC/HGX_ProcessorModule_1/PWR_FAIL_GPU2_THERM_OVERT"s,
+        "/xyz/openbmc_project/inventory/system/board/NVIDIA_HMC/HGX_ProcessorModule_0/PWR_FAIL_RUN_TIME"s,
+        "/xyz/openbmc_project/inventory/system/board/NVIDIA_HMC/HGX_ProcessorModule_0/PWR_FAIL_GPU"s,
+        "/xyz/openbmc_project/inventory/system/board/NVIDIA_HMC/HGX_ProcessorModule_0/PWR_FAIL_PS_HBI_GS_VDD"s,
+        "/xyz/openbmc_project/inventory/system/board/NVIDIA_HMC/HGX_ProcessorModule_0/PWR_FAIL_PS_HBMVDDQL"s,
+        "/xyz/openbmc_project/inventory/system/board/NVIDIA_HMC/HGX_ProcessorModule_0/PWR_FAIL_GPU2_THERM_OVERT"s,
+        "/xyz/openbmc_project/inventory/system/board/NVIDIA_HMC/HGX_ProcessorModule_1/UNSPECIFIED"s};
+
+    ASSERT_EQ(expectedPowerRails.size(), logManager.logs->size());
+
+    for (size_t i = 0; i < expectedPowerRails.size(); ++i)
+    {
+        SCOPED_TRACE("Validating log at index " + std::to_string(i));
+
+        Log log = (*logManager.logs)[i];
+        EXPECT_EQ(LoggingLevel::Error, log.severity);
+        EXPECT_EQ("xyz.openbmc_project.State.Power.PowerRailFault"s,
+                  log.message);
+        EXPECT_EQ(expectedPowerRails[i],
+                  log.additionalData["POWER_RAIL"]);
+    }
+}
+
+static constexpr const char* kCpldUnknownErrorIdEntryCollectionJson = R"(
+{
+    "@odata.id": "/redfish/v1/Systems/HGX_Baseboard_0/LogServices/EventLog/Entries",
+    "@odata.type": "#LogEntryCollection.LogEntryCollection",
+    "Members@odata.count": 1,
+    "Members": [
+        {
+            "@odata.id": "/redfish/v1/Systems/HGX_Baseboard_0/LogServices/EventLog/Entries/4315",
+            "@odata.type": "#LogEntry.v1_15_0.LogEntry",
+            "Created": "2026-12-10T18:17:36+00:00",
+            "EntryType": "Event",
+            "Id": "4315",
+            "Message": "CPLD_1 reported an unsupported error.",
+            "MessageArgs": [
+                "CPLD_1",
+                "PWR_FAIL_SYS{0x1}"
+            ],
+            "MessageId": "ResourceEvent.1.0.ResourceErrorsDetected",
+            "Name": "System Event Log Entry",
+            "Oem": {
+                "Nvidia": {
+                    "ErrorId": "CPLD-UNKNOWN-FAULT"
+                }
+            },
+            "Severity": "Critical"
+        }
+    ]
+}
+)";
+
+TEST_F(LogServiceHandlerTest, CpldFaultMapperIgnoresUnknownErrorId)
+{
+    sdbusplus::async::context ctx;
+    auto logServiceHandler =
+        std::make_shared<LogServiceHandler>(ctx, "fake.url", std::nullopt);
+
+    auto logEntryCollection =
+        redfish_binding::LogEntryCollection::parseLogEntryCollection(
+            kCpldUnknownErrorIdEntryCollectionJson);
+
+    using namespace std::string_literals;
+
+    runAsync(ctx, [&]() -> sdbusplus::async::task<> {
+      co_await logServiceHandler->commit(logEntryCollection);
+    }());
+
+    ASSERT_EQ(1, logManager.logs->size());
+    EXPECT_EQ(
+        "com.meta.RedfishClient.UnexpectedException"s,
+        (*logManager.logs)[0].message);
 }
 
 static constexpr const char* kPsRunPwrFaultEmptyMessageArgsJson = R"(

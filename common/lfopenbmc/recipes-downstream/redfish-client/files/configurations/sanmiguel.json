@@ -3,7 +3,8 @@
   "compatible": "com.meta.Hardware.BMC.Model.SanMiguel",
   "components": [
     "vera_cpu",
-    "rubin_gpu"
+    "rubin_gpu",
+    "vera_rubin_cpld"
   ],
   "sensorConfig": {
     "associationPath": "/xyz/openbmc_project/inventory/system/board/NVIDIA_HMC",

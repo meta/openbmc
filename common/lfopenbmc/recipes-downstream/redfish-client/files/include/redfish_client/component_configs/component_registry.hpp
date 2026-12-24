@@ -14,6 +14,7 @@
 #include <redfish_client/component_configs/common_update.hpp>
 #include <redfish_client/component_configs/common_environmental.hpp>
 #include <redfish_client/component_configs/vera_cpu.hpp>
+#include <redfish_client/component_configs/vera_rubin_cpld.hpp>
 #include <redfish_client/component_configs/rubin_gpu.hpp>
 #include <redfish_client/core/config.hpp>
 #include <string>
@@ -84,6 +85,10 @@ inline void registerComponent(const std::string& componentName,
     else if (componentName == "vera_cpu")
     {
         registerVeraCpuMappers();
+    }
+    else if (componentName == "vera_rubin_cpld")
+    {
+        registerVeraRubinCpldMappers();
     }
     else if (componentName == "rubin_gpu")
     {

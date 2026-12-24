@@ -76,6 +76,7 @@ srcs = [
     'src/instinct_gpu_mapper.cpp',
     'src/instinct_thermal_mapper.cpp',
     'src/instinct_power_supply_mapper.cpp',
+    'src/cpld_fault_mapper.cpp',
     'src/hgx_ps_run_pwr_fault_mapper.cpp',
     'src/unhandled_mapper.cpp',
     'src/hgx_thermal_mapper.cpp',

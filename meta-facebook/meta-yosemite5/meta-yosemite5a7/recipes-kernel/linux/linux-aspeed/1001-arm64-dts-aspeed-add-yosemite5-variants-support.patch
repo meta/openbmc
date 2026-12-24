@@ -24,8 +24,8 @@ Changes include:
 Note: Lowering the I2C frequency will significantly increase the PLDM
 update time for CXL devices on i2c12 in the T2 platform.
 ---
- .../aspeed-bmc-facebook-yosemite5a7.dts       | 993 +++++++++++++++++-
- 1 file changed, 975 insertions(+), 18 deletions(-)
+ .../aspeed-bmc-facebook-yosemite5a7.dts       | 999 +++++++++++++++++-
+ 1 file changed, 975 insertions(+), 24 deletions(-)
 
 diff --git a/arch/arm64/boot/dts/aspeed/aspeed-bmc-facebook-yosemite5a7.dts b/arch/arm64/boot/dts/aspeed/aspeed-bmc-facebook-yosemite5a7.dts
 index 93a5597128b0..36333f80e6a7 100644
@@ -39,7 +39,7 @@ index 93a5597128b0..36333f80e6a7 100644
  
  / {
  	model = "Facebook Yosemite 5 BMC";
-@@ -54,6 +55,40 @@ aliases {
+@@ -54,6 +55,40 @@
  		i2c35 = &i2c30mux0ch3;
  		i2c36 = &i2c10mux0ch0;
  		i2c37 = &i2c10mux0ch1;
@@ -80,7 +80,7 @@ index 93a5597128b0..36333f80e6a7 100644
  	};
  
  	chosen {
-@@ -423,6 +458,50 @@ adc@1d {
+@@ -423,6 +458,50 @@
  		reg = <0x1d>;
  		ti,mode = /bits/ 8 <1>;
  	};
@@ -131,7 +131,7 @@ index 93a5597128b0..36333f80e6a7 100644
  
  	/* PDB IOEXP0 */
  	pdb_io_expander0: gpio-expander@24 {
-@@ -442,7 +521,7 @@ pdb_io_expander0: gpio-expander@24 {
+@@ -442,7 +521,7 @@
  			"PRSNT_FAN0","PRSNT_FAN1",
  			"PRSNT_FAN2","PRSNT_FAN3",
  			"","",
@@ -140,7 +140,7 @@ index 93a5597128b0..36333f80e6a7 100644
  	};
  
  	/* PDB IOEXP1 */
-@@ -464,6 +543,27 @@ gpio-expander@25 {
+@@ -464,6 +543,27 @@
  			"","";
  	};
  
@@ -168,7 +168,7 @@ index 93a5597128b0..36333f80e6a7 100644
  	power-sensor@40 {
  		compatible = "ti,ina238";
  		reg = <0x40>;
-@@ -510,12 +610,6 @@ power-monitor@46 {
+@@ -510,12 +610,6 @@
  		reg = <0x46>;
  	};
  
@@ -181,7 +181,7 @@ index 93a5597128b0..36333f80e6a7 100644
  	temperature-sensor@48 {
  		compatible = "ti,tmp75";
  		reg = <0x48>;
-@@ -526,10 +620,10 @@ temperature-sensor@49 {
+@@ -526,10 +620,10 @@
  		reg = <0x49>;
  	};
  
@@ -196,7 +196,7 @@ index 93a5597128b0..36333f80e6a7 100644
  	};
  
  	/* PDB FRU */
-@@ -608,6 +702,285 @@ i2c8mux0ch1: i2c@1 {
+@@ -608,6 +702,285 @@
  			reg = <1>;
  			#address-cells = <1>;
  			#size-cells = <0>;
@@ -482,7 +482,7 @@ index 93a5597128b0..36333f80e6a7 100644
  		};
  
  		/* PWRPIC #12 (Connector to CXL BD) */
-@@ -734,8 +1107,23 @@ eeprom@56 {
+@@ -734,8 +1107,23 @@
  
  /* MCIO 0A I2C */
  &i2c6 {
@@ -506,7 +506,7 @@ index 93a5597128b0..36333f80e6a7 100644
  	/* E1S EB IOEXP0 */
  	gpio-expander@21 {
  		compatible = "nxp,pca9535";
-@@ -867,12 +1255,24 @@ adc@4b {
+@@ -867,12 +1255,24 @@
  		reg = <0x4b>;
  	};
  
@@ -531,7 +531,7 @@ index 93a5597128b0..36333f80e6a7 100644
  	/* I2C MUX on E1S x4 board */
  	i2c-mux@73 {
  		compatible = "nxp,pca9543";
-@@ -974,13 +1374,222 @@ &i2c8 {
+@@ -974,13 +1374,222 @@
  	multi-master;
  	i2c-scl-clk-low-timeout-us = <31744>;
  	mctp-controller;
@@ -755,7 +755,20 @@ index 93a5597128b0..36333f80e6a7 100644
  };
  
  &i2c9 {
-@@ -1048,13 +1657,186 @@ &i2c11 {
+@@ -1026,12 +1635,6 @@
+ 		reg = <0x51>;
+ 	};
+ 
+-	/* CPU FRU */
+-	eeprom@53 {
+-		compatible = "atmel,24c128";
+-		reg = <0x53>;
+-	};
+-
+ 	rtc@68 {
+ 		compatible = "dallas,ds1339";
+ 		reg = <0x68>;
+@@ -1048,13 +1651,186 @@
  	multi-master;
  	i2c-scl-clk-low-timeout-us = <31744>;
  	mctp-controller;
@@ -943,7 +956,7 @@ index 93a5597128b0..36333f80e6a7 100644
  };
  
  /* MB CPLD I2C */
-@@ -1071,8 +1853,175 @@ &i2c13 {
+@@ -1071,8 +1847,175 @@
  
  /* MCIO 2A I2C */
  &i2c14 {
@@ -1119,7 +1132,7 @@ index 93a5597128b0..36333f80e6a7 100644
  };
  
  &i2c15 {
-@@ -1120,6 +2069,14 @@ &mac0 {
+@@ -1120,6 +2063,14 @@
  	status = "okay";
  };
  
@@ -1134,7 +1147,7 @@ index 93a5597128b0..36333f80e6a7 100644
  /*
  &mdio0 {
  	status = "okay";
-@@ -1263,9 +2220,9 @@ &sgpiom0 {
+@@ -1263,9 +2214,9 @@
  	"PRSNT_MCIO1A_N_FF","",
  	"NIC_PRSNT_N","",
  	"FM_CPU_BMC_RST_N","",
@@ -1146,7 +1159,7 @@ index 93a5597128b0..36333f80e6a7 100644
  	/*bit104-bit111*/
  	"MASTER_PWR_EN","",
  	"MASTER_PWR2_EN","",
-@@ -1283,10 +2240,10 @@ &sgpiom0 {
+@@ -1283,10 +2234,10 @@
  	"","",
  	"PRSNT_BOOT_N","",
  	"PRSNT_MCIO1A_N","",
@@ -1162,4 +1175,3 @@ index 93a5597128b0..36333f80e6a7 100644
  	"PRSNT_MCIO3A_1_N","",
 -- 
 2.43.0
-

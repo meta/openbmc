@@ -1,4 +1,4 @@
-From 68ab639c5164805d295c0173f918116dd2a6d199 Mon Sep 17 00:00:00 2001
+From fc19dcd9e89febb5fc9ee65f542ee8011f2f8a06 Mon Sep 17 00:00:00 2001
 From: Potin Lai <potin.lai@quantatw.com>
 Date: Wed, 25 Mar 2026 20:05:24 +0800
 Subject: [PATCH] configurations: nvidia: clover_cx9: add NIC sensor configs
@@ -8,7 +8,7 @@ Content-Transfer-Encoding: 8bit
 
 Add NIC sensor configuration to enable sensor monitoring.
 
-[1] Gerrit: https://gerrit.openbmc.org/c/openbmc/entity-manager/+/88679
+[1] https://gerrit.openbmc.org/c/openbmc/entity-manager/+/88679/5
 
 Tested:
 ```
@@ -20,14 +20,14 @@ root@bmc:~# busctl tree xyz.openbmc_project.EntityManager | grep -e "NS_NIC"
 Signed-off-by: Potin Lai <potin.lai@quantatw.com>
 Change-Id: I3fc20fb3a25483d6aaaa72a4da41d345d15bd0c4
 ---
- configurations/nvidia/clover_cx9.json | 18 ++++++++++++++++++
- 1 file changed, 18 insertions(+)
+ configurations/nvidia/clover_cx9.json | 41 +++++++++++++++++++++++++++
+ 1 file changed, 41 insertions(+)
 
 diff --git a/configurations/nvidia/clover_cx9.json b/configurations/nvidia/clover_cx9.json
-index 1129750..5abc559 100644
+index 1129750..7c92101 100644
 --- a/configurations/nvidia/clover_cx9.json
 +++ b/configurations/nvidia/clover_cx9.json
-@@ -5,6 +5,24 @@
+@@ -5,6 +5,47 @@
              "Bus": "$bus",
              "Name": "NVIDIA VR NVL72 Clover FRU",
              "Type": "EEPROM"
@@ -37,6 +37,29 @@ index 1129750..5abc559 100644
 +            "MinValue": -255.0,
 +            "Name": "NS_NIC_TEMP_C",
 +            "PowerState": "On",
++            "Thresholds": [
++                {
++                    "Direction": "greater than",
++                    "Hysteresis": 2.0,
++                    "Name": "upper non critical",
++                    "Severity": 0,
++                    "Value": 100
++                },
++                {
++                    "Direction": "greater than",
++                    "Hysteresis": 2.1,
++                    "Name": "upper critical",
++                    "Severity": 1,
++                    "Value": 105
++                },
++                {
++                    "Direction": "greater than",
++                    "Hysteresis": 2.3,
++                    "Name": "upper non recoverable",
++                    "Severity": 4,
++                    "Value": 115
++                }
++            ],
 +            "Timeout": 30.0,
 +            "Type": "ExternalSensor",
 +            "Units": "DegreesC"
@@ -53,5 +76,5 @@ index 1129750..5abc559 100644
      ],
      "Name": "NVIDIA VR NVL72 Clover",
 -- 
-2.53.0-Meta
+2.53.0
 

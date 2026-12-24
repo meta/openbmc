@@ -1,4 +1,4 @@
-From 2bfcb99e0f8cac1afeb4c571c8e7f2bdf34f52d0 Mon Sep 17 00:00:00 2001
+From 6a6b250090281e5a9e0d755711ebd246be7c6b80 Mon Sep 17 00:00:00 2001
 From: Mike Hsieh <mike_hsieh@quantatw.com>
 Date: Thu, 5 Nov 2026 13:46:14 +0800
 Subject: [PATCH] configurations: nvidia: add BlueField-4 B4240V sensors
@@ -10,8 +10,7 @@ Expose the NIC temperature and power, CPU temperature and power, SSD
 temperature, total power and QSFP0/QSFP1 temperature of the
 BlueField-4 (B4240V) module as external sensors.
 
-The CPU and SSD upper critical thresholds come from the PLDM numeric
-sensor PDRs (criticalHigh) reported by the device.
+[1] https://gerrit.openbmc.org/c/openbmc/entity-manager/+/96785/5
 
 Tested:
 ```
@@ -26,19 +25,17 @@ root@bmc:~# busctl tree xyz.openbmc_project.EntityManager | grep -e "BF4_"
           │ ├─ /xyz/openbmc_project/inventory/system/board/NVIDIA_VR_NVL72_BlueField4/BF4_TOTAL_PWR_W
 ```
 
-[1] https://gerrit.openbmc.org/c/openbmc/entity-manager/+/96785/2
-
 Change-Id: Ife0fe99fff625caea924ef3325e0f3b9914c2835
 Signed-off-by: Mike Hsieh <mike_hsieh@quantatw.com>
 ---
- configurations/nvidia/bluefield4_b4240v.json | 90 ++++++++++++++++++++
- 1 file changed, 90 insertions(+)
+ configurations/nvidia/bluefield4_b4240v.json | 134 +++++++++++++++++++
+ 1 file changed, 134 insertions(+)
 
 diff --git a/configurations/nvidia/bluefield4_b4240v.json b/configurations/nvidia/bluefield4_b4240v.json
-index 2e9abb3..53edfa4 100644
+index 2e9abb3..7e12413 100644
 --- a/configurations/nvidia/bluefield4_b4240v.json
 +++ b/configurations/nvidia/bluefield4_b4240v.json
-@@ -5,6 +5,96 @@
+@@ -5,6 +5,140 @@
              "Bus": "$bus",
              "Name": "NVIDIA VR NVL72 BlueField4 FRU",
              "Type": "EEPROM"
@@ -48,6 +45,29 @@ index 2e9abb3..53edfa4 100644
 +            "MinValue": -255.0,
 +            "Name": "BF4_NIC_TEMP_C",
 +            "PowerState": "On",
++            "Thresholds": [
++                {
++                    "Direction": "greater than",
++                    "Hysteresis": 2.0,
++                    "Name": "upper non critical",
++                    "Severity": 0,
++                    "Value": 100
++                },
++                {
++                    "Direction": "greater than",
++                    "Hysteresis": 2.1,
++                    "Name": "upper critical",
++                    "Severity": 1,
++                    "Value": 105
++                },
++                {
++                    "Direction": "greater than",
++                    "Hysteresis": 2.3,
++                    "Name": "upper non recoverable",
++                    "Severity": 4,
++                    "Value": 115
++                }
++            ],
 +            "Timeout": 30.0,
 +            "Type": "ExternalSensor",
 +            "Units": "DegreesC"
@@ -69,6 +89,13 @@ index 2e9abb3..53edfa4 100644
 +            "Thresholds": [
 +                {
 +                    "Direction": "greater than",
++                    "Hysteresis": 1.9,
++                    "Name": "upper non critical",
++                    "Severity": 0,
++                    "Value": 95
++                },
++                {
++                    "Direction": "greater than",
 +                    "Hysteresis": 2.04,
 +                    "Name": "upper critical",
 +                    "Severity": 1,
@@ -87,10 +114,24 @@ index 2e9abb3..53edfa4 100644
 +            "Thresholds": [
 +                {
 +                    "Direction": "greater than",
-+                    "Hysteresis": 1.6,
++                    "Hysteresis": 1.4,
++                    "Name": "upper non critical",
++                    "Severity": 0,
++                    "Value": 70
++                },
++                {
++                    "Direction": "greater than",
++                    "Hysteresis": 1.5,
 +                    "Name": "upper critical",
 +                    "Severity": 1,
-+                    "Value": 80
++                    "Value": 75
++                },
++                {
++                    "Direction": "greater than",
++                    "Hysteresis": 1.54,
++                    "Name": "upper non recoverable",
++                    "Severity": 4,
++                    "Value": 77
 +                }
 +            ],
 +            "Timeout": 30.0,
@@ -136,5 +177,5 @@ index 2e9abb3..53edfa4 100644
      ],
      "Name": "NVIDIA VR NVL72 BlueField4",
 -- 
-2.53.1-Meta
+2.53.0
 

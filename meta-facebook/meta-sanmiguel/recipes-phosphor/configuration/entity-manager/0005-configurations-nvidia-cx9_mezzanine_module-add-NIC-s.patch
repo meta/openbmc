@@ -1,4 +1,4 @@
-From 5fa1e890ca0a7219c012c5a8b3426cda129f5ff6 Mon Sep 17 00:00:00 2001
+From 95899804fee036e983dfbdf4d6bb5382635f47e6 Mon Sep 17 00:00:00 2001
 From: Potin Lai <potin.lai@quantatw.com>
 Date: Wed, 25 Mar 2026 13:51:45 +0800
 Subject: [PATCH] configurations: nvidia: cx9_mezzanine_module: add NIC sensor
@@ -9,7 +9,7 @@ Content-Transfer-Encoding: 8bit
 
 Add NIC sensor configuration to enable sensor monitoring.
 
-[1] Gerrit: https://gerrit.openbmc.org/c/openbmc/entity-manager/+/88680
+[1] https://gerrit.openbmc.org/c/openbmc/entity-manager/+/88680/6
 
 Tested:
 ```
@@ -43,14 +43,14 @@ root@bmc:~# busctl tree xyz.openbmc_project.EntityManager | grep -e "IOB[0-3]_NI
 Signed-off-by: Potin Lai <potin.lai@quantatw.com>
 Change-Id: I344184aee3f3e6ffaf844fcf17e55e4f08d67c30
 ---
- .../nvidia/cx9_mezzanine_module.json          | 86 +++++++++++++++++++
- 1 file changed, 86 insertions(+)
+ .../nvidia/cx9_mezzanine_module.json          | 132 ++++++++++++++++++
+ 1 file changed, 132 insertions(+)
 
 diff --git a/configurations/nvidia/cx9_mezzanine_module.json b/configurations/nvidia/cx9_mezzanine_module.json
-index 7cdc62b..0a8b6f1 100644
+index d15eccb..2256f91 100644
 --- a/configurations/nvidia/cx9_mezzanine_module.json
 +++ b/configurations/nvidia/cx9_mezzanine_module.json
-@@ -5,6 +5,92 @@
+@@ -5,6 +5,138 @@
              "Bus": "$bus",
              "Name": "NVIDIA VR NVL72 IO Board $bus - 73 FRU",
              "Type": "EEPROM"
@@ -60,6 +60,29 @@ index 7cdc62b..0a8b6f1 100644
 +            "MinValue": -255.0,
 +            "Name": "IOB$bus - 73 NIC0_TEMP_C",
 +            "PowerState": "On",
++            "Thresholds": [
++                {
++                    "Direction": "greater than",
++                    "Hysteresis": 2.0,
++                    "Name": "upper non critical",
++                    "Severity": 0,
++                    "Value": 100
++                },
++                {
++                    "Direction": "greater than",
++                    "Hysteresis": 2.1,
++                    "Name": "upper critical",
++                    "Severity": 1,
++                    "Value": 105
++                },
++                {
++                    "Direction": "greater than",
++                    "Hysteresis": 2.3,
++                    "Name": "upper non recoverable",
++                    "Severity": 4,
++                    "Value": 115
++                }
++            ],
 +            "Timeout": 30.0,
 +            "Type": "ExternalSensor",
 +            "Units": "DegreesC"
@@ -103,6 +126,29 @@ index 7cdc62b..0a8b6f1 100644
 +            "MinValue": -255.0,
 +            "Name": "IOB$bus - 73 NIC1_TEMP_C",
 +            "PowerState": "On",
++            "Thresholds": [
++                {
++                    "Direction": "greater than",
++                    "Hysteresis": 2.0,
++                    "Name": "upper non critical",
++                    "Severity": 0,
++                    "Value": 100
++                },
++                {
++                    "Direction": "greater than",
++                    "Hysteresis": 2.1,
++                    "Name": "upper critical",
++                    "Severity": 1,
++                    "Value": 105
++                },
++                {
++                    "Direction": "greater than",
++                    "Hysteresis": 2.3,
++                    "Name": "upper non recoverable",
++                    "Severity": 4,
++                    "Value": 115
++                }
++            ],
 +            "Timeout": 30.0,
 +            "Type": "ExternalSensor",
 +            "Units": "DegreesC"
@@ -144,5 +190,5 @@ index 7cdc62b..0a8b6f1 100644
      ],
      "Name": "NVIDIA VR NVL72 IO Board $bus - 73",
 -- 
-2.53.0-Meta
+2.53.0
 

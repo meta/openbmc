@@ -1,4 +1,4 @@
-From 3d7a3f143da17716ef26bf51a5aa94518b17201b Mon Sep 17 00:00:00 2001
+From da3452e99c1aae6112939812d38b73d6f719b1ca Mon Sep 17 00:00:00 2001
 From: Frank Chen <FrankChen4@quantatw.com>
 Date: Mon, 27 Jul 2026 08:52:54 +0800
 Subject: [PATCH] configurations: catalina_fio: update FIO thresholds
@@ -79,6 +79,3 @@ index a5150bf..0925d01 100644
                  }
              ],
              "Type": "TMP75"
--- 
-2.53.0-Meta
-

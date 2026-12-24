@@ -1,4 +1,4 @@
-From 102feccb92615d2bdd408cbf1909ee67a8da5702 Mon Sep 17 00:00:00 2001
+From 73f978f38f2afd0f9da9f20598dd978fa7c00d7a Mon Sep 17 00:00:00 2001
 From: Frank Chen <FrankChen4@quantatw.com>
 Date: Tue, 21 Jul 2026 15:02:54 +0800
 Subject: [PATCH] configurations: santabarbara: add MCTPI2CTarget to NIC
@@ -18,21 +18,27 @@ NIC1_TMP421_TEMP_C            	ok         	73        	DegreesC	N/A	N/A  	N/A	N/A
 Change-Id: I53e9b889b0613078d7e0956cf12a9985b27c581d
 Signed-off-by: Frank Chen <FrankChen4@quantatw.com>
 ---
- configurations/ocp/cx7_ocp.json | 21 +++++++++++++++++++--
- configurations/ocp/cx8_ocp.json | 21 +++++++++++++++++++--
- 2 files changed, 38 insertions(+), 4 deletions(-)
+ configurations/ocp/cx7_ocp.json | 24 +++++++++++-------------
+ configurations/ocp/cx8_ocp.json | 24 +++++++++++-------------
+ 2 files changed, 22 insertions(+), 26 deletions(-)
 
 diff --git a/configurations/ocp/cx7_ocp.json b/configurations/ocp/cx7_ocp.json
-index a083676..3bf777d 100644
+index a083676..6ac7da5 100644
 --- a/configurations/ocp/cx7_ocp.json
 +++ b/configurations/ocp/cx7_ocp.json
-@@ -6,14 +6,31 @@
-             "Name": "OCP CX7 NIC FRU $bus % 109 % 11",
+@@ -7,23 +7,21 @@
              "Type": "EEPROM"
          },
-+        {
+         {
+-            "Address": "0x1f",
 +            "Address": "0x32",
-+            "Bus": "$bus",
+             "Bus": "$bus",
+-            "Labels": [
+-                "temp2"
+-            ],
+-            "Name": "NIC$bus % 109 % 11 TEMP_C",
+-            "Name1": "NIC$bus % 109 % 11 TEMP_C",
+-            "Thresholds": [
 +            "Inventory": "",
 +            "Name": "NIC$bus % 109 % 11",
 +            "PLDMSensors": [
@@ -40,37 +46,38 @@ index a083676..3bf777d 100644
 +                    "ID": 300,
 +                    "Name": "TEMP_C"
 +                },
-+                {
+                 {
+-                    "Direction": "greater than",
+-                    "Index": 2,
+-                    "Name": "upper critical",
+-                    "Severity": 1,
+-                    "Value": 100
 +                    "ID": 500,
 +                    "Name": "OSFP_TEMP_C"
-+                }
-+            ],
-+            "Type": "MCTPI2CTarget"
-+        },
-         {
-             "Address": "0x1f",
-             "Bus": "$bus",
-             "Labels": [
-                 "temp2"
+                 }
              ],
--            "Name": "NIC$bus % 109 % 11 TEMP_C",
--            "Name1": "NIC$bus % 109 % 11 TEMP_C",
-+            "Name": "NIC$bus % 109 % 11 TMP421_TEMP_C",
-+            "Name1": "NIC$bus % 109 % 11 TMP421_TEMP_C",
-             "Thresholds": [
-                 {
-                     "Direction": "greater than",
+-            "Type": "TMP421"
++            "Type": "MCTPI2CTarget"
+         }
+     ],
+     "Name": "OCP CX7 NIC $bus % 109 % 11",
 diff --git a/configurations/ocp/cx8_ocp.json b/configurations/ocp/cx8_ocp.json
-index 45b4870..b05d0fb 100644
+index 45b4870..455585c 100644
 --- a/configurations/ocp/cx8_ocp.json
 +++ b/configurations/ocp/cx8_ocp.json
-@@ -6,14 +6,31 @@
-             "Name": "OCP CX8 NIC FRU $bus % 109 % 11",
+@@ -7,23 +7,21 @@
              "Type": "EEPROM"
          },
-+        {
+         {
+-            "Address": "0x1f",
 +            "Address": "0x32",
-+            "Bus": "$bus",
+             "Bus": "$bus",
+-            "Labels": [
+-                "temp2"
+-            ],
+-            "Name": "NIC$bus % 109 % 11 TEMP_C",
+-            "Name1": "NIC$bus % 109 % 11 TEMP_C",
+-            "Thresholds": [
 +            "Inventory": "",
 +            "Name": "NIC$bus % 109 % 11",
 +            "PLDMSensors": [
@@ -78,26 +85,18 @@ index 45b4870..b05d0fb 100644
 +                    "ID": 300,
 +                    "Name": "TEMP_C"
 +                },
-+                {
+                 {
+-                    "Direction": "greater than",
+-                    "Index": 2,
+-                    "Name": "upper critical",
+-                    "Severity": 1,
+-                    "Value": 100
 +                    "ID": 500,
 +                    "Name": "OSFP_TEMP_C"
-+                }
-+            ],
-+            "Type": "MCTPI2CTarget"
-+        },
-         {
-             "Address": "0x1f",
-             "Bus": "$bus",
-             "Labels": [
-                 "temp2"
+                 }
              ],
--            "Name": "NIC$bus % 109 % 11 TEMP_C",
--            "Name1": "NIC$bus % 109 % 11 TEMP_C",
-+            "Name": "NIC$bus % 109 % 11 TMP421_TEMP_C",
-+            "Name1": "NIC$bus % 109 % 11 TMP421_TEMP_C",
-             "Thresholds": [
-                 {
-                     "Direction": "greater than",
--- 
-2.53.0-Meta
-
+-            "Type": "TMP421"
++            "Type": "MCTPI2CTarget"
+         }
+     ],
+     "Name": "OCP CX8 NIC $bus % 109 % 11",

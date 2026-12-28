@@ -831,14 +831,34 @@ fbgc_common_get_img_sur_info(const char *img_path, uint8_t comp,
   return 0;
 }
 
+#ifdef CONFIG_GRANDCANYON2
+static const char *
+gc2_server_fpga_chip_name(uint8_t comp_id) {
+  switch (comp_id) {
+    case COMP_CPLD:     return "MAX10-10M04";
+    case COMP_CPLD_M08: return "MAX10-10M08";
+    default:            return "Unknown";
+  }
+}
+
+// expected_comp_id: 0 = use the default component id of comp
+static int
+validate_img_internal(const char *img_path, uint8_t comp, uint8_t expected_comp_id,
+                      uint8_t expected_board_id, uint8_t board_rev_id)
+#else
 int
 fbgc_common_validate_img(const char *img_path, uint8_t comp, uint8_t expected_board_id, uint8_t board_rev_id)
+#endif
 {
   sur_error_proof_info_t sur;
 
   int board_rev_is_invalid = 0;
   int expected_comp = 0;
+#ifdef CONFIG_GRANDCANYON2
+  const char *component[] = {"Unknown", "CPLD", "BIC", "BIOS", "CPLD_M08"};
+#else
   const char *component[] = {"Unknown", "CPLD", "BIC", "BIOS"};
+#endif
   const char *rev_sb[] = {"POC", "EVT", "DVT", "PVT", "MP"};
   const char *rev_bb[] = {"Pre-EVT", "EVT", "DVT", "PVT", "MP"};
   const char **stage = NULL;
@@ -866,6 +886,11 @@ fbgc_common_validate_img(const char *img_path, uint8_t comp, uint8_t expected_bo
       return -1;
   }
 
+#ifdef CONFIG_GRANDCANYON2
+  if (expected_comp_id != 0) {
+    expected_comp = expected_comp_id;
+  }
+#endif
 
   if (fbgc_common_get_img_sur_info(img_path, comp, &sur) < 0) {
     return -1;
@@ -877,6 +902,17 @@ fbgc_common_validate_img(const char *img_path, uint8_t comp, uint8_t expected_bo
   }
 
   if (sur.comp_id != expected_comp) {
+#ifdef CONFIG_GRANDCANYON2
+    // Server FPGA image built for the other MAX10 device: block it
+    if ((comp == FW_BIC_FPGA) &&
+        ((sur.comp_id == COMP_CPLD) || (sur.comp_id == COMP_CPLD_M08))) {
+      printf("Image is for %s, but the board has %s. Update blocked.\n",
+             gc2_server_fpga_chip_name(sur.comp_id), gc2_server_fpga_chip_name(expected_comp));
+      syslog(LOG_WARNING, "%s(): server FPGA image is for %s, but the board has %s",
+             __func__, gc2_server_fpga_chip_name(sur.comp_id), gc2_server_fpga_chip_name(expected_comp));
+      return -1;
+    }
+#endif
     printf("Not a valid %s firmware image\n", component[expected_comp]);
     return -1;
   }
@@ -917,6 +953,29 @@ fbgc_common_validate_img(const char *img_path, uint8_t comp, uint8_t expected_bo
 
   return 0;
 }
+
+#ifdef CONFIG_GRANDCANYON2
+int
+fbgc_common_validate_img(const char *img_path, uint8_t comp, uint8_t expected_board_id, uint8_t board_rev_id)
+{
+  return validate_img_internal(img_path, comp, 0, expected_board_id, board_rev_id);
+}
+
+// [GC2.0] Server FPGA has two MAX10 sources; the caller gives the SUR comp_id
+// that matches the device on board (COMP_CPLD: 10M04, COMP_CPLD_M08: 10M08).
+int
+fbgc_common_validate_fpga_img(const char *img_path, uint8_t comp, uint8_t expected_comp_id,
+                              uint8_t expected_board_id, uint8_t board_rev_id)
+{
+  if ((comp != FW_BIC_FPGA) ||
+      ((expected_comp_id != COMP_CPLD) && (expected_comp_id != COMP_CPLD_M08))) {
+    syslog(LOG_WARNING, "%s(): invalid comp %u or expected comp id %u", __func__, comp, expected_comp_id);
+    return -1;
+  }
+
+  return validate_img_internal(img_path, comp, expected_comp_id, expected_board_id, board_rev_id);
+}
+#endif
 
 #define GPIO_NAME_TYPE_KV_KEY "gpio_name_type"
 /* Raw board-ID value that indicates MP stage */

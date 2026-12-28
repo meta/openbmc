@@ -14,6 +14,11 @@
 #include <facebook/bic.h>
 #include <openbmc/pal.h>
 #include <facebook/fbgc_common.h>
+#ifdef CONFIG_GRANDCANYON2
+#include <ftw.h>
+#include <sys/stat.h>
+#include <sys/wait.h>
+#endif
 #include "bmc_fpga.h"
 
 using namespace std;
@@ -126,6 +131,16 @@ bool BmcFpgaComponent::is_valid_image(string image, bool force) {
   }
 
   if(is_gc2){
+#ifdef CONFIG_GRANDCANYON2
+    if (location == BIC_FPGA_LOCATION) {
+      // SUR comp_id must match the MAX10 device on board (10M04: 1, 10M08: 4)
+      uint8_t expected_comp_id = (pld_type == MAX10_10M08) ? COMP_CPLD_M08 : COMP_CPLD;
+      if (fbgc_common_validate_fpga_img(image.c_str(), comp, expected_comp_id, expected_board_id, board_rev_id) < 0) {
+        return false;
+      }
+      return true;
+    }
+#endif
     if (fbgc_common_validate_img(image.c_str(), comp, expected_board_id, board_rev_id) < 0) {
       return false;
     }
@@ -270,8 +285,196 @@ int BmcFpgaComponent::update_fpga(string image, string update_image)
   return ret;
 }
 
+#ifdef CONFIG_GRANDCANYON2
+// Server FPGA has two sources (MAX10M04 / MAX10M08) with the same RPD size but
+// different CFM layout. The running FPGA version encodes the device in its
+// 5th digit (0: 10M04, 1: 10M08). Read it over I2C now instead of trusting the
+// version cached at 12V on, and refuse to update if it can't be read.
+int BmcFpgaComponent::select_server_fpga_type()
+{
+  string ver("");
+  uint8_t type = MAX10_10M04;
+
+  if (pal_set_fpga_ver_cache(bus, addr) != 0) {
+    cout << "Failed to read server FPGA version, cannot identify the server FPGA device" << endl;
+    syslog(LOG_WARNING, "%s(): failed to read server FPGA version on bus %u addr 0x%02X", __func__, bus, addr);
+    return -1;
+  }
+
+  if ((get_ver_str(ver) < 0) || (ver.length() <= SERVER_FPGA_VER_DEV_IDX)) {
+    cout << "Failed to read server FPGA version, cannot identify the server FPGA device" << endl;
+    syslog(LOG_WARNING, "%s(): invalid server FPGA version: %s", __func__, ver.c_str());
+    return -1;
+  }
+
+  if (ver[SERVER_FPGA_VER_DEV_IDX] == SERVER_FPGA_VER_M08_CHAR) {
+    type = MAX10_10M08;
+  } else if (ver[SERVER_FPGA_VER_DEV_IDX] == SERVER_FPGA_VER_M04_CHAR) {
+    type = MAX10_10M04;
+  } else {
+    cout << "Unknown server FPGA device in FPGA version: 0x" << ver << endl;
+    syslog(LOG_WARNING, "%s(): unknown server FPGA device in FPGA version: %s", __func__, ver.c_str());
+    return -1;
+  }
+
+  set_attr(type);
+  cout << "Server FPGA device: " << ((type == MAX10_10M08) ? "MAX10-10M08" : "MAX10-10M04")
+       << " (FPGA version: 0x" << ver << ")" << endl;
+  return 0;
+}
+#endif
+
+#ifdef CONFIG_GRANDCANYON2
+// A release zip holds the signed .rpd for both MAX10 devices.
+bool BmcFpgaComponent::is_zip_file(const string& image)
+{
+  uint8_t magic[4] = {0};
+  ifstream f(image, ifstream::binary);
+
+  if (f.is_open() == false) {
+    return false;
+  }
+  f.read((char *)magic, sizeof(magic));
+  if (f.gcount() != sizeof(magic)) {
+    return false;
+  }
+  // "PK\x03\x04": local file header, "PK\x05\x06": empty archive
+  return (magic[0] == 'P') && (magic[1] == 'K') &&
+         (((magic[2] == 0x03) && (magic[3] == 0x04)) || ((magic[2] == 0x05) && (magic[3] == 0x06)));
+}
+
+static int remove_entry(const char *path, const struct stat *, int, struct FTW *)
+{
+  return remove(path);
+}
+
+void BmcFpgaComponent::remove_zip_dir(const string& dir)
+{
+  if (dir.empty() == false) {
+    nftw(dir.c_str(), remove_entry, 16, FTW_DEPTH | FTW_PHYS);
+  }
+}
+
+// Unzip into a new directory under /tmp. busybox unzip strips "../" and
+// absolute paths, so entries can't land outside the directory.
+int BmcFpgaComponent::extract_zip(const string& zip, string& dir)
+{
+  char tmpl[] = SERVER_FPGA_ZIP_DIR_TMPL;
+  int status = 0;
+  pid_t pid;
+
+  if (mkdtemp(tmpl) == NULL) {
+    cout << "Failed to create a directory for the zip file" << endl;
+    return -1;
+  }
+  dir = tmpl;
+
+  pid = fork();
+  if (pid < 0) {
+    cout << "Failed to unzip " << zip << endl;
+    return -1;
+  }
+  if (pid == 0) {
+    execlp("unzip", "unzip", "-o", "-q", zip.c_str(), "-d", tmpl, (char *)NULL);
+    _exit(127);
+  }
+  if ((waitpid(pid, &status, 0) != pid) || !WIFEXITED(status) || (WEXITSTATUS(status) != 0)) {
+    cout << "Failed to unzip " << zip << ": not a valid zip file" << endl;
+    return -1;
+  }
+  return 0;
+}
+
+static vector<string> g_zip_rpd_files;
+
+static int collect_rpd(const char *path, const struct stat *st, int type, struct FTW *)
+{
+  string name(path);
+
+  if ((type == FTW_F) && S_ISREG(st->st_mode) && (name.length() > 4)) {
+    string ext = name.substr(name.length() - 4);
+    transform(ext.begin(), ext.end(), ext.begin(), ::tolower);
+    if (ext == ".rpd") {
+      g_zip_rpd_files.push_back(name);
+    }
+  }
+  return 0;
+}
+
+// Pick the one .rpd whose SUR comp_id matches the device on board.
+int BmcFpgaComponent::select_zip_image(const string& dir, uint8_t expected_comp_id, string& image)
+{
+  sur_error_proof_info_t sur;
+  struct stat st;
+  vector<string> matched;
+  const char *want = (expected_comp_id == COMP_CPLD_M08) ? "MAX10-10M08" : "MAX10-10M04";
+
+  g_zip_rpd_files.clear();
+  if (nftw(dir.c_str(), collect_rpd, 16, FTW_PHYS) != 0) {
+    cout << "Failed to read the unzipped files" << endl;
+    return -1;
+  }
+  sort(g_zip_rpd_files.begin(), g_zip_rpd_files.end());
+
+  for (const auto& f : g_zip_rpd_files) {
+    string name = f.substr(dir.length() + 1);
+    // Only a signed server FPGA image is a candidate
+    if ((stat(f.c_str(), &st) != 0) || (st.st_size != (off_t)(rpd_image_size + SUR_TOTAL_SIZE)) ||
+        (fbgc_common_get_img_sur_info(f.c_str(), FW_BIC_FPGA, &sur) < 0)) {
+      cout << "Skip " << name << ": not a signed server FPGA image" << endl;
+      continue;
+    }
+    cout << "Found " << name << " (comp_id " << (int)sur.comp_id << ")" << endl;
+    if (sur.comp_id == expected_comp_id) {
+      matched.push_back(f);
+    }
+  }
+
+  if (matched.size() != 1) {
+    cout << (matched.empty() ? "No" : "More than one") << " image for " << want
+         << " in the zip file. Update blocked." << endl;
+    syslog(LOG_WARNING, "%s(): %zu images for %s in the zip file", __func__, matched.size(), want);
+    return -1;
+  }
+
+  image = matched[0];
+  cout << "Selected " << image.substr(dir.length() + 1) << " for " << want << endl;
+  return 0;
+}
+#endif
+
 int BmcFpgaComponent::update_wrapper(const string& image, bool force)
 {
+#ifdef CONFIG_GRANDCANYON2
+  string fw_image(image);
+  string zip_dir("");
+  int ret = FW_STATUS_FAILURE;
+
+  if (location == BIC_FPGA_LOCATION) {
+    if (select_server_fpga_type() < 0) {
+      return FW_STATUS_FAILURE;
+    }
+
+    if (is_zip_file(image)) {
+      uint8_t expected_comp_id = (pld_type == MAX10_10M08) ? COMP_CPLD_M08 : COMP_CPLD;
+      if ((extract_zip(image, zip_dir) < 0) ||
+          (select_zip_image(zip_dir, expected_comp_id, fw_image) < 0)) {
+        remove_zip_dir(zip_dir);
+        return FW_STATUS_FAILURE;
+      }
+    }
+  }
+
+  string update_image(fw_image + "-tmp");
+
+  if ((is_valid_image(fw_image, force) == true) &&
+      (create_update_image(fw_image, update_image) == 0)) {
+    ret = update_fpga(fw_image, update_image);
+  }
+
+  remove_zip_dir(zip_dir);
+  return ret;
+#else
   string update_image(image + "-tmp");
 
   if (is_valid_image(image, force) == false) {
@@ -283,6 +486,7 @@ int BmcFpgaComponent::update_wrapper(const string& image, bool force)
   }
 
   return update_fpga(image, update_image);
+#endif
 }
 
 int BmcFpgaComponent::update(const string& image)

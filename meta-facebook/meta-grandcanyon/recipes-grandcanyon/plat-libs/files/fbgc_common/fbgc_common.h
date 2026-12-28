@@ -352,6 +352,10 @@ enum component_id {
   COMP_CPLD = 1,
   COMP_BIC  = 2,
   COMP_BIOS = 3,
+#ifdef CONFIG_GRANDCANYON2
+  // [GC2.0] Server FPGA second source: SUR comp_id of MAX10-10M08 images
+  COMP_CPLD_M08 = 4,
+#endif
 };
 
 typedef struct {
@@ -425,6 +429,9 @@ int sv_control(const char *service, svc_mode_t mode);
 int check_image_md5_at_offset(const char* image_path, off_t start_offs, int cal_size, uint32_t md5_offset, uint8_t is_masked);
 int fbgc_common_get_img_sur_info(const char *img_path, uint8_t comp, sur_error_proof_info_t *img_info);
 int fbgc_common_validate_img(const char *img_path, uint8_t comp, uint8_t expected_board_id, uint8_t board_rev_id);
+#ifdef CONFIG_GRANDCANYON2
+int fbgc_common_validate_fpga_img(const char *img_path, uint8_t comp, uint8_t expected_comp_id, uint8_t expected_board_id, uint8_t board_rev_id);
+#endif
 int fbgc_common_get_gpio_name_type(gpio_name_type_t *type);
 const char *fbgc_common_get_gpio_shadow_name(gpio_shadow_id_t id);
 #ifdef __cplusplus

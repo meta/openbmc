@@ -1,0 +1,29 @@
+From: Peter Yin <peter.yin@quantatw.com>
+Date: Fri, 27 Nov 2026 11:06:22 +0800
+Subject: [PATCH] drivers: net: mctp: mctp-usb: Add DSP0283 v1.2 protocol 2 support
+
+DMTF DSP0283 v1.2 specifies protocol 0x02 for MCTP over USB packet
+batching, which is implemented by NVIDIA Grace/Vera CPUs (APX).
+Add USB_INTERFACE_INFO for protocol 0x02 to mctp_usb_devices table
+so the driver automatically probes and registers the MCTP network
+interface when connected.
+
+Signed-off-by: Peter Yin <peter.yin@quantatw.com>
+---
+ drivers/net/mctp/mctp-usb.c | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/drivers/net/mctp/mctp-usb.c b/drivers/net/mctp/mctp-usb.c
+index fade65f2f..3090f3c6e 100644
+--- a/drivers/net/mctp/mctp-usb.c
++++ b/drivers/net/mctp/mctp-usb.c
+@@ -378,6 +378,7 @@ static void mctp_usb_disconnect(struct usb_interface *intf)
+ 
+ static const struct usb_device_id mctp_usb_devices[] = {
+ 	{ USB_INTERFACE_INFO(USB_CLASS_MCTP, 0x0, 0x1) },
++	{ USB_INTERFACE_INFO(USB_CLASS_MCTP, 0x0, 0x2) },
+ 	{ 0 },
+ };
+ 
+-- 
+2.43.0

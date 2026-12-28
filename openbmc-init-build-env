@@ -28,6 +28,7 @@ PLAT_DISTRO_OVERRIDES=(
   meta-acctonbmc:lf-master
   meta-anacapa:lf-master
   meta-aristabmc:lf-master
+  meta-baliisland:lf-master
   meta-bletchley15:lf-master
   meta-bletchley:lf-master
   meta-catalina:lf-master

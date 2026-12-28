@@ -1,0 +1,211 @@
+From 9320837c114015cf7a2988ea672733d53b28be84 Mon Sep 17 00:00:00 2001
+From: Peter Yin <peter.yin@quantatw.com>
+Date: Tue, 17 Nov 2026 17:09:22 +0800
+Subject: [PATCH] ARM: dts: aspeed: baliisland: Add CP2112 and downstream IOEXP
+ nodes
+
+Add CP2112 and its downstream IOEXP nodes. CP2112 fwnode support is
+still under review upstream, so these nodes rely on downstream
+properties for now.
+
+This patch can be dropped once upstream support is available.
+
+Signed-off-by: Peter Yin <peter.yin@quantatw.com>
+---
+ .../aspeed/aspeed-bmc-facebook-baliisland.dts | 173 ++++++++++++++++++
+ 1 file changed, 173 insertions(+)
+
+diff --git a/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-baliisland.dts b/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-baliisland.dts
+index fb946c1..cfd454b 100644
+--- a/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-baliisland.dts
++++ b/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-baliisland.dts
+@@ -53,6 +53,7 @@
+ 		i2c57 = &i2c_mcio_c1_south7;
+ 		i2c58 = &i2c_pdb_linking;
+ 		i2c59 = &i2c_pdb_local;
++		i2c70 = &i2c70;
+ 	};
+ 
+ 	chosen {
+@@ -215,6 +216,178 @@
+ /* USB 2.0 to HMC, on USB Port B */
+ &ehci1 {
+ 	status = "okay";
++	#address-cells = <1>;
++	#size-cells = <0>;
++
++	hub@1 {
++		#address-cells = <1>;
++		#size-cells = <0>;
++		reg = <1>;
++		hub@2 {
++			#address-cells = <1>;
++			#size-cells = <0>;
++			reg = <2>;
++			hub@1 {
++				#address-cells = <1>;
++				#size-cells = <0>;
++				reg = <1>;
++				device@1 {
++					#address-cells = <2>;
++					#size-cells = <0>;
++					reg = <1>;
++					cp2112: interface@1 {
++						reg = <1 1>;
++
++						gpio-controller;
++						interrupt-controller;
++						#gpio-cells = <2>;
++						#interrupt-cells = <2>;
++
++						i2c70: i2c {
++							#address-cells = <1>;
++							#size-cells = <0>;
++
++							exp16: pca9555@50 {
++								compatible = "nxp,pca9555";
++								reg = <0x50>;
++								gpio-controller;
++								#gpio-cells = <2>;
++
++								interrupt-parent = <&cp2112>;
++								interrupts = <0 IRQ_TYPE_LEVEL_LOW>;
++
++								gpio-line-names =
++									"CPU0_IROT_RECOVERY_L_3V3-I",
++									"CPU0_IROT_FATAL_ERR_L_3V3-I",
++									"CPU0_OVERT_L-I",
++									"C0_THERM_WARN_N-I",
++									"C0_S0_THERM_OVERT_N-I",
++									"CPU0_CHIPTHROT_L-I",
++									"C0_SOCAMM_0_ID_PRSNT_N_1V8-I",
++									"C0_SOCAMM_1_ID_PRSNT_N-I",
++									"C0_SOCAMM_2_ID_PRSNT_N-I",
++									"C0_SOCAMM_3_ID_PRSNT_N-I",
++									"C0_SOCAMM_4_ID_PRSNT_N-I",
++									"C0_SOCAMM_5_ID_PRSNT_N-I",
++									"C0_SOCAMM_6_ID_PRSNT_N-I",
++									"C0_SOCAMM_7_ID_PRSNT_N-I",
++									"MCU_JTAG_BYPASS_CPU0_S-O",
++									"MCU_JTAG_BYPASS_CPU0-O";
++							};
++							exp17: pca9555@51 {
++								compatible = "nxp,pca9555";
++								reg = <0x51>;
++								gpio-controller;
++								#gpio-cells = <2>;
++
++								interrupt-parent = <&cp2112>;
++								interrupts = <1 IRQ_TYPE_LEVEL_LOW>;
++
++								gpio-line-names =
++									"CPU1_IROT_RECOVERY_L_3V3-I",
++									"CPU1_IROT_FATAL_ERR_L_3V3-I",
++									"CPU1_OVERT_L-I",
++									"C1_THERM_WARN_N-I",
++									"C1_S0_THERM_OVERT_N-I",
++									"CPU1_CHIPTHROT_L-I",
++									"C1_SOCAMM_0_ID_PRSNT_N-I",
++									"C1_SOCAMM_1_ID_PRSNT_N-I",
++									"C1_SOCAMM_2_ID_PRSNT_N-I",
++									"C1_SOCAMM_3_ID_PRSNT_N-I",
++									"C1_SOCAMM_4_ID_PRSNT_N-I",
++									"C1_SOCAMM_5_ID_PRSNT_N-I",
++									"C1_SOCAMM_6_ID_PRSNT_N-I",
++									"C1_SOCAMM_7_ID_PRSNT_N-I",
++									"MCU_JTAG_BYPASS_CPU1_S-O",
++									"MCU_JTAG_BYPASS_CPU1-O";
++							};
++							exp18: pca9555@52 {
++								compatible = "nxp,pca9555";
++								reg = <0x52>;
++								gpio-controller;
++								#gpio-cells = <2>;
++
++								interrupt-parent = <&cp2112>;
++								interrupts = <2 IRQ_TYPE_LEVEL_LOW>;
++
++								gpio-line-names =
++									"COMBINED_CPU_CEM_WAKE_L-I",
++									"MCU_THERM_OVERT_N-I",
++									"MCU_THERM_WARN_N-I",
++									"PCB_T_SENSOR_ALERT_L-I",
++									"GLOBAL_WP_1V8-I",
++									"NVBUF_LOS_L-I",
++									"LEAK_DETECT_L-I",
++									"vLeakDetect1Status0-I",
++									"vLeakDetect1Status1-I",
++									"vLeakDetect2Status0-I",
++									"vLeakDetect2Status1-I",
++									"BMC_IOX_INT_L-I",
++									"MCU_BMC_ALERT_L-I",
++									"MCU_HMC_ALERT_L-I",
++									"MCU_USER_STRAP-I",
++									"HPM_MCU_OK-I";
++							};
++							exp19: pca9555@53 {
++								compatible = "nxp,pca9555";
++								reg = <0x53>;
++								gpio-controller;
++								#gpio-cells = <2>;
++
++								interrupt-parent = <&cp2112>;
++								interrupts = <3 IRQ_TYPE_LEVEL_LOW>;
++
++								gpio-line-names =
++									"CPLD_RESET_L-I",
++									"CPLD_PSEQ_FAULT-I",
++									"CPLD_READY-I",
++									"CPLD_PROGRAM-I",
++									"INPUT_12V_VALID_VMON_PG-I",
++									"RUN_PWR_EN_1V8-I",
++									"MODULE_PWR_GOOD_1V8-I",
++									"MCU_I2C_RTC_ALERT_L-I",
++									"SLOT_PWR_BRAKE_EN_L-I",
++									"OOB_MUX_CTRL0-O",
++									"OOB_MUX_CTRL1-O",
++									"OOB_MUX_CTRL2-O",
++									"CPU_OOB_CS0_L-O",
++									"CPU_OOB_CS1_L-O",
++									"LEAK_SELF_TEST_L_1V8-I",
++									"MCU_RECOVERY_L-I";
++							};
++							exp20: pca9555@54 {
++								compatible = "nxp,pca9555";
++								reg = <0x54>;
++								gpio-controller;
++								#gpio-cells = <2>;
++
++								interrupt-parent = <&cp2112>;
++								interrupts = <4 IRQ_TYPE_LEVEL_LOW>;
++
++								gpio-line-names =
++									"JTAG_SEL_MCU-O",
++									"JTAG_TCK_MCU-O",
++									"JTAG_TMS_MCU-O",
++									"JTAG_TDO_MCU-I",
++									"JTAG_TDI_MCU-O",
++									"JTAG_TRST_L_MCU-O",
++									"CPU0_SSIF_ALERT_L_3V3-I",
++									"CPU1_SSIF_ALERT_L_1V8-I",
++									"USB_HMC_TO_CPU_FORCE_EN_L-O",
++									"",
++									"",
++									"",
++									"",
++									"",
++									"",
++									"";
++							};
++						};
++					};
++				};
++			};
++		};
++	};
+ };
+ 
+ &gpio0 {
+-- 
+2.43.0
+

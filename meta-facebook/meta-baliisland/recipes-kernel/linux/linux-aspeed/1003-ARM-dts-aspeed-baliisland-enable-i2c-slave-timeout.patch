@@ -1,0 +1,61 @@
+From 32e01cb60514bf96300a2ede3b2798bcc12e86fd Mon Sep 17 00:00:00 2001
+From: Peter Yin <peter.yin@quantatw.com>
+Date: Tue, 17 Nov 2026 17:09:22 +0800
+Subject: [PATCH] ARM: dts: aspeed: baliisland: enable i2c slave timeout
+
+Enable the I2C slave timeout property in the Baliisland device tree to
+prevent the slave interface from hanging due to incomplete or abnormal
+I2C transactions.
+
+Signed-off-by: Peter Yin <peter.yin@quantatw.com>
+---
+ arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-baliisland.dts | 5 +++++
+ 1 file changed, 5 insertions(+)
+
+diff --git a/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-baliisland.dts b/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-baliisland.dts
+index cfd454b..17ce22d 100644
+--- a/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-baliisland.dts
++++ b/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-baliisland.dts
+@@ -640,6 +640,7 @@
+ &i2c1 {
+ 	status = "okay";
+ 	bus-frequency = <400000>;
++	i2c-scl-clk-low-timeout-us = <32000>;
+ 	multi-master;
+ 	mctp-controller;
+ 	/* MCTP for HPM MCU */
+@@ -717,6 +718,7 @@
+ &i2c2 {
+ 	status = "okay";
+ 	bus-frequency = <400000>;
++	i2c-scl-clk-low-timeout-us = <32000>;
+ 
+ 	/* MGMT0 Board, GPIO Expander @0x20 */
+ 	exp2: gpio@20 {
+@@ -847,6 +849,7 @@
+ &i2c4 {
+ 	status = "okay";
+ 	bus-frequency = <400000>;
++	i2c-scl-clk-low-timeout-us = <32000>;
+ 	multi-master;
+ 
+ 	mctp@10 {
+@@ -1088,6 +1091,7 @@
+ &i2c5 {
+ 	status = "okay";
+ 	bus-frequency = <400000>;
++	i2c-scl-clk-low-timeout-us = <32000>;
+ 
+ 	/* SMM Carrier Board, GPIO Expander @0x20 */
+ 	exp7: gpio@20 {
+@@ -1205,6 +1209,7 @@
+ &i2c7 {
+ 	status = "okay";
+ 	bus-frequency = <400000>;
++	i2c-scl-clk-low-timeout-us = <32000>;
+ };
+ 
+ /* I2C9 */
+-- 
+2.43.0
+

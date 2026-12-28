@@ -1,0 +1,37 @@
+From ec039c67c2dd793044fb98a184ce12341bf8f1a4 Mon Sep 17 00:00:00 2001
+From: Peter Yin <peter.yin@quantatw.com>
+Date: Tue, 17 Nov 2026 17:09:22 +0800
+Subject: [PATCH] ARM: dts: aspeed: baliisland: Add SSIF DTS properties
+
+Add SSIF-related DTS properties that are not yet supported upstream:
+- aspeed,transfer-mode
+- alert-gpios
+- timeout-ms
+
+Signed-off-by: Peter Yin <peter.yin@quantatw.com>
+---
+ arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-baliisland.dts | 4 ++++
+ 1 file changed, 4 insertions(+)
+
+diff --git a/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-baliisland.dts b/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-baliisland.dts
+index ed42e9e..fb946c1 100644
+--- a/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-baliisland.dts
++++ b/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-baliisland.dts
+@@ -349,10 +349,14 @@
+ /* I2C1, SSIF IPMI interface */
+ &i2c0 {
+ 	status = "okay";
++	clock-frequency = <400000>;
++	aspeed,transfer-mode = "byte";
+ 
+ 	ssif-bmc@10 {
+ 		compatible = "ssif-bmc";
+ 		reg = <0x10>;
++		alert-gpios = <&gpio1 ASPEED_GPIO(D, 7) GPIO_ACTIVE_LOW>;
++		timeout-ms = <5000>;
+ 	};
+ };
+ 
+-- 
+2.43.0
+

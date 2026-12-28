@@ -1,0 +1,145 @@
+From bca07b2e810f849bdc2e393ef2a73c49ca9485a0 Mon Sep 17 00:00:00 2001
+From: Peter Yin <peter.yin@quantatw.com>
+Date: Fri, 11 Dec 2026 21:54:00 +0800
+Subject: [PATCH] ARM: dts: aspeed: baliisland: use clock-frequency for I2Cv2
+
+The downstream AST2600 I2Cv2 driver (CONFIG_I2C_AST2600) calls
+i2c_parse_fw_timings(), which reads clock-frequency rather than
+bus-frequency. Convert bus-frequency to clock-frequency on i2c1-i2c15
+so all buses run at 400 kHz under I2Cv2 while keeping 0500 aligned with
+upstream.
+
+Signed-off-by: Peter Yin <peter.yin@quantatw.com>
+---
+ .../aspeed/aspeed-bmc-facebook-baliisland.dts | 30 +++++++++----------
+ 1 file changed, 15 insertions(+), 15 deletions(-)
+
+diff --git a/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-baliisland.dts b/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-baliisland.dts
+index 17ce22d..832e144 100644
+--- a/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-baliisland.dts
++++ b/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-baliisland.dts
+@@ -639,7 +639,7 @@
+ /* I2C2 */
+ &i2c1 {
+ 	status = "okay";
+-	bus-frequency = <400000>;
++	clock-frequency = <400000>;
+ 	i2c-scl-clk-low-timeout-us = <32000>;
+ 	multi-master;
+ 	mctp-controller;
+@@ -717,7 +717,7 @@
+ /* I2C3 */
+ &i2c2 {
+ 	status = "okay";
+-	bus-frequency = <400000>;
++	clock-frequency = <400000>;
+ 	i2c-scl-clk-low-timeout-us = <32000>;
+ 
+ 	/* MGMT0 Board, GPIO Expander @0x20 */
+@@ -842,13 +842,13 @@
+ /* I2C4 */
+ &i2c3 {
+ 	status = "okay";
+-	bus-frequency = <400000>;
++	clock-frequency = <400000>;
+ };
+ 
+ /* I2C5, MCIO Buses */
+ &i2c4 {
+ 	status = "okay";
+-	bus-frequency = <400000>;
++	clock-frequency = <400000>;
+ 	i2c-scl-clk-low-timeout-us = <32000>;
+ 	multi-master;
+ 
+@@ -1090,7 +1090,7 @@
+ /* I2C6 */
+ &i2c5 {
+ 	status = "okay";
+-	bus-frequency = <400000>;
++	clock-frequency = <400000>;
+ 	i2c-scl-clk-low-timeout-us = <32000>;
+ 
+ 	/* SMM Carrier Board, GPIO Expander @0x20 */
+@@ -1161,7 +1161,7 @@
+ /* I2C7 */
+ &i2c6 {
+ 	status = "okay";
+-	bus-frequency = <400000>;
++	clock-frequency = <400000>;
+ 
+ 	i2c-mux@70 {
+ 		compatible = "nxp,pca9546";
+@@ -1208,20 +1208,20 @@
+ /* I2C8 */
+ &i2c7 {
+ 	status = "okay";
+-	bus-frequency = <400000>;
++	clock-frequency = <400000>;
+ 	i2c-scl-clk-low-timeout-us = <32000>;
+ };
+ 
+ /* I2C9 */
+ &i2c8 {
+ 	status = "okay";
+-	bus-frequency = <400000>;
++	clock-frequency = <400000>;
+ };
+ 
+ /* I2C10 */
+ &i2c9 {
+ 	status = "okay";
+-	bus-frequency = <400000>;
++	clock-frequency = <400000>;
+ 
+ 	/* PDB, GPIO Expander @0x24 */
+ 	exp21: gpio@24 {
+@@ -1364,7 +1364,7 @@
+ /* I2C11 */
+ &i2c10 {
+ 	status = "okay";
+-	bus-frequency = <400000>;
++	clock-frequency = <400000>;
+ 	/* BMC Board FRU */
+ 	eeprom@50 {
+ 		compatible = "atmel,24c02";
+@@ -1376,31 +1376,31 @@
+ /* I2C12 */
+ &i2c11 {
+ 	status = "okay";
+-	bus-frequency = <400000>;
++	clock-frequency = <400000>;
+ };
+ 
+ /* I2C13 */
+ &i2c12 {
+ 	status = "okay";
+-	bus-frequency = <400000>;
++	clock-frequency = <400000>;
+ };
+ 
+ /* I2C14 */
+ &i2c13 {
+ 	status = "okay";
+-	bus-frequency = <400000>;
++	clock-frequency = <400000>;
+ };
+ 
+ /* I2C15 */
+ &i2c14 {
+ 	status = "okay";
+-	bus-frequency = <400000>;
++	clock-frequency = <400000>;
+ };
+ 
+ /* I2C16 */
+ &i2c15 {
+ 	status = "okay";
+-	bus-frequency = <400000>;
++	clock-frequency = <400000>;
+ };
+ 
+ /* I2C Fan Control 0 */
+-- 
+2.43.0
+

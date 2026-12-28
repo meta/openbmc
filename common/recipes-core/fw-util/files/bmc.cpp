@@ -17,9 +17,6 @@ using namespace std;
 #define BMC_RW_OFFSET               (64 * 1024)
 #define ROMX_SIZE                   (84 * 1024)
 #define META_SIZE                   (64 * 1024)
-// image-meta offset within a full flash image; fixed for every platform by
-// FBOBMC_IMAGE_META_OFFSET in meta-facebook/classes/fbobmc-image.bbclass.
-#define META_OFFSET                 (960 * 1024)
 
 int BmcComponent::update(const string& image)
 {
@@ -192,7 +189,7 @@ std::string BmcComponent::get_bmc_version()
     // Returns "NA" if the flash has no image-meta there.
     if (_vers_mtd != "" && _mtd_name != "" &&
         sys().get_mtd_name(_mtd_name, mtd)) {
-      bmc_ver = get_version_from_image_meta(mtd, META_OFFSET);
+      bmc_ver = get_version_from_image_meta(mtd, FW_UTIL_IMAGE_META_OFFSET);
     }
     return bmc_ver;
   }

@@ -35,7 +35,7 @@ index eaf0b29..267f638 100644
 +        },
 +        {
 +            "EventMode": "Polling",
-+            "Name": "CXL",
++            "Name": "CXL_MF",
 +            "PollingIntervalSec": 120,
 +            "Type": "CCIDevice"
          }
@@ -52,7 +52,7 @@ index 9c71c66..32e5d6f 100644
 +        },
 +        {
 +            "EventMode": "Polling",
-+            "Name": "CXL",
++            "Name": "CXL_MF",
 +            "PollingIntervalSec": 120,
 +            "Type": "CCIDevice"
          }
@@ -69,7 +69,7 @@ index 33aa266..830e9c9 100644
 +        },
 +        {
 +            "EventMode": "Polling",
-+            "Name": "CXL",
++            "Name": "CXL_MF",
 +            "PollingIntervalSec": 120,
 +            "Type": "CCIDevice"
          }
@@ -86,7 +86,7 @@ index 158266e..d5d0f22 100644
 +        },
 +        {
 +            "EventMode": "Polling",
-+            "Name": "CXL",
++            "Name": "CXL_MF",
 +            "PollingIntervalSec": 120,
 +            "Type": "CCIDevice"
          }
@@ -103,7 +103,7 @@ index 4ffabad..cb76575 100644
 +        },
 +        {
 +            "EventMode": "Polling",
-+            "Name": "CXL",
++            "Name": "CXL_VF",
 +            "PollingIntervalSec": 120,
 +            "Type": "CCIDevice"
          }
@@ -120,7 +120,7 @@ index 7983541..252a112 100644
 +        },
 +        {
 +            "EventMode": "Polling",
-+            "Name": "CXL",
++            "Name": "CXL_VF",
 +            "PollingIntervalSec": 120,
 +            "Type": "CCIDevice"
          }
@@ -137,7 +137,7 @@ index 6e2f906..eb00006 100644
 +        },
 +        {
 +            "EventMode": "Polling",
-+            "Name": "CXL",
++            "Name": "CXL_VF",
 +            "PollingIntervalSec": 120,
 +            "Type": "CCIDevice"
          }
@@ -154,7 +154,7 @@ index 164bc54..ae36dc7 100644
 +        },
 +        {
 +            "EventMode": "Polling",
-+            "Name": "CXL",
++            "Name": "CXL_VF",
 +            "PollingIntervalSec": 120,
 +            "Type": "CCIDevice"
          }

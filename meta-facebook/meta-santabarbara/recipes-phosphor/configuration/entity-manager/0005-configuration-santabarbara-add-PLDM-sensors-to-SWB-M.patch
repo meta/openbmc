@@ -1,4 +1,4 @@
-From 4636cd58e71f673a3f5ed742ecadf17c0efdb7e9 Mon Sep 17 00:00:00 2001
+From 0d5fc11d9753e4d8c317423aa915cd9fa3d0ba2f Mon Sep 17 00:00:00 2001
 From: Freddie Jheng <Freddie.Jheng@quantatw.com>
 Date: Wed, 10 Jun 2026 10:33:08 +0800
 Subject: [PATCH] configuration: santabarbara: add PLDM sensors to SWB
@@ -12,14 +12,14 @@ Ref: https://gerrit.openbmc.org/c/openbmc/entity-manager/+/91145
 Change-Id: I953d1fdab22ca08b54d588b383e0efe4c112769a
 Signed-off-by: Freddie Jheng <Freddie.Jheng@quantatw.com>
 ---
- .../santabarbara_pcie_switch_board_aeb.json        | 28 ++++++++++++++++++++++
- .../santabarbara_pcie_switch_board_aeb_vr_rtt.json | 28 ++++++++++++++++++++++
- .../santabarbara_pcie_switch_board_brcm.json       |  7 ++++++
- ...santabarbara_pcie_switch_board_brcm_vr_sni.json |  7 ++++++
+ .../santabarbara_pcie_switch_board_aeb.json   | 28 +++++++++++++++++++
+ ...abarbara_pcie_switch_board_aeb_vr_rtt.json | 28 +++++++++++++++++++
+ .../santabarbara_pcie_switch_board_brcm.json  |  7 +++++
+ ...barbara_pcie_switch_board_brcm_vr_sni.json |  7 +++++
  4 files changed, 70 insertions(+)
 
 diff --git a/configurations/meta/santabarbara/santabarbara_pcie_switch_board_aeb.json b/configurations/meta/santabarbara/santabarbara_pcie_switch_board_aeb.json
-index 65d5214..28013ca 100644
+index 6aad5a0..3586321 100644
 --- a/configurations/meta/santabarbara/santabarbara_pcie_switch_board_aeb.json
 +++ b/configurations/meta/santabarbara/santabarbara_pcie_switch_board_aeb.json
 @@ -486,25 +486,53 @@
@@ -77,7 +77,7 @@ index 65d5214..28013ca 100644
          },
          {
 diff --git a/configurations/meta/santabarbara/santabarbara_pcie_switch_board_aeb_vr_rtt.json b/configurations/meta/santabarbara/santabarbara_pcie_switch_board_aeb_vr_rtt.json
-index 1111111..2222222 100644
+index ddd36ca..388becb 100644
 --- a/configurations/meta/santabarbara/santabarbara_pcie_switch_board_aeb_vr_rtt.json
 +++ b/configurations/meta/santabarbara/santabarbara_pcie_switch_board_aeb_vr_rtt.json
 @@ -682,25 +682,53 @@
@@ -154,7 +154,7 @@ index fa53a6e..ee88286 100644
          },
          {
 diff --git a/configurations/meta/santabarbara/santabarbara_pcie_switch_board_brcm_vr_sni.json b/configurations/meta/santabarbara/santabarbara_pcie_switch_board_brcm_vr_sni.json
-index 3333333..4444444 100644
+index 1be494a..ec37dae 100644
 --- a/configurations/meta/santabarbara/santabarbara_pcie_switch_board_brcm_vr_sni.json
 +++ b/configurations/meta/santabarbara/santabarbara_pcie_switch_board_brcm_vr_sni.json
 @@ -468,7 +468,14 @@
@@ -173,4 +173,5 @@ index 3333333..4444444 100644
          },
          {
 -- 
-2.53.0-Meta
+2.53.1-Meta
+

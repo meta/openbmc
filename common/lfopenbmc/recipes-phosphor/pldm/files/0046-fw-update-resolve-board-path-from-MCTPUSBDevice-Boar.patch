@@ -1,4 +1,4 @@
-From 90ddf131cb109822d48902393a7433b8683f0440 Mon Sep 17 00:00:00 2001
+From 1ad40770034085ef41ea98f8bee528c676cb596e Mon Sep 17 00:00:00 2001
 From: Peter Yin <peter.yin@quantatw.com>
 Date: Wed, 23 Dec 2026 15:27:25 +0800
 Subject: [PATCH] fw-update: resolve board path from MCTPUSBDevice Board
@@ -33,10 +33,10 @@ Signed-off-by: Peter Yin <peter.yin@quantatw.com>
  5 files changed, 215 insertions(+)
 
 diff --git a/common/utils.cpp b/common/utils.cpp
-index 8e35ec4..7d3c3b9 100644
+index 2030f05..022344b 100644
 --- a/common/utils.cpp
 +++ b/common/utils.cpp
-@@ -11,6 +11,7 @@
+@@ -12,6 +12,7 @@
  
  #include <xyz/openbmc_project/BIOSConfig/Manager/client.hpp>
  #include <xyz/openbmc_project/Common/error.hpp>
@@ -44,7 +44,7 @@ index 8e35ec4..7d3c3b9 100644
  #include <xyz/openbmc_project/Inventory/Item/common.hpp>
  #include <xyz/openbmc_project/Logging/Create/client.hpp>
  #include <xyz/openbmc_project/ObjectMapper/client.hpp>
-@@ -41,6 +42,8 @@ using BIOSConfigManager =
+@@ -45,6 +46,8 @@ using BIOSConfigManager =
      sdbusplus::client::xyz::openbmc_project::bios_config::Manager<>;
  using PLDMEvent = sdbusplus::common::xyz::openbmc_project::pldm::Event;
  using InventoryItem = sdbusplus::common::xyz::openbmc_project::inventory::Item;
@@ -53,7 +53,7 @@ index 8e35ec4..7d3c3b9 100644
  
  constexpr const char* MCTP_INTERFACE_CC = "au.com.codeconstruct.MCTP.Endpoint1";
  constexpr const char* MCTP_ENDPOINT_RECOVER_METHOD = "Recover";
-@@ -1162,5 +1165,60 @@ size_t MMapHandler::getSize() const
+@@ -1208,5 +1211,60 @@ size_t MMapHandler::getSize() const
      return size;
  }
  
@@ -115,10 +115,10 @@ index 8e35ec4..7d3c3b9 100644
  } // namespace utils
  } // namespace pldm
 diff --git a/common/utils.hpp b/common/utils.hpp
-index 18fbd3e..4a7ea46 100644
+index 50a8c0f..0de419c 100644
 --- a/common/utils.hpp
 +++ b/common/utils.hpp
-@@ -869,5 +869,21 @@ class MMapHandler
+@@ -894,5 +894,21 @@ class MMapHandler
      bool ownsFd = false;
  };
  
@@ -303,10 +303,10 @@ index 1663383..6852094 100644
 +    EXPECT_EQ(inventory->getVersion().version(), firmwareVersion);
 +}
 diff --git a/platform-mc/terminus.cpp b/platform-mc/terminus.cpp
-index fee448d..7857879 100644
+index bf71b96..9a50c00 100644
 --- a/platform-mc/terminus.cpp
 +++ b/platform-mc/terminus.cpp
-@@ -310,6 +310,11 @@ void Terminus::parseTerminusPDRs()
+@@ -319,6 +319,11 @@ void Terminus::parseTerminusPDRs()
          std::string pathStr(*assocPath);
          sdbusplus::object_path path(pathStr);
          inventoryPath = path.parent_path().str;
@@ -319,5 +319,5 @@ index fee448d..7857879 100644
                        "TID", tid, "PATH", inventoryPath);
      }
 -- 
-2.43.0
+2.53.1-Meta
 

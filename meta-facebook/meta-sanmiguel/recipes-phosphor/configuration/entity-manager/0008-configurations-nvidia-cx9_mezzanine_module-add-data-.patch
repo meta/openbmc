@@ -1,4 +1,4 @@
-From 21b4983c070ef0c6418e28a2e70f17fe4878a646 Mon Sep 17 00:00:00 2001
+From 0b73f128f8c3e697f1175651cabc60f7f8f2b3ce Mon Sep 17 00:00:00 2001
 From: Potin Lai <potin.lai@quantatw.com>
 Date: Mon, 4 May 2026 16:37:45 +0800
 Subject: [PATCH] configurations: nvidia: cx9_mezzanine_module: add data drive
@@ -15,10 +15,10 @@ Signed-off-by: Potin Lai <potin.lai@quantatw.com>
  1 file changed, 22 insertions(+)
 
 diff --git a/configurations/nvidia/cx9_mezzanine_module.json b/configurations/nvidia/cx9_mezzanine_module.json
-index 0a8b6f1..efba418 100644
+index 2256f91..e83cfd9 100644
 --- a/configurations/nvidia/cx9_mezzanine_module.json
 +++ b/configurations/nvidia/cx9_mezzanine_module.json
-@@ -91,6 +91,28 @@
+@@ -137,6 +137,28 @@
              "Timeout": 30.0,
              "Type": "ExternalSensor",
              "Units": "Watts"
@@ -48,5 +48,5 @@ index 0a8b6f1..efba418 100644
      ],
      "Name": "NVIDIA VR NVL72 IO Board $bus - 73",
 -- 
-2.53.0-Meta
+2.53.1-Meta
 

@@ -1,4 +1,4 @@
-From 644e8d088146ce8e041fa57ce6f4027b7b1a5811 Mon Sep 17 00:00:00 2001
+From 3793faebea7b9093c981b60ed4094aa9ece33fcf Mon Sep 17 00:00:00 2001
 From: Patrick Williams <patrick@stwcx.xyz>
 Date: Thu, 27 Feb 2025 22:13:03 -0500
 Subject: [PATCH] registries: generate from phosphor-dbus-interfaces
@@ -32,10 +32,10 @@ Change-Id: I069d3086954d4d439759f4acfdddc84466237012
  create mode 100644 subprojects/phosphor-dbus-interfaces.wrap
 
 diff --git a/meson.build b/meson.build
-index 169d6b3a..a2ddcd48 100644
+index 3042177c..8b81c175 100644
 --- a/meson.build
 +++ b/meson.build
-@@ -299,9 +299,25 @@ if not nghttp2.found()
+@@ -304,9 +304,25 @@ if not nghttp2.found()
  endif
  bmcweb_dependencies += nghttp2
  
@@ -62,7 +62,7 @@ index 169d6b3a..a2ddcd48 100644
  cli11 = dependency('CLI11', include_type: 'system')
  bmcweb_dependencies += cli11
  
-@@ -420,6 +436,29 @@ subdir('features')
+@@ -425,6 +441,29 @@ subdir('features')
  # Source files
  fs = import('fs')
  
@@ -92,7 +92,7 @@ index 169d6b3a..a2ddcd48 100644
  srcfiles_bmcweb = files(
      'http/mutual_tls.cpp',
      'http/routing/sserule.cpp',
-@@ -460,7 +499,10 @@ bmcweblib = static_library(
+@@ -465,7 +504,10 @@ bmcweblib = static_library(
      'bmcweblib',
      srcfiles_bmcweb,
      include_directories: incdir,
@@ -126,5 +126,5 @@ index 00000000..935a8b25
 +url = https://github.com/openbmc/phosphor-dbus-interfaces.git
 +revision = HEAD
 -- 
-2.52.0
+2.53.1-Meta
 

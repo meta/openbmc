@@ -1,4 +1,4 @@
-From b75773e517cd01d5005e1e1ff3bf587b11105fe0 Mon Sep 17 00:00:00 2001
+From 285ad9eedc4b9aa74a588b48a8601d832a46139f Mon Sep 17 00:00:00 2001
 From: Potin Lai <potin.lai@quantatw.com>
 Date: Fri, 13 Feb 2026 18:21:43 +0530
 Subject: [PATCH] queued-boot-progress: update 49527530a5..0a5ef0dafc
@@ -44,7 +44,7 @@ Prithvi Pai (6):
  create mode 100644 queued-boot-progress/USBPollingDevice.hpp
 
 diff --git a/meson.build b/meson.build
-index 11743ed..6522246 100644
+index 958b3e2..0c2a848 100644
 --- a/meson.build
 +++ b/meson.build
 @@ -41,6 +41,7 @@ elif get_option('queued-boot-progress').allowed()
@@ -65,10 +65,10 @@ index 11743ed..6522246 100644
  
  conf_data.set('SNOOPD_ARGS', snoopd_args)
 diff --git a/meson.options b/meson.options
-index 3fa8a34..1f8506a 100644
+index 773b67a..490fde0 100644
 --- a/meson.options
 +++ b/meson.options
-@@ -66,4 +66,11 @@ option(
+@@ -70,4 +70,11 @@ option(
      type: 'array',
      value: [],
      description: 'Address where the device is located',
@@ -1944,5 +1944,5 @@ index 0000000..4fe1ac7
 +    int libusbBellFd = -1;
 +};
 -- 
-2.52.0
+2.53.1-Meta
 

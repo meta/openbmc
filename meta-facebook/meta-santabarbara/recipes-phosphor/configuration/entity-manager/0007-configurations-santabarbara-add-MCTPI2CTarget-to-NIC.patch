@@ -1,4 +1,4 @@
-From 73f978f38f2afd0f9da9f20598dd978fa7c00d7a Mon Sep 17 00:00:00 2001
+From 8e3056ca69176913464a40182e868ec8ccb2f8e3 Mon Sep 17 00:00:00 2001
 From: Frank Chen <FrankChen4@quantatw.com>
 Date: Tue, 21 Jul 2026 15:02:54 +0800
 Subject: [PATCH] configurations: santabarbara: add MCTPI2CTarget to NIC
@@ -100,3 +100,6 @@ index 45b4870..455585c 100644
          }
      ],
      "Name": "OCP CX8 NIC $bus % 109 % 11",
+-- 
+2.53.1-Meta
+

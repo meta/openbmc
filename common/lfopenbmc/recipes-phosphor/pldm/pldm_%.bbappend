@@ -109,7 +109,7 @@ SRC_URI:append:openbmc-fb-lf = " \
     file://0043-fw-update-fail-the-update-when-a-request-cannot-be-s.patch \
     file://0044-fw-update-fail-an-update-whose-device-goes-away-or-i.patch \
     file://0045-fw-update-time-the-waits-for-VerifyComplete-and-Appl.patch \
-    file://0046-fw-update-resolve-Board-property-for-MCTPUSBDevice.patch \
+    file://0046-fw-update-resolve-board-path-from-MCTPUSBDevice-Boar.patch \
 "
 
 # Build pldm with NDEBUG so assert() compiles out. stdexec's

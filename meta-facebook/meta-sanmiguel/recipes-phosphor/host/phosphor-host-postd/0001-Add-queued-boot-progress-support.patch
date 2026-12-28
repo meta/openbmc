@@ -1,4 +1,4 @@
-From 30554a7b7f1ce92582dd5f662b47c455346feea0 Mon Sep 17 00:00:00 2001
+From d86fdd8654fc2a7442d43dca8a0d5f3546748371 Mon Sep 17 00:00:00 2001
 From: Potin Lai <potin.lai@quantatw.com>
 Date: Mon, 26 Jan 2026 10:54:39 +0800
 Subject: [PATCH] Add queued-boot-progress support
@@ -109,10 +109,10 @@ index 4309cef..958b3e2 100644
  )
  
 diff --git a/meson.options b/meson.options
-index 4f37868..3fa8a34 100644
+index ea14bed..773b67a 100644
 --- a/meson.options
 +++ b/meson.options
-@@ -35,3 +35,35 @@ option(
+@@ -39,3 +39,35 @@ option(
      min: 0,
      value: 1000,
  )

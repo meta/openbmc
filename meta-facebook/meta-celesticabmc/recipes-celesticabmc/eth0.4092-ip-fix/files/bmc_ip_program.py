@@ -60,13 +60,13 @@ def cmd_show(args):
         print("<File not found or empty>")
 
     print(f"\n=== Currently applied on {IFACE} ===")
-    res = run_cmd(f"ip -6 addr show dev {IFACE} scope link")
+    res = run_cmd(f"ip -6 addr show dev {IFACE}")
     ips = [line.strip().split()[1] for line in res.stdout.splitlines() if 'inet6' in line]
     if ips:
         for ip in ips:
             print(ip)
     else:
-        print("<No global IPv6 found>")
+        print("<No IPv6 address applied>")
 
 def cmd_erase(args):
     if FILE_PATH.exists():

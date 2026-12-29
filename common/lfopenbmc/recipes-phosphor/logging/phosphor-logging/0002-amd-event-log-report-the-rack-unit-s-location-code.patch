@@ -1,0 +1,608 @@
+From 90ed4ad8218068569441317870a99da0e3a4f236 Mon Sep 17 00:00:00 2001
+From: Abhijeet Singh <abhijeet.singh@amd.com>
+Date: Tue, 15 Dec 2026 17:34:07 +0000
+Subject: [PATCH] amd-event-log: report the rack unit's location code
+
+RackUnitPosition was reported as the static rackUnitPosition string
+from the reverse LUT. Treat that value as the D-Bus path of the
+inventory object holding the rack unit's
+xyz.openbmc_project.Inventory.Decorator.LocationCode, and report that
+object's LocationCode instead.
+
+The code is cached and kept current from InterfacesAdded,
+InterfacesRemoved and PropertiesChanged signals, plus non-blocking
+reads through the ObjectMapper, so building event metadata never waits
+on D-Bus. A value that is not an object path is not a location source.
+
+While the location code is unknown (the object is missing or its
+LocationCode is empty), RackUnitPosition is null, or the value of the
+new rack-unit-position-fallback option if a platform sets one.
+
+Tested:
+- Unit tests in ael_location_test cover the cached value, late and
+  changed values, inventory removal and re-add, non-path LUT values,
+  the fallback, and that the object path is never reported.
+- On a BMC, events logged with the inventory object present report its
+  LocationCode, report the fallback after the object is removed, and
+  report the LocationCode again after it returns.
+
+Change-Id: Ifd1c17b0ad9e1f5f089cb5e380ac64bda02588ef
+Signed-off-by: Abhijeet Singh <abhijeet.singh@amd.com>
+---
+ config/config.h.meson                         |   3 +
+ config/meson.build                            |   5 +
+ .../amd-event-log/include/ael_location.hpp    |  65 ++++++
+ extensions/amd-event-log/src/ael_location.cpp | 205 ++++++++++++++++++
+ extensions/amd-event-log/src/entry_points.cpp |  15 +-
+ extensions/amd-event-log/src/meson.build      |   1 +
+ meson.options                                 |   7 +
+ test/amd-event-log/ael_location_test.cpp      | 144 ++++++++++++
+ test/amd-event-log/meson.build                |  28 +++
+ 9 files changed, 471 insertions(+), 2 deletions(-)
+ create mode 100644 extensions/amd-event-log/include/ael_location.hpp
+ create mode 100644 extensions/amd-event-log/src/ael_location.cpp
+ create mode 100644 test/amd-event-log/ael_location_test.cpp
+
+diff --git a/config/config.h.meson b/config/config.h.meson
+index 3edbe4d..38ee412 100644
+--- a/config/config.h.meson
++++ b/config/config.h.meson
+@@ -12,4 +12,7 @@ static constexpr bool REDUNDANT_BMC = @redundant_bmc@;
+ static constexpr auto RUNTIME_METADATA_PLUGIN = "@runtime_metadata_plugin@";
+ static constexpr bool PERSIST_CEREAL = @persist_cereal@;
+ 
++static constexpr auto RACK_UNIT_POSITION_FALLBACK =
++    "@rack_unit_position_fallback@";
++
+ // vim: ft=cpp
+diff --git a/config/meson.build b/config/meson.build
+index b93296d..d82dd3e 100644
+--- a/config/meson.build
++++ b/config/meson.build
+@@ -22,6 +22,11 @@ conf_data.set(
+     get_option('runtime-metadata-plugin'),
+ )
+ 
++conf_data.set(
++    'rack_unit_position_fallback',
++    get_option('rack-unit-position-fallback'),
++)
++
+ cereal_persist = get_option('cereal-persist')
+ if not cereal_persist and redundant_bmc
+     error('cereal-persistence is required when redundant-bmc is enabled')
+diff --git a/extensions/amd-event-log/include/ael_location.hpp b/extensions/amd-event-log/include/ael_location.hpp
+new file mode 100644
+index 0000000..0f9a0a5
+--- /dev/null
++++ b/extensions/amd-event-log/include/ael_location.hpp
+@@ -0,0 +1,65 @@
++#pragma once
++
++#include <sdbusplus/bus.hpp>
++#include <sdbusplus/bus/match.hpp>
++#include <sdbusplus/slot.hpp>
++
++#include <optional>
++#include <string>
++#include <vector>
++
++namespace phosphor::logging::extensions::ael
++{
++
++/**
++ * @brief The LocationCode of the inventory object that the reverse LUT names
++ *        as rackUnitPosition.
++ *
++ * The value is cached and kept current from D-Bus signals and non-blocking
++ * reads, so reporting it never waits on D-Bus.
++ */
++class RackUnitLocation
++{
++  public:
++    /** @param[in] configured - The LUT rackUnitPosition object path.
++     *  @param[in] fallbackCode - Reported while the location code is unknown;
++     *                            empty reports nothing.
++     */
++    explicit RackUnitLocation(const std::string& configured,
++                              std::string fallbackCode = {});
++
++    /** @brief The cached location code, or the fallback while it is unknown.
++     *
++     *  While it is unknown, a background read is started for later events.
++     *  The configured object path itself is never returned.
++     */
++    std::optional<std::string> get();
++
++    /** @brief Record the object's LocationCode; empty means unknown. */
++    void set(const std::string& code);
++
++    /** @brief Forget the location code, as when the object goes away. */
++    void clear();
++
++    /** @brief Read the location code and follow its changes on a bus. */
++    void watch(sdbusplus::bus_t&& bus);
++
++  private:
++    void refresh();
++    void fetchFrom(const std::string& service);
++
++    std::string objectPath;
++    std::string fallback;
++    std::optional<std::string> locationCode;
++    std::optional<sdbusplus::bus_t> bus;
++    std::vector<sdbusplus::bus::match_t> matches;
++    std::optional<sdbusplus::slot_t> ownerCall;
++    std::optional<sdbusplus::slot_t> valueCall;
++    bool lookingUp = false;
++    bool reading = false;
++};
++
++/** @brief The rack unit location for this platform's LUT. */
++RackUnitLocation& rackUnitLocation();
++
++} // namespace phosphor::logging::extensions::ael
+diff --git a/extensions/amd-event-log/src/ael_location.cpp b/extensions/amd-event-log/src/ael_location.cpp
+new file mode 100644
+index 0000000..a478e74
+--- /dev/null
++++ b/extensions/amd-event-log/src/ael_location.cpp
+@@ -0,0 +1,205 @@
++#include "config.h"
++
++#include "ael_location.hpp"
++
++#include "amd_afid_utils.hpp"
++
++#include <phosphor-logging/lg2.hpp>
++#include <sdbusplus/message.hpp>
++
++#include <algorithm>
++#include <map>
++#include <utility>
++#include <variant>
++
++namespace phosphor::logging::extensions::ael
++{
++
++namespace
++{
++constexpr auto mapperService = "xyz.openbmc_project.ObjectMapper";
++constexpr auto mapperPath = "/xyz/openbmc_project/object_mapper";
++constexpr auto mapperInterface = "xyz.openbmc_project.ObjectMapper";
++constexpr auto locationCodeInterface =
++    "xyz.openbmc_project.Inventory.Decorator.LocationCode";
++constexpr auto locationCodeProperty = "LocationCode";
++} // namespace
++
++RackUnitLocation::RackUnitLocation(const std::string& configured,
++                                   std::string fallbackCode) :
++    objectPath(configured.starts_with('/') ? configured : std::string{}),
++    fallback(std::move(fallbackCode))
++{}
++
++std::optional<std::string> RackUnitLocation::get()
++{
++    if (!locationCode)
++    {
++        refresh();
++        if (!fallback.empty())
++        {
++            return fallback;
++        }
++    }
++    return locationCode;
++}
++
++void RackUnitLocation::set(const std::string& code)
++{
++    if (objectPath.empty() || code.empty())
++    {
++        locationCode.reset();
++        return;
++    }
++    locationCode = code;
++}
++
++void RackUnitLocation::clear()
++{
++    locationCode.reset();
++}
++
++void RackUnitLocation::watch(sdbusplus::bus_t&& newBus)
++{
++    if (objectPath.empty())
++    {
++        return;
++    }
++    bus.emplace(std::move(newBus));
++
++    namespace rules = sdbusplus::bus::match::rules;
++    matches.emplace_back(
++        *bus, rules::interfacesAddedAtPath(objectPath),
++        [this](sdbusplus::message_t& msg) { fetchFrom(msg.get_sender()); });
++    matches.emplace_back(
++        *bus, rules::interfacesRemovedAtPath(objectPath),
++        [this](sdbusplus::message_t& msg) {
++            try
++            {
++                sdbusplus::object_path path;
++                std::vector<std::string> interfaces;
++                msg.read(path, interfaces);
++                if (std::ranges::contains(interfaces, locationCodeInterface))
++                {
++                    clear();
++                }
++            }
++            catch (const std::exception& e)
++            {
++                lg2::error("Bad InterfacesRemoved for {PATH}: {ERROR}", "PATH",
++                           objectPath, "ERROR", e.what());
++            }
++        });
++    matches.emplace_back(
++        *bus, rules::propertiesChanged(objectPath, locationCodeInterface),
++        [this](sdbusplus::message_t& msg) {
++            try
++            {
++                std::string interface;
++                std::map<std::string, std::variant<std::string>> changed;
++                msg.read(interface, changed);
++                if (auto it = changed.find(locationCodeProperty);
++                    it != changed.end())
++                {
++                    set(std::get<std::string>(it->second));
++                }
++            }
++            catch (const std::exception& e)
++            {
++                lg2::error("Bad PropertiesChanged for {PATH}: {ERROR}", "PATH",
++                           objectPath, "ERROR", e.what());
++            }
++        });
++
++    refresh();
++}
++
++void RackUnitLocation::refresh()
++{
++    if (!bus || lookingUp || reading)
++    {
++        return;
++    }
++    lookingUp = true;
++
++    try
++    {
++        auto method = bus->new_method_call(mapperService, mapperPath,
++                                           mapperInterface, "GetObject");
++        method.append(objectPath,
++                      std::vector<std::string>{locationCodeInterface});
++        ownerCall = method.call_async([this](sdbusplus::message_t reply) {
++            lookingUp = false;
++            if (reply.is_method_error())
++            {
++                return;
++            }
++            try
++            {
++                std::map<std::string, std::vector<std::string>> owners;
++                reply.read(owners);
++                if (!owners.empty())
++                {
++                    fetchFrom(owners.begin()->first);
++                }
++            }
++            catch (const std::exception& e)
++            {
++                lg2::error("Bad GetObject reply for {PATH}: {ERROR}", "PATH",
++                           objectPath, "ERROR", e.what());
++            }
++        });
++    }
++    catch (const std::exception& e)
++    {
++        lookingUp = false;
++        lg2::error("Failed to look up the owner of {PATH}: {ERROR}", "PATH",
++                   objectPath, "ERROR", e.what());
++    }
++}
++
++void RackUnitLocation::fetchFrom(const std::string& service)
++{
++    reading = true;
++
++    try
++    {
++        auto method =
++            bus->new_method_call(service.c_str(), objectPath.c_str(),
++                                 "org.freedesktop.DBus.Properties", "Get");
++        method.append(locationCodeInterface, locationCodeProperty);
++        valueCall = method.call_async([this](sdbusplus::message_t reply) {
++            reading = false;
++            if (reply.is_method_error())
++            {
++                return;
++            }
++            try
++            {
++                std::variant<std::string> value;
++                reply.read(value);
++                set(std::get<std::string>(value));
++            }
++            catch (const std::exception& e)
++            {
++                lg2::error("Bad LocationCode reply for {PATH}: {ERROR}", "PATH",
++                           objectPath, "ERROR", e.what());
++            }
++        });
++    }
++    catch (const std::exception& e)
++    {
++        reading = false;
++        lg2::error("Failed to read the LocationCode of {PATH}: {ERROR}", "PATH",
++                   objectPath, "ERROR", e.what());
++    }
++}
++
++RackUnitLocation& rackUnitLocation()
++{
++    static RackUnitLocation location{getStaticData().rackUnitPosition,
++                                     RACK_UNIT_POSITION_FALLBACK};
++    return location;
++}
++
++} // namespace phosphor::logging::extensions::ael
+diff --git a/extensions/amd-event-log/src/entry_points.cpp b/extensions/amd-event-log/src/entry_points.cpp
+index 458df1b..b2c9d4c 100644
+--- a/extensions/amd-event-log/src/entry_points.cpp
++++ b/extensions/amd-event-log/src/entry_points.cpp
+@@ -1,4 +1,5 @@
+ #include "ael_info.hpp"
++#include "ael_location.hpp"
+ #include "ael_metadata.hpp"
+ #include "amd_afid_utils.hpp"
+ #include "extensions.hpp"
+@@ -50,9 +51,9 @@ static nlohmann::json createAMDMetadata(const AFIDInfo& info)
+     {
+         amdMetadata[fields::Schema] = staticInfo.schema;
+     }
+-    if (!staticInfo.rackUnitPosition.empty())
++    if (auto location = rackUnitLocation().get())
+     {
+-        amdMetadata[fields::RackUnitPosition] = staticInfo.rackUnitPosition;
++        amdMetadata[fields::RackUnitPosition] = *location;
+     }
+ 
+     return amdMetadata;
+@@ -115,4 +116,14 @@ static void amdRuntimeMetadataProvider(
+  */
+ REGISTER_RUNTIME_METADATA_PROVIDER(amdRuntimeMetadataProvider);
+ 
++/**
++ * Start following the rack unit's location code.
++ */
++static void watchRackUnitLocation(internal::Manager& /*manager*/)
++{
++    rackUnitLocation().watch(sdbusplus::bus::new_default());
++}
++
++REGISTER_EXTENSION_FUNCTION(watchRackUnitLocation);
++
+ } // namespace phosphor::logging::extensions::ael
+diff --git a/extensions/amd-event-log/src/meson.build b/extensions/amd-event-log/src/meson.build
+index 9b3d526..bf11b0d 100644
+--- a/extensions/amd-event-log/src/meson.build
++++ b/extensions/amd-event-log/src/meson.build
+@@ -27,6 +27,7 @@ subdir('redfish')
+ ael_sources = files(
+     'amd_afid_utils.cpp',
+     'ael_info.cpp',
++    'ael_location.cpp',
+     'entry_points.cpp',
+ )
+ 
+diff --git a/meson.options b/meson.options
+index 519d89f..c1dd9a0 100644
+--- a/meson.options
++++ b/meson.options
+@@ -97,3 +97,10 @@ option(
+     value: 'disabled',
+     description: 'Enable CPER processing daemon',
+ )
++
++option(
++    'rack-unit-position-fallback',
++    type: 'string',
++    value: '',
++    description: 'AMD event log RackUnitPosition while the location code is unknown',
++)
+diff --git a/test/amd-event-log/ael_location_test.cpp b/test/amd-event-log/ael_location_test.cpp
+new file mode 100644
+index 0000000..6270cad
+--- /dev/null
++++ b/test/amd-event-log/ael_location_test.cpp
+@@ -0,0 +1,144 @@
++#include "config.h"
++
++#include "ael_location.hpp"
++#include "extensions.hpp"
++
++#include <nlohmann/json.hpp>
++
++#include <map>
++#include <string>
++#include <string_view>
++
++#include <gtest/gtest.h>
++
++namespace phosphor::logging::extensions::ael
++{
++namespace
++{
++
++constexpr auto boardPath = "/xyz/openbmc_project/inventory/system/board/MB";
++
++const std::string thresholdEvent =
++    "xyz.openbmc_project.Sensor.Threshold.ReadingAboveLowerCriticalThreshold";
++const std::map<std::string, std::string> gpuTemp{{"SENSOR_NAME", "GPU0_TEMP"}};
++
++// The AMD block the runtime metadata providers build for an event.
++nlohmann::json amdBlock(const std::string& message,
++                        const std::map<std::string, std::string>& data)
++{
++    nlohmann::json metadata = nlohmann::json::object();
++    for (auto& provider : Extensions::getRuntimeMetadataFunctions())
++    {
++        provider(metadata, message, Entry::Level::Critical, data);
++    }
++    return metadata.value("AMD", nlohmann::json());
++}
++
++} // namespace
++
++TEST(RackUnitLocation, ReportsTheLocationCode)
++{
++    RackUnitLocation location{boardPath};
++    location.set("C05");
++    EXPECT_EQ(location.get(), "C05");
++}
++
++// An empty or absent LocationCode is unknown; it is never replaced by the
++// object path or a made-up position.
++TEST(RackUnitLocation, EmptyOrMissingIsUnknown)
++{
++    RackUnitLocation location{boardPath};
++    EXPECT_EQ(location.get(), std::nullopt);
++    location.set("C05");
++    location.set("");
++    EXPECT_EQ(location.get(), std::nullopt);
++}
++
++// EntityManager may publish the board after logging has started; events
++// logged after that must carry the location.
++TEST(RackUnitLocation, PicksUpALateLocation)
++{
++    RackUnitLocation location{boardPath};
++    ASSERT_EQ(location.get(), std::nullopt);
++    location.set("C07");
++    EXPECT_EQ(location.get(), "C07");
++}
++
++TEST(RackUnitLocation, FollowsChanges)
++{
++    RackUnitLocation location{boardPath};
++    location.set("C05");
++    location.set("S02");
++    EXPECT_EQ(location.get(), "S02");
++}
++
++// An inventory service restart removes the object and adds it back.
++TEST(RackUnitLocation, RecoversFromInventoryRestart)
++{
++    RackUnitLocation location{boardPath};
++    location.set("C05");
++    location.clear();
++    EXPECT_EQ(location.get(), std::nullopt);
++    location.set("C05");
++    EXPECT_EQ(location.get(), "C05");
++}
++
++// The LUT names the inventory object that holds the location; any other
++// configured value is not a location source.
++TEST(RackUnitLocation, NeedsAnObjectPath)
++{
++    RackUnitLocation location{"C03"};
++    location.set("C05");
++    EXPECT_EQ(location.get(), std::nullopt);
++}
++
++// A platform may define what an unknown position reads as (for example
++// "C00" when no tag can be read) instead of null.
++TEST(RackUnitLocation, ReportsTheFallbackWhileUnknown)
++{
++    RackUnitLocation location{boardPath, "C00"};
++    EXPECT_EQ(location.get(), "C00");
++    location.set("C05");
++    EXPECT_EQ(location.get(), "C05");
++    location.set("");
++    EXPECT_EQ(location.get(), "C00");
++    location.set("C05");
++    location.clear();
++    EXPECT_EQ(location.get(), "C00");
++}
++
++// An event with an AFID carries the location code, or the configured
++// fallback (null if none) while it is unknown, and never the LUT's object
++// path.
++TEST(RackUnitLocation, AFIDEventCarriesTheLocationCode)
++{
++    rackUnitLocation().clear();
++    auto block = amdBlock(thresholdEvent, gpuTemp);
++    ASSERT_TRUE(block.contains("AMDFieldIdentifiers"));
++    if (std::string_view{RACK_UNIT_POSITION_FALLBACK}.empty())
++    {
++        EXPECT_TRUE(block["RackUnitPosition"].is_null());
++    }
++    else
++    {
++        EXPECT_EQ(block["RackUnitPosition"], RACK_UNIT_POSITION_FALLBACK);
++    }
++
++    rackUnitLocation().set("C05");
++    block = amdBlock(thresholdEvent, gpuTemp);
++    EXPECT_EQ(block["RackUnitPosition"], "C05");
++    EXPECT_EQ(block.dump().find(boardPath), std::string::npos);
++    rackUnitLocation().clear();
++}
++
++// An event without an AFID still gets no AMD block, so carrying a location
++// never marks an entry as holding CPER data.
++TEST(RackUnitLocation, EventWithoutAFIDGetsNoBlock)
++{
++    rackUnitLocation().set("C05");
++    EXPECT_TRUE(amdBlock("xyz.openbmc_project.Common.Error.InternalFailure", {})
++                    .is_null());
++    rackUnitLocation().clear();
++}
++
++} // namespace phosphor::logging::extensions::ael
+diff --git a/test/amd-event-log/meson.build b/test/amd-event-log/meson.build
+index e82dd6c..6260539 100644
+--- a/test/amd-event-log/meson.build
++++ b/test/amd-event-log/meson.build
+@@ -36,3 +36,31 @@ test(
+         ],
+     ),
+ )
++
++test(
++    'ael_location_test',
++    executable(
++        'ael_location_test',
++        [
++            'ael_location_test.cpp',
++            '../../extensions.cpp',
++            '../../extensions/amd-event-log/src/ael_location.cpp',
++            '../../extensions/amd-event-log/src/ael_info.cpp',
++            '../../extensions/amd-event-log/src/amd_afid_utils.cpp',
++            '../../extensions/amd-event-log/src/entry_points.cpp',
++            '../../extensions/amd-event-log/src/redfish/amd_redfish_projector.cpp',
++            '../../extensions/amd-event-log/src/redfish/amd_redfish_utils.cpp',
++            lut_gen,
++        ],
++        include_directories: [
++            include_directories('..', '../../gen'),
++            include_directories('../../extensions/amd-event-log/include'),
++        ],
++        dependencies: [
++            gtest_dep,
++            phosphor_logging_dep,
++            conf_h_dep,
++            log_manager_deps,
++        ],
++    ),
++)
+-- 
+2.43.0
+

@@ -3,7 +3,7 @@
   "generated_at": "2026-11-25 13:40:11.789177",
   "fallthrough_afid": 12999,
   "fallthrough_afid_description": "Unidentified Event",
-  "rackUnitPosition": "AMD:RACK_ID",
+  "rackUnitPosition": "/xyz/openbmc_project/inventory/system/board/NFC_Tag",
   "schema": "#AMD_Message.v1_0_0.AMD_Message",
   "lookup": {
     "xyz.openbmc_project.State.Power.PowerRailFault": {

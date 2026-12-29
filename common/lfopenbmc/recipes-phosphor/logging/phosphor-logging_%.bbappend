@@ -2,6 +2,7 @@ FILESEXTRAPATHS:prepend := "${THISDIR}/${PN}:"
 
 SRC_URI:append = " \
     file://0001-lg2-commit-Allow-users-to-provide-additional-data.patch \
+    file://0002-amd-event-log-report-the-rack-unit-s-location-code.patch \
 "
 
 DEPENDS:append = " \

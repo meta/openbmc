@@ -30,6 +30,10 @@ from common_utils import async_in_common_executor, dumps_bytestr
 
 SCHEMA_VERSION = 1
 
+VMSTAT = "/proc/vmstat"
+MOUNTS = "/proc/self/mounts"
+DATA_MOUNT = "/mnt/data"
+WATCHDOG_BOOTSTATUS = "/sys/class/watchdog/watchdog0/bootstatus"
 DT_BASE = "/sys/firmware/devicetree/base"
 EDAC_MC = "/sys/devices/system/edac/mc/mc0"
 UBI_CLASS = "/sys/class/ubi"
@@ -119,12 +123,62 @@ def _devices(class_dir, name_re, attrs):
     return devices
 
 
+def _oom_kills():
+    """Cumulative kernel OOM kills since boot, if the kernel exports them."""
+    try:
+        with open(VMSTAT) as f:
+            for line in f:
+                fields = line.split()
+                if len(fields) == 2 and fields[0] == "oom_kill":
+                    count = int(fields[1])
+                    return count if 0 <= count <= MAX_COUNTER else None
+    except (OSError, ValueError):
+        pass
+    return None
+
+
+def _data_health():
+    # An unmounted directory would report the root filesystem's free space.
+    result = {
+        "mounted": None,
+        "read_only": None,
+        "available_bytes": None,
+        "total_bytes": None,
+    }
+    try:
+        with open(MOUNTS) as mounts:
+            for line in mounts:
+                fields = line.split()
+                if len(fields) < 4 or fields[1] != DATA_MOUNT:
+                    continue
+                result["mounted"] = True
+                options = fields[3].split(",")
+                if ("ro" in options) != ("rw" in options):
+                    result["read_only"] = "ro" in options
+                break
+            else:
+                result["mounted"] = False
+                return result
+        stats = os.statvfs(DATA_MOUNT)
+        total = stats.f_blocks * stats.f_frsize
+        available = stats.f_bavail * stats.f_frsize
+        if 0 < total <= MAX_COUNTER and 0 <= available <= total:
+            result.update(total_bytes=total, available_bytes=available)
+    except (OSError, ValueError):
+        pass
+    return result
+
+
 def get_hw_health():
     return {
         "Information": {
             "schema_version": SCHEMA_VERSION,
             "dram": {"dt_size_bytes": _dt_memory_bytes()},
             "ecc": _ecc(),
+            "data_partition": _data_health(),
+            "oom_kill_count": _oom_kills(),
+            # Raw driver flags. Zero alone cannot establish a clean reboot.
+            "watchdog_bootstatus": _read_int(WATCHDOG_BOOTSTATUS),
             "flash": {
                 "ubi": _devices(UBI_CLASS, _UBI_DEV_RE, ("bad_peb_count", "max_ec")),
                 "mtd": _devices(

@@ -25,12 +25,18 @@ class _FakeSysfs:
         tmpdir = tempfile.TemporaryDirectory()
         testcase.addCleanup(tmpdir.cleanup)
         self.root = tmpdir.name
+        self.mounts = os.path.join(self.root, "mounts")
+        self.vmstat = os.path.join(self.root, "vmstat")
+        self.bootstatus = os.path.join(self.root, "bootstatus")
         self.dt = os.path.join(self.root, "dt")
         self.edac = os.path.join(self.root, "edac", "mc0")
         self.ubi = os.path.join(self.root, "ubi")
         self.mtd = os.path.join(self.root, "mtd")
         patch = mock.patch.multiple(
             rest_hw_health,
+            MOUNTS=self.mounts,
+            VMSTAT=self.vmstat,
+            WATCHDOG_BOOTSTATUS=self.bootstatus,
             DT_BASE=self.dt,
             EDAC_MC=self.edac,
             UBI_CLASS=self.ubi,
@@ -70,6 +76,52 @@ class TestGetHwHealth(unittest.TestCase):
             info["ecc"], {"supported": False, "ce_count": None, "ue_count": None}
         )
         self.assertEqual(info["flash"], {"ubi": [], "mtd": []})
+        self.assertIsNone(info["oom_kill_count"])
+        self.assertIsNone(info["watchdog_bootstatus"])
+        self.assertTrue(all(v is None for v in info["data_partition"].values()))
+
+    def test_kernel_counters(self):
+        for vmstat, status, oom, watchdog in (
+            ("pgfree 999\noom_kill 5\n", "32", 5, 32),
+            ("pgfree 999\n", "32", None, 32),
+            ("oom_kill -1\n", "bad", None, None),
+        ):
+            with self.subTest(vmstat=vmstat, status=status):
+                _write(self.fs.vmstat, vmstat)
+                _write(self.fs.bootstatus, status)
+                info = self._info()
+                self.assertEqual(info["oom_kill_count"], oom)
+                self.assertEqual(info["watchdog_bootstatus"], watchdog)
+
+    def test_data_space_and_mode(self):
+        for mode, available in (("ro", 3), ("rw", 0)):
+            _write(self.fs.mounts, "ubi0 /mnt/data ubifs %s,relatime 0 0\n" % mode)
+            stats = mock.Mock(f_blocks=20, f_frsize=4096, f_bavail=available)
+            with mock.patch("os.statvfs", return_value=stats) as stat:
+                data = self._info()["data_partition"]
+                stat.assert_called_once_with("/mnt/data")
+            self.assertIs(data["mounted"], True)
+            self.assertIs(data["read_only"], mode == "ro")
+            self.assertEqual(data["available_bytes"], available * 4096)
+            self.assertEqual(data["total_bytes"], 20 * 4096)
+
+    def test_missing_mount_or_unavailable_space(self):
+        _write(self.fs.mounts, "root / tmpfs rw 0 0\nmmc /mnt/data1 ext4 ro 0 0\n")
+        with mock.patch("os.statvfs") as stat:
+            data = self._info()["data_partition"]
+            stat.assert_not_called()
+        self.assertIs(data["mounted"], False)
+        self.assertIsNone(data["read_only"])
+        self.assertIsNone(data["available_bytes"])
+
+        _write(self.fs.mounts, "ubi0 /mnt/data ubifs ro 0 0\n")
+        invalid = mock.Mock(f_blocks=0, f_frsize=4096, f_bavail=0)
+        for result in (OSError(), invalid):
+            with mock.patch("os.statvfs", side_effect=[result]):
+                data = self._info()["data_partition"]
+            self.assertIs(data["read_only"], True)
+            self.assertIsNone(data["available_bytes"])
+            self.assertIsNone(data["total_bytes"])
 
     def test_dram_sizes(self):
         # A 2 GiB part can expose less RAM when in-band ECC is enabled.
@@ -149,11 +201,15 @@ class TestPostHwHealth(AioHTTPTestCase):
     async def test_empty_post_returns_health(self):
         self.fs = _FakeSysfs(self)
         self.fs.edac_counts(0, 0)
+        _write(self.fs.vmstat, "oom_kill 0\n")
+        _write(self.fs.bootstatus, "0\n")
         for kwargs in ({}, {"json": {}}):
             resp = await self.client.request("POST", self.PATH, **kwargs)
             self.assertEqual(resp.status, 200)
             info = (await resp.json())["Information"]
             self.assertIs(info["ecc"]["supported"], True)
+            self.assertEqual(info["oom_kill_count"], 0)
+            self.assertEqual(info["watchdog_bootstatus"], 0)
 
     @unittest_run_loop
     async def test_rejects_arguments_and_invalid_json(self):

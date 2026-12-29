@@ -482,7 +482,7 @@ index 93a5597128b0..36333f80e6a7 100644
  		};
  
  		/* PWRPIC #12 (Connector to CXL BD) */
-@@ -734,8 +1107,23 @@
+@@ -734,10 +1107,25 @@
  
  /* MCIO 0A I2C */
  &i2c6 {
@@ -490,6 +490,8 @@ index 93a5597128b0..36333f80e6a7 100644
 +	i2c-scl-clk-low-timeout-us = <31744>;
 +	mctp-controller;
 +	//clock-frequency = <400000>;
+ 	debounce-level = <15>;
+ 	manual-data-hold = <1>;
  	status = "okay";
  
 +	mctp@10 {

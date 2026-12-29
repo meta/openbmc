@@ -25,7 +25,7 @@ new file mode 100644
 index 000000000..38ac86dbc
 --- /dev/null
 +++ b/arch/arm64/boot/dts/aspeed/aspeed-bmc-facebook-yosemite5a7.dts
-@@ -0,0 +1,1389 @@
+@@ -0,0 +1,1403 @@
 +// SPDX-License-Identifier: GPL-2.0+
 +// Copyright (c) 2025 Facebook Inc.
 +
@@ -293,6 +293,8 @@ index 000000000..38ac86dbc
 +	i2c-scl-clk-low-timeout-us = <31744>;
 +	mctp-controller;
 +	clock-frequency = <400000>;
++	debounce-level = <15>;
++	manual-data-hold = <1>;
 +	status = "okay";
 +
 +	mctp@10 {
@@ -314,6 +316,8 @@ index 000000000..38ac86dbc
 +};
 +
 +&i2c1 {
++	debounce-level = <15>;
++	manual-data-hold = <1>;
 +	status = "okay";
 +
 +	/* I2C MUX for MCIO 1A */
@@ -384,6 +388,8 @@ index 000000000..38ac86dbc
 +};
 +
 +&i2c2 {
++	debounce-level = <15>;
++	manual-data-hold = <1>;
 +	status = "okay";
 +	i2c-clk-high-min-percent = <50>;
 +
@@ -439,6 +445,8 @@ index 000000000..38ac86dbc
 +};
 +
 +&i2c4 {
++	debounce-level = <15>;
++	manual-data-hold = <1>;
 +	status = "okay";
 +
 +	power-monitor@14 {
@@ -762,6 +770,8 @@ index 000000000..38ac86dbc
 +
 +/* MCIO 0A I2C */
 +&i2c6 {
++	debounce-level = <15>;
++	manual-data-hold = <1>;
 +	status = "okay";
 +
 +	/* E1S EB IOEXP0 */
@@ -924,6 +934,8 @@ index 000000000..38ac86dbc
 +};
 +
 +&i2c7 {
++	debounce-level = <15>;
++	manual-data-hold = <1>;
 +	status = "okay";
 +
 +	/* MB IOEXP */
@@ -1089,6 +1101,8 @@ index 000000000..38ac86dbc
 +
 +/* MB CPLD I2C */
 +&i2c12 {
++	debounce-level = <15>;
++	manual-data-hold = <1>;
 +	status = "okay";
 +	pinctrl-0 = <&pinctrl_di2c12_default>;
 +};

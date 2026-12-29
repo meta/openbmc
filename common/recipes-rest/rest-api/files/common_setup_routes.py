@@ -107,7 +107,7 @@ def setup_common_routes(app: Application, write_enabled: bool):
         app.router.add_get("/api/sys/board_revision", chandler.rest_board_revision_get)
         app.router.add_get("/api/sys/mb/leakage", chandler.rest_leakage_hdl)
         app.router.add_post("/api/sys/logfile", chandler.rest_logfile_hdl)
-        app.router.add_post("/api/sys/bmc/hw_health", chandler.rest_hw_health_hdl)
+        app.router.add_post(common_routes[21], chandler.rest_hw_health_hdl)
     # common routes for all openbmc.
     server_logger.info("Adding common routes")
     app.router.add_get("/api/sys/ntp", rest_ntp_status_handler)

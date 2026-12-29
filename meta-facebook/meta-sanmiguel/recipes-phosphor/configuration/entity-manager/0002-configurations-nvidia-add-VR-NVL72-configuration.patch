@@ -1,4 +1,4 @@
-From 46e099afc530227ecd46d4c698ea64b3f9b718ae Mon Sep 17 00:00:00 2001
+From 7b554718f644fdaaae84020aa09296e3e1a0e769 Mon Sep 17 00:00:00 2001
 From: Potin Lai <potin.lai@quantatw.com>
 Date: Thu, 5 Mar 2026 19:09:36 +0800
 Subject: [PATCH] configurations: nvidia: add VR NVL72 configuration
@@ -28,10 +28,10 @@ Signed-off-by: Potin Lai <potin.lai@quantatw.com>
  create mode 100644 configurations/nvidia/vr_nvl72.json
 
 diff --git a/configurations/meson.build b/configurations/meson.build
-index f4e4a16..82bd4d8 100644
+index 3ac8d54..00e6c15 100644
 --- a/configurations/meson.build
 +++ b/configurations/meson.build
-@@ -388,6 +388,7 @@ configs = [
+@@ -394,6 +394,7 @@ configs = [
      'nvidia/p4764-hmc.json',
      'nvidia/p5035-c2-hpm.json',
      'nvidia/rtx6000_pro.json',
@@ -41,7 +41,7 @@ index f4e4a16..82bd4d8 100644
      'platform/nvidia/mgx_connectx8_supernic_switch_server.json',
 diff --git a/configurations/nvidia/vr_nvl72.json b/configurations/nvidia/vr_nvl72.json
 new file mode 100644
-index 0000000..9f4c652
+index 0000000..442bee8
 --- /dev/null
 +++ b/configurations/nvidia/vr_nvl72.json
 @@ -0,0 +1,54 @@
@@ -56,7 +56,7 @@ index 0000000..9f4c652
 +            }
 +        ],
 +        "Name": "NVIDIA VR NVL72 0",
-+        "Probe": "xyz.openbmc_project.FruDevice({'BOARD_PRODUCT_NAME': 'PG558', 'BOARD_MANUFACTURER': 'NVIDIA', 'PRODUCT_PRODUCT_NAME': 'Vera Rubin NVL72 1CPU:2GPU', 'BUS': 90, 'ADDRESS': 80})",
++        "Probe": "xyz.openbmc_project.FruDevice({'BOARD_PRODUCT_NAME': 'PG558', 'BOARD_MANUFACTURER': 'NVIDIA', 'PRODUCT_PRODUCT_NAME': 'Vera Rubin (MaxQ )?NVL72 1CPU:2:?GPU', 'BUS': 90, 'ADDRESS': 80})",
 +        "Type": "Board",
 +        "xyz.openbmc_project.Inventory.Decorator.Asset": {
 +            "BuildDate": "$BOARD_MANUFACTURE_DATE",
@@ -82,7 +82,7 @@ index 0000000..9f4c652
 +            }
 +        ],
 +        "Name": "NVIDIA VR NVL72 1",
-+        "Probe": "xyz.openbmc_project.FruDevice({'BOARD_PRODUCT_NAME': 'PG558', 'BOARD_MANUFACTURER': 'NVIDIA', 'PRODUCT_PRODUCT_NAME': 'Vera Rubin NVL72 1CPU:2GPU', 'BUS': 90, 'ADDRESS': 81})",
++        "Probe": "xyz.openbmc_project.FruDevice({'BOARD_PRODUCT_NAME': 'PG558', 'BOARD_MANUFACTURER': 'NVIDIA', 'PRODUCT_PRODUCT_NAME': 'Vera Rubin (MaxQ )?NVL72 1CPU:2:?GPU', 'BUS': 90, 'ADDRESS': 81})",
 +        "Type": "Board",
 +        "xyz.openbmc_project.Inventory.Decorator.Asset": {
 +            "BuildDate": "$BOARD_MANUFACTURE_DATE",
@@ -100,5 +100,5 @@ index 0000000..9f4c652
 +    }
 +]
 -- 
-2.53.1-Meta
+2.53.0
 

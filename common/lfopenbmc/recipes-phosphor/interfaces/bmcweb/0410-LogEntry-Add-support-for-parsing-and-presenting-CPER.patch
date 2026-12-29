@@ -15,12 +15,12 @@ Tested:
 Change-Id: Ibc406ea0b81243e3563fbc99586dc934f7498c86
 Signed-off-by: Sandeep Kumar <sandeepkumar.sanku@amd.com>
 ---
- .../include/utils/dbus_event_log_entry.hpp    | 132 +++++
+ .../include/utils/dbus_event_log_entry.hpp    | 131 +++++
  redfish-core/include/utils/eventlog_utils.hpp |  31 +-
  redfish-core/lib/log_services.hpp             |  18 +
- redfish-core/lib/log_services_rawcper.hpp     | 454 ++++++++++++++++++
+ redfish-core/lib/log_services_rawcper.hpp     | 461 ++++++++++++++++++
  redfish-core/src/redfish.cpp                  |   3 +
- 5 files changed, 634 insertions(+), 4 deletions(-)
+ 5 files changed, 640 insertions(+), 4 deletions(-)
  create mode 100644 redfish-core/lib/log_services_rawcper.hpp
 
 diff --git a/redfish-core/include/utils/dbus_event_log_entry.hpp b/redfish-core/include/utils/dbus_event_log_entry.hpp
@@ -49,7 +49,7 @@ index 7c2f4f27..7452c2f1 100644
  #include <unordered_map>
  
  namespace redfish
-@@ -56,4 +64,128 @@ inline std::optional<DbusEventLogEntry> fillDbusEventLogEntryFromPropertyMap(
+@@ -56,4 +64,127 @@ inline std::optional<DbusEventLogEntry> fillDbusEventLogEntryFromPropertyMap(
      }
      return entry;
  }
@@ -130,7 +130,10 @@ index 7c2f4f27..7452c2f1 100644
 +        objectToFillOut["Links"]["RelatedLogEntries"] = std::move(related);
 +    }
 +
-+    nlohmann::json& cper = objectToFillOut["CPER"];
++    // LogEntry.v1_15_0 CPER (and CPER/Oem) are non-nullable objects. Build
++    // them locally and attach only when they have at least one member, so an
++    // entry without NotificationType/SectionType/Oem never serves null.
++    nlohmann::json::object_t cper;
 +    if (notificationType != nullptr && !notificationType->empty())
 +    {
 +        cper["NotificationType"] = *notificationType;
@@ -144,23 +147,14 @@ index 7c2f4f27..7452c2f1 100644
 +    const auto oemProp = std::ranges::find_if(resp, [](const auto& prop) {
 +        return prop.first == "Oem";
 +    });
-+    if (oemProp == resp.end())
++    if (oemProp != resp.end())
 +    {
-+        return;
-+    }
-+
-+    nlohmann::json& oemObj = cper["Oem"];
-+    // Oem is a{ss} — unpack can't resolve this variant; search directly.
-+    for (const auto& [key, value] : resp)
-+    {
-+        if (key != "Oem")
-+        {
-+            continue;
-+        }
 +        const auto* oemDict =
-+            std::get_if<std::unordered_map<std::string, std::string>>(&value);
++            std::get_if<std::unordered_map<std::string, std::string>>(
++                &oemProp->second);
 +        if (oemDict != nullptr && !oemDict->empty())
 +        {
++            nlohmann::json::object_t oemObj;
 +            for (const auto& [k, v] : *oemDict)
 +            {
 +                auto parsed = nlohmann::json::parse(v, nullptr, false);
@@ -173,8 +167,13 @@ index 7c2f4f27..7452c2f1 100644
 +                    oemObj[k] = v;
 +                }
 +            }
++            cper["Oem"] = std::move(oemObj);
 +        }
-+        break;
++    }
++
++    if (!cper.empty())
++    {
++        objectToFillOut["CPER"] = std::move(cper);
 +    }
 +}
  } // namespace redfish
@@ -288,7 +287,7 @@ new file mode 100644
 index 00000000..1cf0adab
 --- /dev/null
 +++ b/redfish-core/lib/log_services_rawcper.hpp
-@@ -0,0 +1,454 @@
+@@ -0,0 +1,461 @@
 +// SPDX-License-Identifier: Apache-2.0
 +// SPDX-FileCopyrightText: Copyright OpenBMC Authors
 +#pragma once
@@ -376,7 +375,10 @@ index 00000000..1cf0adab
 +    entryJson["EntryType"] = "Event";
 +    entryJson["DiagnosticDataType"] = isSection ? "CPERSection" : "CPER";
 +
-+    nlohmann::json& cper = entryJson["CPER"];
++    // LogEntry.v1_15_0 CPER is a non-nullable object; attach it only when it
++    // has a member, so an entry whose record could not be decoded (no
++    // NotificationType/SectionType) omits CPER instead of serving null.
++    nlohmann::json::object_t cper;
 +    if (notificationType != nullptr && !notificationType->empty())
 +    {
 +        cper["NotificationType"] = *notificationType;
@@ -384,6 +386,10 @@ index 00000000..1cf0adab
 +    if (isSection)
 +    {
 +        cper["SectionType"] = *sectionType;
++    }
++    if (!cper.empty())
++    {
++        entryJson["CPER"] = std::move(cper);
 +    }
 +
 +    // For CPER/CPERSection entries the raw binary is served via the attachment

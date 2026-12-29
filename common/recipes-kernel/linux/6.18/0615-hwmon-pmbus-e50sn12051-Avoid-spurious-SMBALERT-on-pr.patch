@@ -1,0 +1,188 @@
+From f6d38dd4081455264dfd0efd55f140eeb23dfd74 Mon Sep 17 00:00:00 2001
+From: Carl Lee <carl.lee@amd.com>
+Date: Mon, 28 Dec 2026 16:53:33 +0800
+Subject: [PATCH] hwmon: (pmbus/e50sn12051) Avoid spurious SMBALERT# on probe
+
+The E50SN12051 does not NACK PMBus commands it does not implement. It
+answers them with 0xff, sets the invalid command bit in STATUS_CML and
+asserts SMBALERT#. The module also powers up with WRITE_PROTECT set to
+0x80, and in that state it rejects CLEAR_FAULTS, sets the invalid data
+bit in STATUS_CML and asserts SMBALERT# as well.
+
+When the driver is probed, the PMBus core reads CAPABILITY and a number
+of optional limit and status registers which the module does not
+implement, and sends CLEAR_FAULTS after each of them. As a result,
+SMBALERT# is asserted as soon as the driver is bound although the
+module reports no power fault: STATUS_WORD reads 0x0002 and STATUS_CML
+reads 0xc0. It stays asserted until the module is power cycled because
+the fault cannot be cleared.
+
+Only pass the commands listed in the datasheet on to the module, set
+PMBUS_NO_CAPABILITY because the core reads CAPABILITY without going
+through the driver callbacks, and do not send CLEAR_FAULTS, writes to
+the status registers or SMBALERT_MASK. Describe this behavior in the
+driver documentation. Note that PEC is no longer enabled since it was
+only enabled by the 0xff returned for CAPABILITY.
+
+Fixes: 98be2444a645 ("hwmon: (pmbus) add support for Delta E50SN12051")
+Signed-off-by: Carl Lee <carl.lee@amd.com>
+
+Lore link: https://lore.kernel.org/all/20261229-e50sn12051-avoid-spurious-smbalert-v2-1-8e6a13213ad5@amd.com/
+---
+ Documentation/hwmon/e50sn12051.rst |   9 +++
+ drivers/hwmon/pmbus/e50sn12051.c   | 103 +++++++++++++++++++++++++++++
+ 2 files changed, 112 insertions(+)
+
+diff --git a/Documentation/hwmon/e50sn12051.rst b/Documentation/hwmon/e50sn12051.rst
+index cbbfa7895d82..7a3da3dbd951 100644
+--- a/Documentation/hwmon/e50sn12051.rst
++++ b/Documentation/hwmon/e50sn12051.rst
+@@ -32,6 +32,15 @@ The device provides measurements for:
+ The driver is based on the PMBus core and exposes standard hwmon
+ sysfs attributes.
+ 
++The module answers PMBus commands it does not implement instead of rejecting
++them, latches a communication fault and asserts SMBALERT#. The driver therefore
++only passes the commands the module implements on to the device.
++
++The module powers up write protected. While it is write protected it also
++rejects CLEAR_FAULTS and writes to the status registers, so the driver does not
++send them. The limit attributes are read-only, and latched faults and alarms
++stay set until the module is power cycled.
++
+ Sysfs attributes
+ ----------------
+ 
+diff --git a/drivers/hwmon/pmbus/e50sn12051.c b/drivers/hwmon/pmbus/e50sn12051.c
+index efb4d62b2603..ff48aa7aef4d 100644
+--- a/drivers/hwmon/pmbus/e50sn12051.c
++++ b/drivers/hwmon/pmbus/e50sn12051.c
+@@ -6,8 +6,96 @@
+ #include <linux/i2c.h>
+ #include <linux/module.h>
+ #include <linux/mod_devicetable.h>
++#include <linux/pmbus.h>
+ #include "pmbus.h"
+ 
++/*
++ * The module does not NACK commands it does not implement. It answers them
++ * with 0xff, latches a CML fault and asserts SMBALERT#. Only let the PMBus
++ * core access the commands the module is known to implement.
++ */
++static int e50sn12051_read_byte_data(struct i2c_client *client, int page,
++				     int reg)
++{
++	switch (reg) {
++	case PMBUS_OPERATION:
++	case PMBUS_ON_OFF_CONFIG:
++	case PMBUS_WRITE_PROTECT:
++	case PMBUS_VOUT_MODE:
++	case PMBUS_STATUS_VOUT:
++	case PMBUS_STATUS_IOUT:
++	case PMBUS_STATUS_INPUT:
++	case PMBUS_STATUS_TEMPERATURE:
++	case PMBUS_STATUS_CML:
++	case PMBUS_REVISION:
++		return -ENODATA;
++	default:
++		return -EOPNOTSUPP;
++	}
++}
++
++static int e50sn12051_read_word_data(struct i2c_client *client, int page,
++				     int phase, int reg)
++{
++	if (reg >= PMBUS_VIRT_BASE)
++		return -ENODATA;
++
++	switch (reg) {
++	case PMBUS_VOUT_COMMAND:
++	case PMBUS_VOUT_OV_FAULT_LIMIT:
++	case PMBUS_VOUT_OV_WARN_LIMIT:
++	case PMBUS_IOUT_OC_FAULT_LIMIT:
++	case PMBUS_IOUT_OC_WARN_LIMIT:
++	case PMBUS_OT_FAULT_LIMIT:
++	case PMBUS_OT_WARN_LIMIT:
++	case PMBUS_STATUS_WORD:
++	case PMBUS_READ_VIN:
++	case PMBUS_READ_VOUT:
++	case PMBUS_READ_IOUT:
++	case PMBUS_READ_TEMPERATURE_1:
++		return -ENODATA;
++	default:
++		return -EOPNOTSUPP;
++	}
++}
++
++static int e50sn12051_write_byte(struct i2c_client *client, int page, u8 value)
++{
++	/*
++	 * The module powers up with WRITE_PROTECT set to 0x80. It then rejects
++	 * CLEAR_FAULTS, latches a CML fault and asserts SMBALERT#, so do not
++	 * send it.
++	 */
++	return value == PMBUS_CLEAR_FAULTS ? -EOPNOTSUPP : -ENODATA;
++}
++
++static int e50sn12051_write_byte_data(struct i2c_client *client, int page,
++				      int reg, u8 value)
++{
++	/*
++	 * The PMBus core writes to a status register to clear the bits it has
++	 * reported. The write protected module rejects that as well, so do not
++	 * send it and leave the bits set.
++	 */
++	switch (reg) {
++	case PMBUS_STATUS_VOUT:
++	case PMBUS_STATUS_IOUT:
++	case PMBUS_STATUS_INPUT:
++	case PMBUS_STATUS_TEMPERATURE:
++	case PMBUS_STATUS_CML:
++		return 0;
++	default:
++		return -ENODATA;
++	}
++}
++
++static int e50sn12051_write_word_data(struct i2c_client *client, int page,
++				      int reg, u16 word)
++{
++	/* The module does not implement SMBALERT_MASK. */
++	return reg == PMBUS_SMBALERT_MASK ? -EOPNOTSUPP : -ENODATA;
++}
++
+ static struct pmbus_driver_info e50sn12051_info = {
+ 	.pages = 1,
+ 	.format[PSC_VOLTAGE_IN] = linear,
+@@ -18,6 +106,19 @@ static struct pmbus_driver_info e50sn12051_info = {
+ 		   PMBUS_HAVE_VOUT | PMBUS_HAVE_STATUS_VOUT |
+ 		   PMBUS_HAVE_IOUT | PMBUS_HAVE_STATUS_IOUT |
+ 		   PMBUS_HAVE_TEMP | PMBUS_HAVE_STATUS_TEMP,
++	.read_byte_data = e50sn12051_read_byte_data,
++	.read_word_data = e50sn12051_read_word_data,
++	.write_byte = e50sn12051_write_byte,
++	.write_byte_data = e50sn12051_write_byte_data,
++	.write_word_data = e50sn12051_write_word_data,
++};
++
++/*
++ * CAPABILITY is one of the commands the module does not implement, and the
++ * PMBus core reads it without going through the driver callbacks.
++ */
++static struct pmbus_platform_data e50sn12051_pdata = {
++	.flags = PMBUS_NO_CAPABILITY,
+ };
+ 
+ static const struct i2c_device_id e50sn12051_id[] = { { "e50sn12051", 0 }, {} };
+@@ -31,6 +132,8 @@ MODULE_DEVICE_TABLE(of, e50sn12051_of_match);
+ 
+ static int e50sn12051_probe(struct i2c_client *client)
+ {
++	client->dev.platform_data = &e50sn12051_pdata;
++
+ 	return pmbus_do_probe(client, &e50sn12051_info);
+ }
+ 
+-- 
+2.34.1
+

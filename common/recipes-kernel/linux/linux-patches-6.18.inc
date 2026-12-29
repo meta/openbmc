@@ -115,6 +115,7 @@ SRC_URI:append = " \
     file://0612-hwmon-pmbus-ltc4286-Add-writable-shunt_resistor-sysf.patch \
     file://0613-dt-bindings-hwmon-pmbus-Add-Infineon-tda38740-and-td.patch \
     file://0614-hwmon-pmbus-tda38740-Add-driver-for-Infineon-TDA3874.patch \
+    file://0615-hwmon-pmbus-e50sn12051-Avoid-spurious-SMBALERT-on-pr.patch \
 "
 
 #

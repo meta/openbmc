@@ -24,6 +24,7 @@ import rest_fruid
 import rest_fruid_pim
 import rest_fscd_sensor_data
 import rest_gpios
+import rest_hw_health
 import rest_leakage
 import rest_logfile
 import rest_modbus
@@ -172,6 +173,10 @@ class commonApp_Handler:
     @staticmethod
     async def rest_logfile_hdl(request: web.Request) -> web.Response:
         return await rest_logfile.post_logfile(request)
+
+    @staticmethod
+    async def rest_hw_health_hdl(request: web.Request) -> web.Response:
+        return await rest_hw_health.post_hw_health(request)
 
     # Handler for psu_update resource endpoint
     def helper_psu_update_hdl(self, ctx: RequestContext):

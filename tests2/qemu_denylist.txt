@@ -167,6 +167,10 @@ tests.fby35.test_bic.BicTest.test_bic_gpio
 tests.fby35.test_bic.BicTest.test_bic_post_code
 tests.fby35.test_bic.BicTest.test_bic_sdr
 tests.fby35.test_bic.BicTest.test_bic_sensor
+tests.fby35.test_bios_util.BiosUtilTest.test_boot_order_disable
+tests.fby35.test_bios_util.BiosUtilTest.test_boot_order_enable
+tests.fby35.test_bios_util.BiosUtilTest.test_boot_order_get
+tests.fby35.test_bios_util.BiosUtilTest.test_boot_order_set_bootmode
 tests.fby35.test_power_util.PowerUtilTest.test_12V_slot_cycle
 tests.fby35.test_power_util.PowerUtilTest.test_12V_slot_off
 tests.fby35.test_power_util.PowerUtilTest.test_12V_slot_on

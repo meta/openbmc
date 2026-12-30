@@ -168,6 +168,11 @@ tests.fuji.test_process_running.ProcessRunningTest.test_installed_processes
 tests.fuji.test_sensor.SmbSensorTest.test_smb_sensor_keys
 tests.fuji.test_i2c_driver_presence.FujiI2cDriverPresenceTest.test_i2c_driver_presence
 tests.fuji.test_scmcpld_sysfs.SCMCPLDSysfsTest.test_valid_files
+tests.halfdome.test_bic.BicTest.test_bic_dev_id
+tests.halfdome.test_bic.BicTest.test_bic_gpio
+tests.halfdome.test_bic.BicTest.test_bic_post_code
+tests.halfdome.test_bic.BicTest.test_bic_sdr
+tests.halfdome.test_bic.BicTest.test_bic_sensor
 tests.halfdome.test_power_util.PowerUtilTest.test_12V_slot_cycle
 tests.halfdome.test_power_util.PowerUtilTest.test_12V_slot_off
 tests.halfdome.test_power_util.PowerUtilTest.test_12V_slot_on

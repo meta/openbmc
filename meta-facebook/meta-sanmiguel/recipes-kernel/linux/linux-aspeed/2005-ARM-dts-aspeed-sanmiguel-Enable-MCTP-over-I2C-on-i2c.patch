@@ -1,0 +1,38 @@
+From c6d0cd17d1764a62a67f3732a392e8fbf1c972ad Mon Sep 17 00:00:00 2001
+From: Potin Lai <potin.lai.pt@gmail.com>
+Date: Fri, 11 Dec 2026 10:01:39 +0800
+Subject: [PATCH] ARM: dts: aspeed: sanmiguel: Enable MCTP over I2C on
+ i2c12
+
+Enable MCTP over I2C on i2c12 in multi-master mode with the BMC's
+MCTP controller at address 0x10 to support PLDM and SPDM communication
+with the External Root of Trust (ERoT) device.
+
+Signed-off-by: Potin Lai <potin.lai.pt@gmail.com>
+
+[1] LORE: https://lore.kernel.org/all/20261229-sanmiguel-add-i2c12-mctp-controller-v1-1-453d8e9daf59@gmail.com/
+---
+ arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-sanmiguel.dts | 7 +++++++
+ 1 file changed, 7 insertions(+)
+
+diff --git a/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-sanmiguel.dts b/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-sanmiguel.dts
+index 8a7b278ef7a8..05b62a15c444 100644
+--- a/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-sanmiguel.dts
++++ b/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-sanmiguel.dts
+@@ -803,6 +803,13 @@ sw_config: eeprom@50 {
+ 
+ &i2c12 {
+ 	status = "okay";
++	mctp-controller;
++	multi-master;
++
++	mctp@10 {
++		compatible = "mctp-i2c-controller";
++		reg = <(0x10 | I2C_OWN_SLAVE_ADDRESS)>;
++	};
+ };
+ 
+ &i2c13 {
+-- 
+2.52.0
+

@@ -1,4 +1,4 @@
-From 6cdb01089a1d188469a1feab6bc7032fa930a0e0 Mon Sep 17 00:00:00 2001
+From b8c8b6e4cc1a0af1baaa131ad47e3d9ab3f66e29 Mon Sep 17 00:00:00 2001
 From: Potin Lai <potin.lai@quantatw.com>
 Date: Thu, 17 Sep 2026 15:48:45 +0800
 Subject: [PATCH] ARM: dts: aspeed: sanmiguel: enable i2c slave timeout
@@ -9,14 +9,22 @@ I2C transactions.
 
 Signed-off-by: Potin Lai <potin.lai@quantatw.com>
 ---
- arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-sanmiguel.dts | 1 +
- 1 file changed, 1 insertion(+)
+ arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-sanmiguel.dts | 2 ++
+ 1 file changed, 2 insertions(+)
 
 diff --git a/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-sanmiguel.dts b/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-sanmiguel.dts
-index 8a7b278ef7a8..4c8fa9b466a2 100644
+index 05b62a15c444..194c375d3c4c 100644
 --- a/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-sanmiguel.dts
 +++ b/arch/arm/boot/dts/aspeed/aspeed-bmc-facebook-sanmiguel.dts
-@@ -809,6 +809,7 @@ &i2c13 {
+@@ -805,6 +805,7 @@ &i2c12 {
+ 	status = "okay";
+ 	mctp-controller;
+ 	multi-master;
++	i2c-scl-clk-low-timeout-us = <31744>;
+ 
+ 	mctp@10 {
+ 		compatible = "mctp-i2c-controller";
+@@ -816,6 +817,7 @@ &i2c13 {
  	status = "okay";
  	mctp-controller;
  	multi-master;
@@ -25,5 +33,5 @@ index 8a7b278ef7a8..4c8fa9b466a2 100644
  	mctp@10 {
  		compatible = "mctp-i2c-controller";
 -- 
-2.53.1-Meta
+2.52.0
 

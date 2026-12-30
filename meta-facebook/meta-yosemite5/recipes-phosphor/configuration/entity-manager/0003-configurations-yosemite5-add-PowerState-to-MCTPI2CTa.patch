@@ -30,7 +30,8 @@ index 322c3e3..eaf0b29 100644
 @@ -255,6 +255,7 @@
              "Address": "0x32",
              "Bus": "15",
-             "Name": "CXL",
+-            "Name": "CXL",
++            "Name": "CXL_MF",
 +            "PowerState": "On",
              "Type": "MCTPI2CTarget"
          },
@@ -42,7 +43,8 @@ index dc43b2d..9c71c66 100644
 @@ -255,6 +255,7 @@
              "Address": "0x32",
              "Bus": "12",
-             "Name": "CXL",
+-            "Name": "CXL",
++            "Name": "CXL_MF",
 +            "PowerState": "On",
              "Type": "MCTPI2CTarget"
          },
@@ -54,7 +56,8 @@ index 4ef3dec..33aa266 100644
 @@ -255,6 +255,7 @@
              "Address": "0x32",
              "Bus": "15",
-             "Name": "CXL",
+-            "Name": "CXL",
++            "Name": "CXL_MF",
 +            "PowerState": "On",
              "Type": "MCTPI2CTarget"
          },
@@ -66,7 +69,8 @@ index 99b6e3c..158266e 100644
 @@ -255,6 +255,7 @@
              "Address": "0x32",
              "Bus": "12",
-             "Name": "CXL",
+-            "Name": "CXL",
++            "Name": "CXL_MF",
 +            "PowerState": "On",
              "Type": "MCTPI2CTarget"
          },
@@ -78,7 +82,8 @@ index cf414d4..4ffabad 100644
 @@ -233,6 +233,7 @@
              "Address": "0x32",
              "Bus": "15",
-             "Name": "CXL",
+-            "Name": "CXL",
++            "Name": "CXL_VF",
 +            "PowerState": "On",
              "Type": "MCTPI2CTarget"
          },
@@ -90,7 +95,8 @@ index 81362a8..7983541 100644
 @@ -233,6 +233,7 @@
              "Address": "0x32",
              "Bus": "12",
-             "Name": "CXL",
+-            "Name": "CXL",
++            "Name": "CXL_VF",
 +            "PowerState": "On",
              "Type": "MCTPI2CTarget"
          },
@@ -102,7 +108,8 @@ index 8f48f3b..6e2f906 100644
 @@ -233,6 +233,7 @@
              "Address": "0x32",
              "Bus": "15",
-             "Name": "CXL",
+-            "Name": "CXL",
++            "Name": "CXL_VF",
 +            "PowerState": "On",
              "Type": "MCTPI2CTarget"
          },
@@ -114,7 +121,8 @@ index ae60e61..164bc54 100644
 @@ -233,6 +233,7 @@
              "Address": "0x32",
              "Bus": "12",
-             "Name": "CXL",
+-            "Name": "CXL",
++            "Name": "CXL_VF",
 +            "PowerState": "On",
              "Type": "MCTPI2CTarget"
          },

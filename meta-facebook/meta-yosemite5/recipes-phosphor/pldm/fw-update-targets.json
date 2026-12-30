@@ -1,7 +1,19 @@
 {
     "Components" :[
         {
-            "Component": "CXL_Component_0",
+            "Component": "CXL_MF_Component_0",
+            "StopSensorPolling": true
+        },
+        {
+            "Component": "CXL_MF_Component_16",
+            "StopSensorPolling": true
+        },
+        {
+            "Component": "CXL_VF_Component_0",
+            "StopSensorPolling": true
+        },
+        {
+            "Component": "CXL_VF_Component_16",
             "StopSensorPolling": true
         },
         {

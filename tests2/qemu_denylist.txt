@@ -171,6 +171,11 @@ tests.fuji.test_scmcpld_sysfs.SCMCPLDSysfsTest.test_valid_files
 tests.halfdome.test_power_util.PowerUtilTest.test_12V_slot_cycle
 tests.halfdome.test_power_util.PowerUtilTest.test_12V_slot_off
 tests.halfdome.test_power_util.PowerUtilTest.test_12V_slot_on
+tests.halfdome.test_power_util.PowerUtilTest.test_show_slot_status
+tests.halfdome.test_power_util.PowerUtilTest.test_slot_cycle
+tests.halfdome.test_power_util.PowerUtilTest.test_slot_off
+tests.halfdome.test_power_util.PowerUtilTest.test_slot_on
+tests.halfdome.test_power_util.PowerUtilTest.test_slot_reset
 tests.inspirationpoint.test_image_layout.ImageLayoutTest.test_spi_0_mtd
 tests.inspirationpoint.test_image_layout.ImageLayoutTest.test_spi_1_mtd
 tests.wedge400.test_sensor.Fan1SensorTest.test_fan1_sensor_keys

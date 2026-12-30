@@ -320,6 +320,10 @@ tests.javaisland.test_bios_util.BiosUtilTest.test_boot_order_enable
 tests.javaisland.test_bios_util.BiosUtilTest.test_boot_order_get
 tests.javaisland.test_bios_util.BiosUtilTest.test_boot_order_set_bootmode
 tests.javaisland.test_cpu_utilization.CpuUtilizationTest.test_cpu_utilization
+tests.javaisland.test_fans.FansTest.test_all_fans_read
+tests.javaisland.test_fans.FansTest.test_fan_pwm_set
+tests.javaisland.test_fans.FansTest.test_fan_read
+tests.javaisland.test_fans.FansTest.test_set_all_fans_and_read
 tests.javaisland.test_fw_util.FwUtilVersionTest.test_version_header
 tests.javaisland.test_gpio.GpioTest.test_gpios
 tests.javaisland.test_image_layout.ImageLayoutTest.test_spi_1_mtd

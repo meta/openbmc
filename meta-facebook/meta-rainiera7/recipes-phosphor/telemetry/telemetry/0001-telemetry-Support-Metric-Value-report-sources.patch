@@ -1,0 +1,206 @@
+From fc8f9aba3d810dd4bc1cbdd35a6af7dc2a3979ad Mon Sep 17 00:00:00 2001
+From: Meghana H <Meghana.H@arm.com>
+Date: Wed, 16 Dec 2026 11:51:09 +0000
+Subject: [PATCH] telemetry: Support Metric.Value report sources
+
+PLDM count readings expose Metric.Value under the metric namespace.
+Telemetry discovers only Sensor.Value, so AddReport rejects these paths
+as invalid ReadingParameters.
+
+Discover Metric.Value objects alongside Sensor.Value objects. Read and
+monitor the interface selected for each source. Metric.Value lacks the
+sensor UpdatedTime property, so use the collection timestamp. Query the
+metric namespace's parent so boards without metrics get an empty result.
+
+Tested:
+
+
+```
+Tested:
+  Created periodic count reports through both D-Bus AddReport and
+  Redfish POST. The Redfish report collection listed both reports,
+  and each report returned the count reading.
+
+  busctl call xyz.openbmc_project.Telemetry \
+    /xyz/openbmc_project/Telemetry/Reports \
+    xyz.openbmc_project.Telemetry.ReportManager AddReport \
+    'sssstasta(a(os)sst)b' \
+    TelemetryService/DbusCountDemo 'D-Bus count demo' \
+    xyz.openbmc_project.Telemetry.Report.ReportingType.Periodic \
+    xyz.openbmc_project.Telemetry.Report.ReportUpdates.Overwrite \
+    0 1 \
+    xyz.openbmc_project.Telemetry.Report.ReportActions.LogToMetricReportsCollection \
+    5000 \
+    1 1 \
+    /xyz/openbmc_project/metric/count/PHX_D2D0_CRCErrorCount \
+    PHX_D2D0_CRCErrorCount \
+    xyz.openbmc_project.Telemetry.Report.OperationType.Average \
+    xyz.openbmc_project.Telemetry.Report.CollectionTimescope.Point \
+    0 true
+
+  curl -k --user root:0penBmc -i \
+    -X POST \
+    https://10.164.196.170/redfish/v1/TelemetryService/MetricReportDefinitions \
+    -H 'Content-Type: application/json' \
+    -d '{
+      "Id": "RedfishCountDemo",
+      "Name": "Redfish count demo",
+      "MetricReportDefinitionType": "Periodic",
+      "Schedule": {"RecurrenceInterval": "PT5S"},
+      "ReportUpdates": "Overwrite",
+      "ReportActions": ["LogToMetricReportsCollection"],
+      "Metrics": [{
+        "MetricProperties": [
+          "/redfish/v1/Chassis/PHX/Sensors/count_PHX_D2D0_CRCErrorCount"
+        ],
+        "CollectionFunction": "Average",
+        "CollectionTimeScope": "Point"
+      }]
+    }'
+
+  curl -k --user root:0penBmc \
+    https://10.164.196.170/redfish/v1/TelemetryService/MetricReports
+  {
+    "@odata.id": "/redfish/v1/TelemetryService/MetricReports",
+    "@odata.type": "#MetricReportCollection.MetricReportCollection",
+    "Members": [
+      {
+        "@odata.id": "/redfish/v1/TelemetryService/MetricReports/DbusCountDemo"
+      },
+      {
+        "@odata.id": "/redfish/v1/TelemetryService/MetricReports/RedfishCountDemo"
+      }
+    ],
+    "Members@odata.count": 2,
+    "Name": "Metric Report Collection"
+  }
+
+  curl -k --user root:0penBmc \
+    https://10.164.196.170/redfish/v1/TelemetryService/MetricReports/DbusCountDemo
+  {
+    "@odata.id": "/redfish/v1/TelemetryService/MetricReports/DbusCountDemo",
+    "@odata.type": "#MetricReport.v1_3_0.MetricReport",
+    "Id": "DbusCountDemo",
+    "MetricReportDefinition": {
+      "@odata.id": "/redfish/v1/TelemetryService/MetricReportDefinitions/DbusCountDemo"
+    },
+    "MetricValues": [
+      {
+        "MetricProperty": "PHX_D2D0_CRCErrorCount",
+        "MetricValue": "0.000000",
+        "Timestamp": "2026-12-16T03:27:07.562-08:00"
+      }
+    ],
+    "Name": "DbusCountDemo",
+    "Timestamp": "2026-12-16T03:27:07.562-08:00"
+  }
+
+  curl -k --user root:0penBmc \
+    https://10.164.196.170/redfish/v1/TelemetryService/MetricReports/RedfishCountDemo
+  {
+    "@odata.id": "/redfish/v1/TelemetryService/MetricReports/RedfishCountDemo",
+    "@odata.type": "#MetricReport.v1_3_0.MetricReport",
+    "Id": "RedfishCountDemo",
+    "MetricReportDefinition": {
+      "@odata.id": "/redfish/v1/TelemetryService/MetricReportDefinitions/RedfishCountDemo"
+    },
+    "MetricValues": [
+      {
+        "MetricProperty": "PHX_D2D0_CRCErrorCount",
+        "MetricValue": "0.000000",
+        "Timestamp": "2026-12-16T03:27:16.045-08:00"
+      }
+    ],
+    "Name": "RedfishCountDemo",
+    "Timestamp": "2026-12-16T03:27:16.045-08:00"
+  }
+
+```
+
+Change-Id: I073a7c1b5fcec24e3b960011b06176f89d0ceed5
+Signed-off-by: Meghana H <Meghana.H@arm.com>
+---
+ src/sensor.cpp            |  1 +
+ src/utils/dbus_mapper.hpp | 35 ++++++++++++++++-------------------
+ 2 files changed, 17 insertions(+), 19 deletions(-)
+
+diff --git a/src/sensor.cpp b/src/sensor.cpp
+index fc55c9d..6d2f471 100644
+--- a/src/sensor.cpp
++++ b/src/sensor.cpp
+@@ -6,6 +6,7 @@
+ #include <boost/container/flat_map.hpp>
+ #include <phosphor-logging/log.hpp>
+ #include <sdbusplus/asio/property.hpp>
++#include <xyz/openbmc_project/Metric/Value/common.hpp>
+ #include <xyz/openbmc_project/Sensor/Value/common.hpp>
+ 
+ #include <functional>
+diff --git a/src/utils/dbus_mapper.hpp b/src/utils/dbus_mapper.hpp
+index 50c1e51..9ed5396 100644
+--- a/src/utils/dbus_mapper.hpp
++++ b/src/utils/dbus_mapper.hpp
+@@ -42,6 +42,10 @@ inline bool isMetricPath(std::string_view path)
+            path[ns.size()] == '/';
+ }
+ 
++constexpr std::string_view metricNamespace = MetricValue::namespace_path::value;
++constexpr std::string_view metricParent =
++    metricNamespace.substr(0, metricNamespace.rfind('/'));
++
+ inline std::vector<SensorTree> getSubTreeSensors(
+     boost::asio::yield_context& yield,
+     const std::shared_ptr<sdbusplus::asio::connection>& bus)
+@@ -57,16 +61,16 @@ inline std::vector<SensorTree> getSubTreeSensors(
+         throw std::runtime_error("Failed to query ObjectMapper!");
+     }
+ 
+-    // The metric namespace is optional; the mapper fails the call when no
+-    // object lives under it.
++    // Query the parent so systems without metrics return an empty tree.
+     auto metrics = bus->yield_method_call<std::vector<SensorTree>>(
+         yield, ec, ObjectMapper::default_service, ObjectMapper::instance_path,
+         ObjectMapper::interface, ObjectMapper::method_names::get_sub_tree,
+-        MetricValue::namespace_path::value, metricDepth, metricInterfaces);
+-    if (!ec)
++        std::string(metricParent), 0, metricInterfaces);
++    if (ec)
+     {
+-        std::move(metrics.begin(), metrics.end(), std::back_inserter(tree));
++        throw std::runtime_error("Failed to query ObjectMapper!");
+     }
++    tree.insert(tree.end(), metrics.begin(), metrics.end());
+     return tree;
+ }
+ 
+@@ -81,20 +85,13 @@ inline std::vector<SensorTree> getSubTreeSensors(
+ 
+     auto tree = reply.unpack<std::vector<SensorTree>>();
+ 
+-    try
+-    {
+-        auto metricCall = bus->new_method_call(
+-            ObjectMapper::default_service, ObjectMapper::instance_path,
+-            ObjectMapper::interface, ObjectMapper::method_names::get_sub_tree);
+-        metricCall.append(MetricValue::namespace_path::value, metricDepth,
+-                          metricInterfaces);
+-        auto metrics = bus->call(metricCall).unpack<std::vector<SensorTree>>();
+-        std::move(metrics.begin(), metrics.end(), std::back_inserter(tree));
+-    }
+-    catch (const sdbusplus::exception_t&)
+-    {
+-        // No objects under the metric namespace.
+-    }
++    auto metricCall = bus->new_method_call(
++        ObjectMapper::default_service, ObjectMapper::instance_path,
++        ObjectMapper::interface, ObjectMapper::method_names::get_sub_tree);
++    metricCall.append(std::string(metricParent), 0, metricInterfaces);
++    auto metricReply = bus->call(metricCall);
++    auto metrics = metricReply.unpack<std::vector<SensorTree>>();
++    tree.insert(tree.end(), metrics.begin(), metrics.end());
+ 
+     return tree;
+ }
+-- 
+2.34.1
+

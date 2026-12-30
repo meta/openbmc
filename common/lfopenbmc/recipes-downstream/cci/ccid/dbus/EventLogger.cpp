@@ -13,6 +13,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 
 PHOSPHOR_LOG2_USING;
 
@@ -286,11 +287,45 @@ void commit(const EventChoice& c, const sdbusplus::object_path& device,
     }
 }
 
+// Validity Flags bit0 Channel, bit1 Rank, in General Media and DRAM records.
+template <typename M>
+std::optional<std::pair<unsigned, unsigned>>
+    channelRank(const std::optional<M>& m)
+{
+    if (!m || (m->validity & 0x3) != 0x3)
+        return std::nullopt;
+    return std::pair<unsigned, unsigned>{m->channel, m->rank};
+}
+
 } // namespace
+
+void addDimm(const DimmMap& dimms, std::string_view device,
+             const cxl::EventRecord& rec, cxl::DecodedRecord& decoded)
+{
+    using RT = cxl::RecordType;
+    std::optional<std::pair<unsigned, unsigned>> cr;
+    if (decoded.type == RT::GeneralMedia)
+        cr = channelRank(cxl::decode_general_media_event(rec));
+    else if (decoded.type == RT::DRAM)
+        cr = channelRank(cxl::decode_dram_event(rec));
+    if (!cr)
+        return;
+    auto dimm = dimms.find(device, cr->first, cr->second);
+    if (!dimm)
+        return;
+
+    auto& fields = decoded.fields;
+    auto at = std::ranges::find(fields, std::string_view("LOCATION"),
+                                &cxl::DecodedField::key);
+    if (at != fields.end())
+        ++at;
+    fields.insert(at, {"DIMM", "DIMM", std::move(*dimm)});
+}
 
 bool EventLogger::log(const std::string& source, const cxl::EventRecord& rec)
 {
-    const auto decoded = cxl::decode_event_record(rec);
+    auto decoded = cxl::decode_event_record(rec);
+    addDimm(dimms, source, rec, decoded);
     const auto choice = selectEvent(rec, decoded);
     if (!choice)
     {

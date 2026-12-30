@@ -1,0 +1,26 @@
+{
+    "Yosemite5_CXL_Maple_Falls": [
+        {"Channels": [0], "Ranks": [0, 1], "Name": "DIMM_D0 (J5)"},
+        {"Channels": [0], "Ranks": [2, 3], "Name": "DIMM_D1 (J4)"},
+        {"Channels": [0], "Ranks": [4, 5], "Name": "DIMM_D2 (J3)"},
+        {"Channels": [2], "Ranks": [0, 1], "Name": "DIMM_B0 (J8)"},
+        {"Channels": [2], "Ranks": [2, 3], "Name": "DIMM_B1 (J7)"},
+        {"Channels": [2], "Ranks": [4, 5], "Name": "DIMM_B2 (J6)"},
+        {"Channels": [4], "Ranks": [0, 1], "Name": "DIMM_C0 (J11)"},
+        {"Channels": [4], "Ranks": [2, 3], "Name": "DIMM_C1 (J10)"},
+        {"Channels": [4], "Ranks": [4, 5], "Name": "DIMM_C2 (J9)"},
+        {"Channels": [6], "Ranks": [0, 1], "Name": "DIMM_A0 (J14)"},
+        {"Channels": [6], "Ranks": [2, 3], "Name": "DIMM_A1 (J13)"},
+        {"Channels": [6], "Ranks": [4, 5], "Name": "DIMM_A2 (J12)"}
+    ],
+    "Yosemite5_CXL_Victoria_Falls": [
+        {"Channels": [0, 1], "Ranks": [0, 1], "Name": "DIMM_D0 (J201)"},
+        {"Channels": [0, 1], "Ranks": [2, 3], "Name": "DIMM_D1 (J202)"},
+        {"Channels": [2, 3], "Ranks": [0, 1], "Name": "DIMM_B0 (J203)"},
+        {"Channels": [2, 3], "Ranks": [2, 3], "Name": "DIMM_B1 (J204)"},
+        {"Channels": [4, 5], "Ranks": [0, 1], "Name": "DIMM_C0 (J205)"},
+        {"Channels": [4, 5], "Ranks": [2, 3], "Name": "DIMM_C1 (J206)"},
+        {"Channels": [6, 7], "Ranks": [0, 1], "Name": "DIMM_A0 (J207)"},
+        {"Channels": [6, 7], "Ranks": [2, 3], "Name": "DIMM_A1 (J208)"}
+    ]
+}

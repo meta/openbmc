@@ -42,11 +42,14 @@ LOCAL_URI = " \
     file://ccid/requester/DeviceManager.cpp \
     file://ccid/requester/EventHandler.hpp \
     file://ccid/requester/EventHandler.cpp \
+    file://ccid/dbus/DimmMap.hpp \
+    file://ccid/dbus/DimmMap.cpp \
     file://ccid/dbus/EventLogger.hpp \
     file://ccid/dbus/EventLogger.cpp \
     file://ccid/test/meson.build \
     file://ccid/test/cxlmi_test.cpp \
     file://ccid/test/event_logger_test.cpp \
+    file://ccid/test/dimm_map_test.cpp \
     file://ccid/meson.build \
     file://ccid/ccid.cpp \
     file://ccitool/ccitool.cpp \
@@ -55,6 +58,7 @@ LOCAL_URI = " \
 
 DEPENDS = " \
     libcxlmi \
+    nlohmann-json \
     phosphor-dbus-interfaces \
     sdbusplus \
     phosphor-logging \

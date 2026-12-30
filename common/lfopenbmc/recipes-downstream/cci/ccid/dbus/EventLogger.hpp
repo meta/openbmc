@@ -2,11 +2,13 @@
 // Commits decoded CXL event records to phosphor-logging as the
 // xyz.openbmc_project.CXL events.
 
+#include "DimmMap.hpp"
 #include "record/record_handler.hpp"
 #include "record/types.hpp"
 
 #include <optional>
 #include <string>
+#include <string_view>
 
 namespace ccid {
 
@@ -42,6 +44,17 @@ struct EventChoice
 std::optional<EventChoice> selectEvent(const cxl::EventRecord& rec,
                                        const cxl::DecodedRecord& decoded);
 
+/** @brief Add a DIMM field after the LOCATION field of a General Media or
+ *         DRAM record whose Channel and Rank are both valid.
+ *  @param[in] dimms Platform DIMM map; the record is left as is when it
+ *             does not list the device's board, Channel and Rank.
+ *  @param[in] device Inventory object path of the device.
+ *  @param[in] rec Record returned by Get Event Records.
+ *  @param[in,out] decoded decode_event_record(rec).
+ */
+void addDimm(const DimmMap& dimms, std::string_view device,
+             const cxl::EventRecord& rec, cxl::DecodedRecord& decoded);
+
 class EventLogger
 {
   public:
@@ -53,6 +66,9 @@ class EventLogger
      *          record when this is false, or it would be lost.
      */
     bool log(const std::string& source, const cxl::EventRecord& rec);
+
+  private:
+    DimmMap dimms = DimmMap::load(DimmMap::defaultPath);
 };
 
 } // namespace ccid

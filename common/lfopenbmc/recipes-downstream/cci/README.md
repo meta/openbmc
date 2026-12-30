@@ -55,6 +55,21 @@ The recipes live in `common/lfopenbmc/recipes-downstream/cci` and carry no platf
    IMAGE_INSTALL:append = " cxl-ccid"
    ```
 
+3. Optional: install a DIMM map as `/usr/share/ccid/dimm-map.json` from the platform's `cxl-ccid_%.bbappend`. ccid reads it once at start and adds the DIMM after the Location of a General Media or DRAM event whose Channel and Rank are both valid, e.g. `Location: Channel 2, Rank 0, ...; DIMM: DIMM_B0 (J2)`.
+
+   ```json
+   {
+       "My_CXL_Board": [
+           {"Channels": [0, 1], "Ranks": [0, 1], "Name": "DIMM_A0 (J1)"},
+           {"Channels": [2, 3], "Ranks": [0, 1], "Name": "DIMM_B0 (J2)"}
+       ]
+   }
+   ```
+
+   A key is a board name: the parent of the device's inventory path (`My_CXL_Board` of `.../board/My_CXL_Board/CXL`), matched as a whole. An entry names the DIMM for every listed Channel at every listed Rank.
+
+   Without the file, or when the board, Channel or Rank is not listed, the event is logged without a DIMM. A malformed file is logged as an error and ignored as a whole.
+
 ## Architecture at a glance
 
 At runtime, the CXL device is exposed by MCTP as an endpoint object on D-Bus. The daemon finds the configured device by walking the MCTP endpoint tree and then resolving the `configured_by` association back to the inventory object.

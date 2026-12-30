@@ -3,6 +3,8 @@ executable(
   'ccid',
   files(
     'ccid.cpp',
+    'dbus/DimmMap.hpp',
+    'dbus/DimmMap.cpp',
     'dbus/EventLogger.hpp',
     'dbus/EventLogger.cpp',
     'requester/Handler.hpp',
@@ -11,8 +13,8 @@ executable(
     'requester/EventHandler.cpp',
   ),
   include_directories: include_directories('..', '.'),
-  dependencies: [common_dep, phosphor_dbus_dep, sdbusplus_dep, stdplus_dep,
-                 threads_dep],
+  dependencies: [common_dep, nlohmann_json_dep, phosphor_dbus_dep,
+                 sdbusplus_dep, stdplus_dep, threads_dep],
   install: true,
   install_dir: get_option('prefix') / get_option('sbindir'),
 )

@@ -8,6 +8,7 @@ project('ccid', 'cpp',
 # libcxlmi is C: its headers use flexible array members, which -Wpedantic
 # rejects in C++ unless they are system headers.
 libcxlmi_dep      = dependency('libcxlmi', include_type: 'system')
+nlohmann_json_dep = dependency('nlohmann_json', include_type: 'system')
 phosphor_dbus_dep = dependency('phosphor-dbus-interfaces')
 sdbusplus_dep    = dependency('sdbusplus')
 phosphor_log_dep = dependency('phosphor-logging')

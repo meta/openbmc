@@ -162,6 +162,9 @@ tests.fby3.test_sensor.Slot1SensorTest.test_sensor_keys
 tests.fby3.test_sensor.Slot2SensorTest.test_sensor_keys
 tests.fby3.test_sensor.Slot3SensorTest.test_sensor_keys
 tests.fby3.test_sensor.Slot4SensorTest.test_sensor_keys
+tests.fby35.test_power_util.PowerUtilTest.test_12V_slot_cycle
+tests.fby35.test_power_util.PowerUtilTest.test_12V_slot_off
+tests.fby35.test_power_util.PowerUtilTest.test_12V_slot_on
 tests.fuji.test_fw_env.TestFwEnv.test_fw_setenv
 tests.fuji.test_interface.InterfaceTest.test_usb0_v6_interface
 tests.fuji.test_process_running.ProcessRunningTest.test_installed_processes

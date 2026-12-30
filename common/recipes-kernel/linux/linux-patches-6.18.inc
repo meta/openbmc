@@ -141,7 +141,10 @@ SRC_URI:append = " \
 # RTC drivers
 #
 SRC_URI:append = " \
-    file://0800-rtc-Add-NXP-PCF85053-driver-support.patch \
+    file://0800-rtc-introduce-rtc_device.ops_lock-guard.patch \
+    file://0801-dt-bindings-rtc-Add-pcf85053-support.patch \
+    file://0802-rtc-interface-Add-rtc_hw_tm_sub-helper.patch \
+    file://0803-rtc-Add-NXP-PCF85053-driver-support.patch \
 "
 
 #

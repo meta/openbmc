@@ -1,7 +1,7 @@
-From 777dc0df068a45b915eee1d1c25ad7f5e7356ea0 Mon Sep 17 00:00:00 2001
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Lakshay Piplani <lakshay.piplani@nxp.com>
-Date: Mon, 14 Sep 2026 19:45:37 +0530
-Subject: [PATCH] rtc: Add NXP PCF85053 driver support
+Date: Wed, 9 Dec 2026 13:55:08 +0530
+Subject: [PATCH 803/803] rtc: Add NXP PCF85053 driver support
 
 PCF85053 is i2c based RTC which supports timer and calendar
 functionality.
@@ -17,20 +17,20 @@ Signed-off-by: Daniel Aguirre <daniel.aguirre@nxp.com>
 Signed-off-by: Pankit Garg <pankit.garg@nxp.com>
 Signed-off-by: Lakshay Piplani <lakshay.piplani@nxp.com>
 
-[1] LORE: https://lore.kernel.org/all/20260914141537.3881890-2-lakshay.piplani@nxp.com/
+[1] LORE: https://lore.kernel.org/all/20261209082508.2006858-4-lakshay.piplani@nxp.com/
 ---
  MAINTAINERS                |   8 +
- drivers/rtc/Kconfig        |  11 +
+ drivers/rtc/Kconfig        |  10 +
  drivers/rtc/Makefile       |   1 +
- drivers/rtc/rtc-pcf85053.c | 901 +++++++++++++++++++++++++++++++++++++
- 4 files changed, 921 insertions(+)
+ drivers/rtc/rtc-pcf85053.c | 948 +++++++++++++++++++++++++++++++++++++
+ 4 files changed, 967 insertions(+)
  create mode 100644 drivers/rtc/rtc-pcf85053.c
 
 diff --git a/MAINTAINERS b/MAINTAINERS
-index 6982dcf76b9c..f75d91cae8b7 100644
+index e8f06145fb54..69c9b0858778 100644
 --- a/MAINTAINERS
 +++ b/MAINTAINERS
-@@ -18754,6 +18754,14 @@ S:	Maintained
+@@ -18650,6 +18650,14 @@ S:	Maintained
  F:	Documentation/devicetree/bindings/extcon/extcon-ptn5150.yaml
  F:	drivers/extcon/extcon-ptn5150.c
  
@@ -46,16 +46,15 @@ index 6982dcf76b9c..f75d91cae8b7 100644
  M:	Fabio Estevam <festevam@gmail.com>
  L:	linux-sound@vger.kernel.org
 diff --git a/drivers/rtc/Kconfig b/drivers/rtc/Kconfig
-index ab2cfa7764d2..1c71c104ca7b 100644
+index 2933c41c77c8..23b817fb64d3 100644
 --- a/drivers/rtc/Kconfig
 +++ b/drivers/rtc/Kconfig
-@@ -1015,6 +1015,17 @@ config RTC_DRV_PCF85063
+@@ -493,6 +493,16 @@ config RTC_DRV_X1205
  	  This driver can also be built as a module. If so, the module
- 	  will be called rtc-pcf85063.
+ 	  will be called rtc-x1205.
  
 +config RTC_DRV_PCF85053
 +	tristate "NXP PCF85053"
-+	depends on OF && I2C
 +	select REGMAP_I2C
 +	help
 +	  If you say yes here you get support for the NXP PCF85053 I2C Bootable CPU RTC
@@ -64,27 +63,27 @@ index ab2cfa7764d2..1c71c104ca7b 100644
 +	  This driver can also be built as a module. If so, the module
 +	  will be called rtc-pcf85053.
 +
- config RTC_DRV_RV3029C2
- 	tristate "Micro Crystal RV3029/3049"
- 	depends on RTC_I2C_AND_SPI
+ config RTC_DRV_PCF8523
+ 	tristate "NXP PCF8523"
+ 	select REGMAP_I2C
 diff --git a/drivers/rtc/Makefile b/drivers/rtc/Makefile
-index 8221bda6e6dc..2c0975681336 100644
+index 8221bda6e6dc..b41cc46fb702 100644
 --- a/drivers/rtc/Makefile
 +++ b/drivers/rtc/Makefile
-@@ -129,6 +129,7 @@ obj-$(CONFIG_RTC_DRV_PCAP)	+= rtc-pcap.o
+@@ -128,6 +128,7 @@ obj-$(CONFIG_RTC_DRV_PALMAS)	+= rtc-palmas.o
+ obj-$(CONFIG_RTC_DRV_PCAP)	+= rtc-pcap.o
  obj-$(CONFIG_RTC_DRV_PCF2123)	+= rtc-pcf2123.o
  obj-$(CONFIG_RTC_DRV_PCF2127)	+= rtc-pcf2127.o
- obj-$(CONFIG_RTC_DRV_PCF85063)	+= rtc-pcf85063.o
 +obj-$(CONFIG_RTC_DRV_PCF85053)	+= rtc-pcf85053.o
+ obj-$(CONFIG_RTC_DRV_PCF85063)	+= rtc-pcf85063.o
  obj-$(CONFIG_RTC_DRV_PCF8523)	+= rtc-pcf8523.o
  obj-$(CONFIG_RTC_DRV_PCF85363)	+= rtc-pcf85363.o
- obj-$(CONFIG_RTC_DRV_PCF8563)	+= rtc-pcf8563.o
 diff --git a/drivers/rtc/rtc-pcf85053.c b/drivers/rtc/rtc-pcf85053.c
 new file mode 100644
-index 000000000000..aff7ec8edafa
+index 000000000000..c7208215522d
 --- /dev/null
 +++ b/drivers/rtc/rtc-pcf85053.c
-@@ -0,0 +1,901 @@
+@@ -0,0 +1,948 @@
 +// SPDX-License-Identifier: GPL-2.0
 +// Copyright 2025-2026 NXP
 +
@@ -92,6 +91,7 @@ index 000000000000..aff7ec8edafa
 +#include <linux/clk-provider.h>
 +#include <linux/err.h>
 +#include <linux/i2c.h>
++#include <linux/interrupt.h>
 +#include <linux/module.h>
 +#include <linux/of.h>
 +#include <linux/property.h>
@@ -106,7 +106,7 @@ index 000000000000..aff7ec8edafa
 +#define PCF85053_REG_MNA	0x03 /* alarm */
 +#define PCF85053_REG_HR		0x04 /* hour */
 +#define PCF85053_REG_HRA	0x05 /* alarm */
-+#define PCF85053_REG_DW		0x06 /* day of week */
++#define PCF85053_REG_DW		0x06 /* day of week, 1-7 (Sunday=1) */
 +#define PCF85053_REG_DM		0x07 /* day of month */
 +#define PCF85053_REG_MO		0x08 /* month */
 +#define PCF85053_REG_YR		0x09 /* year */
@@ -156,36 +156,6 @@ index 000000000000..aff7ec8edafa
 +#endif
 +	bool is_primary;
 +};
-+
-+static inline int pcf85053_read_two_bit(struct pcf85053 *pcf85053, bool *two)
-+{
-+	unsigned int ctrl;
-+	int err;
-+
-+	err = regmap_read(pcf85053->regmap, PCF85053_REG_CTRL, &ctrl);
-+	if (err)
-+		return err;
-+
-+	*two = !!(ctrl & PCF85053_BIT_TWO);
-+
-+	return 0;
-+}
-+
-+static int pcf85053_time_write_access(struct pcf85053 *pcf85053,
-+				      bool *write_access)
-+{
-+	bool two;
-+	int err;
-+
-+	err = pcf85053_read_two_bit(pcf85053, &two);
-+	if (err)
-+		return err;
-+
-+	/* Primary writes iff TWO=1; secondary writes iff TWO=0 */
-+	*write_access = pcf85053->is_primary ? two : !two;
-+
-+	return 0;
-+}
 +
 +/*
 + * AF/OF/RTCF/CIF are write-0-to-clear. Write 1 to every flag except the ones
@@ -240,6 +210,12 @@ index 000000000000..aff7ec8edafa
 +	unsigned int st;
 +	int err;
 +
++	/*
++	 * Serialize with alarm programming so a new alarm armed by the RTC
++	 * core cannot be disabled by this handler.
++	 */
++	guard(rtc_ops)(pcf85053->rtc);
++
 +	err = regmap_read(pcf85053->regmap, PCF85053_REG_ST, &st);
 +	if (err || !(st & PCF85053_BIT_AF))
 +		return IRQ_NONE;
@@ -253,12 +229,14 @@ index 000000000000..aff7ec8edafa
 +	if (err)
 +		dev_err_ratelimited(dev, "failed to disable alarm interrupt\n");
 +
-+	/* Clear AF to release the interrupt line. */
++	/*
++	 * Clear AF to release the interrupt line. Notify the RTC core even if
++	 * this fails: AIE is already disabled, and the core must still run its
++	 * timer work to reprogram any queued alarm.
++	 */
 +	err = pcf85053_clear_status(pcf85053->regmap, PCF85053_BIT_AF);
-+	if (err) {
++	if (err)
 +		dev_err_ratelimited(dev, "failed to clear alarm flag\n");
-+		return IRQ_HANDLED;
-+	}
 +
 +	rtc_update_irq(pcf85053->rtc, 1, RTC_IRQF | RTC_AF);
 +	return IRQ_HANDLED;
@@ -268,6 +246,7 @@ index 000000000000..aff7ec8edafa
 +{
 +	struct pcf85053 *pcf85053 = dev_get_drvdata(dev);
 +	unsigned int ctrl, st, h12;
++	struct rtc_time wday_tm;
 +	bool is_24h, is_bin;
 +	u8 regs[10], hr;
 +	int err;
@@ -308,8 +287,6 @@ index 000000000000..aff7ec8edafa
 +		tm->tm_mon = bcd2bin(regs[PCF85053_REG_MO] & 0x1F) - 1;
 +		tm->tm_year = bcd2bin(regs[PCF85053_REG_YR]) + 100;
 +	}
-+	/* Hardware weekday is 1-7 (Sunday=1); Linux tm_wday is 0-6. */
-+	tm->tm_wday = (regs[PCF85053_REG_DW] & 0x07) - 1;
 +
 +	hr = regs[PCF85053_REG_HR];
 +	is_24h = ctrl & PCF85053_BIT_HF;
@@ -323,9 +300,24 @@ index 000000000000..aff7ec8edafa
 +		h12 = is_bin ? (hr & PCF85053_HR_24H_MASK)
 +			     : bcd2bin(hr & PCF85053_HR_24H_MASK);
 +
++		/* 12-hour mode encodes 1-12; any other value is undefined. */
++		if (!h12 || h12 > 12)
++			return -EINVAL;
++
 +		tm->tm_hour = (h12 == 12) ? ((hr & PCF85053_HR_PM) ? 12 : 0) :
 +			       ((hr & PCF85053_HR_PM) ? h12 + 12 : h12);
 +	}
++
++	/* Validate the hardware calendar before deriving the weekday. */
++	if (tm->tm_year > 199)
++		return -EINVAL;
++
++	err = rtc_valid_tm(tm);
++	if (err)
++		return err;
++
++	rtc_time64_to_tm(rtc_tm_to_time64(tm), &wday_tm);
++	tm->tm_wday = wday_tm.tm_wday;
 +
 +	return 0;
 +}
@@ -370,22 +362,26 @@ index 000000000000..aff7ec8edafa
 +static int pcf85053_rtc_set_time(struct device *dev, struct rtc_time *tm)
 +{
 +	struct pcf85053 *pcf85053 = dev_get_drvdata(dev);
-+	bool is_24h, is_bin, write_access;
++	struct rtc_time wday_tm;
++	bool is_24h, is_bin;
 +	unsigned int ctrl;
 +	int err, ret;
 +	u8 buf[10];
 +
-+	/* TWO gates time-register writes: primary owns it at TWO=1, secondary at TWO=0. */
-+	err = pcf85053_time_write_access(pcf85053, &write_access);
-+	if (err)
-+		return err;
-+
-+	if (!write_access)
-+		return -EACCES;
-+
 +	err = regmap_read(pcf85053->regmap, PCF85053_REG_CTRL, &ctrl);
 +	if (err)
 +		return err;
++
++	/*
++	 * TWO selects which interface may write the time registers: the
++	 * primary while TWO=1, the secondary while TWO=0. Only the primary can
++	 * change TWO, and it holds it only while updating the time below.
++	 * Report a secondary write attempted while TWO=1 instead of letting the
++	 * read-only registers silently drop it. This is a best-effort check; it
++	 * cannot catch the primary claiming TWO after CTRL was read.
++	 */
++	if (!pcf85053->is_primary && (ctrl & PCF85053_BIT_TWO))
++		return -EACCES;
 +
 +	/*
 +	 * Format the values to match the hour format (HF) and data mode (DM)
@@ -409,32 +405,41 @@ index 000000000000..aff7ec8edafa
 +	buf[0] = pcf85053_encode_val(tm->tm_sec, is_bin) & 0x7F;
 +	buf[2] = pcf85053_encode_val(tm->tm_min, is_bin) & 0x7F;
 +	buf[4] = pcf85053_encode_hour(tm->tm_hour, is_24h, is_bin);
-+	/* Hardware weekday is 1-7 (Sunday=1); Linux tm_wday is 0-6. */
-+	buf[6] = (tm->tm_wday + 1) & 0x07;
++	/* rtc_valid_tm() does not validate tm_wday. Derive it from the date. */
++	rtc_time64_to_tm(rtc_tm_to_time64(tm), &wday_tm);
++	buf[PCF85053_REG_DW] = wday_tm.tm_wday + 1;
 +	buf[7] = pcf85053_encode_val(tm->tm_mday, is_bin) & 0x3F;
 +	buf[8] = pcf85053_encode_val(tm->tm_mon + 1, is_bin) & 0x1F;
 +	buf[9] = pcf85053_encode_val(tm->tm_year - 100, is_bin);
 +
-+	if (pcf85053->is_primary) {
-+		err = regmap_update_bits(pcf85053->regmap, PCF85053_REG_CTRL,
-+					 PCF85053_BIT_ST, PCF85053_BIT_ST);
-+		if (err)
-+			return err;
++	if (!pcf85053->is_primary)
++		return regmap_bulk_write(pcf85053->regmap, PCF85053_REG_SC, buf, sizeof(buf));
 +
-+		ret = regmap_bulk_write(pcf85053->regmap, PCF85053_REG_SC, buf, sizeof(buf));
-+		err = regmap_update_bits(pcf85053->regmap, PCF85053_REG_CTRL,
-+					 PCF85053_BIT_ST, 0);
-+		if (ret)
-+			return ret;
-+		if (err)
-+			return err;
++	/*
++	 * Claim time-register write ownership and stop the time counters
++	 * while the new time is loaded.
++	 */
++	err = regmap_update_bits(pcf85053->regmap, PCF85053_REG_CTRL,
++				 PCF85053_BIT_TWO | PCF85053_BIT_ST,
++				 PCF85053_BIT_TWO | PCF85053_BIT_ST);
++	if (!err)
++		err = regmap_bulk_write(pcf85053->regmap, PCF85053_REG_SC, buf, sizeof(buf));
 +
-+		/* ST=1 sets OF, so clear the validity flags after releasing ST. */
-+		return pcf85053_clear_status(pcf85053->regmap,
-+					     PCF85053_BIT_OF | PCF85053_BIT_RTCF);
-+	}
++	/*
++	 * Always try to restart the time counters and hand write ownership
++	 * back to the secondary interface, also when claiming or writing
++	 * failed. Leave the validity flags untouched on failure.
++	 */
++	ret = regmap_update_bits(pcf85053->regmap, PCF85053_REG_CTRL,
++				 PCF85053_BIT_TWO | PCF85053_BIT_ST, 0);
++	if (err)
++		return err;
++	if (ret)
++		return ret;
 +
-+	return regmap_bulk_write(pcf85053->regmap, PCF85053_REG_SC, buf, sizeof(buf));
++	/* ST=1 sets OF, so clear the validity flags after releasing ST. */
++	return pcf85053_clear_status(pcf85053->regmap,
++				     PCF85053_BIT_OF | PCF85053_BIT_RTCF);
 +}
 +
 +/* See PCF85053_ALARM_DONT_CARE_BITS: both top bits set means "don't care". */
@@ -494,6 +499,10 @@ index 000000000000..aff7ec8edafa
 +		else
 +			h12 = (bcd2bin(hr & PCF85053_HR_24H_MASK));
 +
++		/* 12-hour mode encodes 1-12; any other value is undefined. */
++		if (!h12 || h12 > 12)
++			return -EINVAL;
++
 +		if (h12 == 12)
 +			h12 = 0;
 +		tm->time.tm_hour = pm ? (h12 + 12) : h12;
@@ -507,7 +516,7 @@ index 000000000000..aff7ec8edafa
 +	struct pcf85053 *pcf85053 = dev_get_drvdata(dev);
 +	bool is_24h, is_bin;
 +	struct rtc_time now_tm;
-+	time64_t now, later;
++	time64_t delta;
 +	unsigned int ctrl;
 +	u8 sec, min, hr;
 +	int err;
@@ -516,19 +525,20 @@ index 000000000000..aff7ec8edafa
 +	if (!pcf85053->is_primary)
 +		return -EACCES;
 +
-+	/* The alarm matches only HH:MM:SS, so reject requests beyond 24 hours. */
-+	later = rtc_tm_to_time64(&tm->time);
-+
 +	err = pcf85053_rtc_read_time(dev, &now_tm);
 +	if (err)
 +		return err;
 +
-+	now = rtc_tm_to_time64(&now_tm);
++	/*
++	 * The alarm matches only HH:MM:SS, so reject requests beyond 24 hours.
++	 * Compare in the expanded range so the check stays correct when
++	 * "start-year" makes the hardware calendar wrap.
++	 */
++	delta = rtc_hw_tm_sub(pcf85053->rtc, &tm->time, &now_tm);
++	if (delta <= 0)
++		return -ETIME;
 +
-+	if (later <= now)
-+		return -EINVAL;
-+
-+	if (later - now > pcf85053->rtc->alarm_offset_max)
++	if (delta > pcf85053->rtc->alarm_offset_max)
 +		return -ERANGE;
 +
 +	err = regmap_read(pcf85053->regmap, PCF85053_REG_CTRL, &ctrl);
@@ -580,7 +590,6 @@ index 000000000000..aff7ec8edafa
 +static int pcf85053_irq_enable(struct device *dev, unsigned int enabled)
 +{
 +	struct pcf85053 *pcf85053 = dev_get_drvdata(dev);
-+	int err;
 +
 +	/* Only the primary interface may write the control/status registers. */
 +	if (!pcf85053->is_primary)
@@ -588,14 +597,8 @@ index 000000000000..aff7ec8edafa
 +
 +	dev_dbg(dev, "%s: alarm enable=%d\n", __func__, enabled);
 +
-+	if (!enabled)
-+		return pcf85053_set_aie(pcf85053->regmap, false);
-+
-+	err = pcf85053_clear_status(pcf85053->regmap, PCF85053_BIT_AF);
-+	if (err)
-+		return err;
-+
-+	return pcf85053_set_aie(pcf85053->regmap, true);
++	/* Preserve AF so pending alarm interrupts are not lost. */
++	return pcf85053_set_aie(pcf85053->regmap, enabled);
 +}
 +
 +static int pcf85053_ioctl(struct device *dev, unsigned int cmd, unsigned long arg)
@@ -614,14 +617,6 @@ index 000000000000..aff7ec8edafa
 +			vl_status |= RTC_VL_DATA_INVALID;
 +
 +		return put_user(vl_status, (unsigned int __user *)arg);
-+
-+	case RTC_VL_CLR:
-+		/* Only the primary interface may write the status register. */
-+		if (!pcf85053->is_primary)
-+			return -EACCES;
-+
-+		return pcf85053_clear_status(pcf85053->regmap,
-+					     PCF85053_BIT_OF | PCF85053_BIT_RTCF);
 +
 +	default:
 +		return -ENOIOCTLCMD;
@@ -685,17 +680,28 @@ index 000000000000..aff7ec8edafa
 +static int pcf85053_clkout_determine_rate(struct clk_hw *hw,
 +					  struct clk_rate_request *req)
 +{
-+	int i;
 +	unsigned long best = 0;
++	int i;
 +
++	/*
++	 * clkout_rates[] is in descending order. Round down to the highest
++	 * supported rate not above the target, considering only rates within
++	 * [min_rate, max_rate]. If every permitted rate is above the target,
++	 * use the lowest permitted rate. Fail if no supported rate fits.
++	 */
 +	for (i = 0; i < ARRAY_SIZE(clkout_rates); i++) {
-+		if (clkout_rates[i] <= req->rate) {
-+			best = clkout_rates[i];
++		unsigned long rate = clkout_rates[i];
++
++		if (rate < req->min_rate || rate > req->max_rate)
++			continue;
++
++		best = rate;
++		if (rate <= req->rate)
 +			break;
-+		}
 +	}
++
 +	if (!best)
-+		best = clkout_rates[ARRAY_SIZE(clkout_rates) - 1];
++		return -EINVAL;
 +
 +	req->rate = best;
 +	return 0;
@@ -708,6 +714,14 @@ index 000000000000..aff7ec8edafa
 +	unsigned int val = 0;
 +	int err, i;
 +
++	for (i = 0; i < ARRAY_SIZE(clkout_rates); i++)
++		if (clkout_rates[i] == rate)
++			break;
++
++	/* Reject unsupported rates before claiming CLKOUT ownership. */
++	if (i == ARRAY_SIZE(clkout_rates))
++		return -EINVAL;
++
 +	err = pcf85053_clkout_write_access(pcf85053);
 +	if (err)
 +		return err;
@@ -716,14 +730,10 @@ index 000000000000..aff7ec8edafa
 +	if (err)
 +		return err;
 +
-+	for (i = 0; i < ARRAY_SIZE(clkout_rates); i++)
-+		if (clkout_rates[i] == rate) {
-+			val &= ~PCF85053_REG_CLKO_F_MASK;
-+			val |= i;
-+			return regmap_write(pcf85053->regmap, PCF85053_REG_CLKO, val);
-+		}
++	val &= ~PCF85053_REG_CLKO_F_MASK;
++	val |= i;
 +
-+	return -EINVAL;
++	return regmap_write(pcf85053->regmap, PCF85053_REG_CLKO, val);
 +}
 +
 +static int pcf85053_clkout_control(struct clk_hw *hw, bool enable)
@@ -764,9 +774,13 @@ index 000000000000..aff7ec8edafa
 +	unsigned int val = 0;
 +	int err;
 +
++	/*
++	 * The clock framework treats the return value as a bool, so report
++	 * "not prepared" on a read failure rather than a truthy errno.
++	 */
 +	err = regmap_read(pcf85053->regmap, PCF85053_REG_CLKO, &val);
 +	if (err)
-+		return err;
++		return 0;
 +
 +	return !!(val & PCF85053_REG_CLKO_CKE);
 +}
@@ -791,18 +805,25 @@ index 000000000000..aff7ec8edafa
 +	 * Only expose CLKOUT as a clock provider when the device tree opts in
 +	 * with #clock-cells; otherwise there is nothing to register.
 +	 */
-+	if (!device_property_present(dev, "#clock-cells"))
++	if (!node || !device_property_present(dev, "#clock-cells"))
 +		return 0;
 +
-+	init.name = "pcf85053-clkout";
 +	init.ops = &pcf85053_clkout_ops;
 +	init.flags = 0;
 +	init.parent_names = NULL;
 +	init.num_parents = 0;
 +	pcf85053->clkout_hw.init = &init;
 +
-+	/* optional override of the clockname */
-+	of_property_read_string(node, "clock-output-names", &init.name);
++	/*
++	 * Use clock-output-names if present. Otherwise derive the name from
++	 * the device, as clock names are global and must be unique.
++	 */
++	if (of_property_read_string(node, "clock-output-names", &init.name)) {
++		init.name = devm_kasprintf(dev, GFP_KERNEL, "%s-clkout",
++					   dev_name(dev));
++		if (!init.name)
++			return -ENOMEM;
++	}
 +
 +	err = devm_clk_hw_register(dev, &pcf85053->clkout_hw);
 +	if (err)
@@ -832,6 +853,13 @@ index 000000000000..aff7ec8edafa
 +	.has_alarms = 1,
 +};
 +
++static void pcf85053_disable_irq(void *data)
++{
++	struct i2c_client *client = data;
++
++	disable_irq(client->irq);
++}
++
 +static int pcf85053_probe(struct i2c_client *client)
 +{
 +	const struct pcf85053_config *config;
@@ -859,42 +887,30 @@ index 000000000000..aff7ec8edafa
 +	dev_set_drvdata(dev, pcf85053);
 +
 +	pcf85053->is_primary = true;
-+	if (!of_property_read_string(dev->of_node, "nxp,interface", &iface))
-+	{
-+		if (!strcmp(iface, "primary"))
-+			pcf85053->is_primary = true;
-+		else if (!strcmp(iface, "secondary"))
++
++	if (dev_fwnode(dev)) {
++		err = device_property_read_string(dev, "nxp,interface", &iface);
++		if (err)
++			return dev_err_probe(dev, err,
++					     "Failed to read nxp,interface\n");
++
++		if (!strcmp(iface, "secondary"))
 +			pcf85053->is_primary = false;
-+		else
++		else if (strcmp(iface, "primary"))
 +			return dev_err_probe(dev, -EINVAL,
-+					     "Invalid value for nxp,interface: %s\n", iface);
++					     "Invalid value for nxp,interface: %s\n",
++					     iface);
 +	}
 +
++	/*
++	 * Leave time-register write ownership with the secondary interface by
++	 * default; set_time() claims it only while the primary updates the time.
++	 */
 +	if (pcf85053->is_primary) {
-+		unsigned int ctrl;
-+
-+		err = regmap_read(pcf85053->regmap, PCF85053_REG_CTRL, &ctrl);
++		err = regmap_update_bits(pcf85053->regmap, PCF85053_REG_CTRL,
++					 PCF85053_BIT_TWO, 0);
 +		if (err)
 +			return err;
-+
-+		if (of_property_read_bool(dev->of_node, "nxp,write-access")) {
-+			if (!(ctrl & PCF85053_BIT_TWO)) {
-+				err = regmap_update_bits(pcf85053->regmap, PCF85053_REG_CTRL,
-+							 PCF85053_BIT_TWO, PCF85053_BIT_TWO);
-+				if (err)
-+					return err;
-+			}
-+			dev_dbg(dev, "Ownership set: TWO=1 (primary writes)\n");
-+		} else {
-+			/* Relinquish ownership (TWO=0) so the secondary may write. */
-+			if (ctrl & PCF85053_BIT_TWO) {
-+				err = regmap_update_bits(pcf85053->regmap, PCF85053_REG_CTRL,
-+							 PCF85053_BIT_TWO, 0);
-+				if (err)
-+					return err;
-+			}
-+			dev_dbg(dev, "Default ownership set: TWO=0 (secondary writes)\n");
-+		}
 +	}
 +
 +	pcf85053->rtc = devm_rtc_allocate_device(dev);
@@ -909,10 +925,9 @@ index 000000000000..aff7ec8edafa
 +	pcf85053->rtc->range_min = RTC_TIMESTAMP_BEGIN_2000;
 +	pcf85053->rtc->range_max = RTC_TIMESTAMP_END_2099;
 +	/*
-+	 * The alarm has second, minute and hour fields but no date, so it can
-+	 * only match within a 24-hour window. Bound the offset so the core
-+	 * rejects requests further out instead of silently arming an alarm
-+	 * within the next day.
++	 * The alarm has second, minute and hour fields but no date.
++	 * set_alarm() rejects requests beyond 24 hours, while the
++	 * alarmtimer uses this limit to cap suspend wakeup alarms.
 +	 */
 +	pcf85053->rtc->alarm_offset_max = 24 * 60 * 60;
 +	clear_bit(RTC_FEATURE_UPDATE_INTERRUPT, pcf85053->rtc->features);
@@ -930,9 +945,14 @@ index 000000000000..aff7ec8edafa
 +		if (err)
 +			return err;
 +
++		/*
++		 * Keep the IRQ disabled until the RTC device is registered, so a
++		 * pending alarm cannot be handled while the RTC core is still
++		 * reading and arming the initial alarm.
++		 */
 +		err = devm_request_threaded_irq(dev, client->irq,
 +						NULL, pcf85053_irq,
-+						IRQF_ONESHOT,
++						IRQF_ONESHOT | IRQF_NO_AUTOEN,
 +						"pcf85053", dev);
 +		if (err)
 +			return dev_err_probe(dev, err,
@@ -940,14 +960,23 @@ index 000000000000..aff7ec8edafa
 +					     client->irq);
 +
 +		set_bit(RTC_FEATURE_ALARM, pcf85053->rtc->features);
-+		err = devm_device_init_wakeup(dev);
-+		if (err)
-+			return dev_err_probe(dev, err,
-+					     "failed to initialize wakeup\n");
-+		err = devm_pm_set_wake_irq(dev, client->irq);
-+		if (err)
-+			return dev_err_probe(dev, err,
-+					     "failed to set wake IRQ\n");
++
++		/*
++		 * The I2C core already sets up wakeup and the wake IRQ when the
++		 * firmware node has "wakeup-source"; doing it again would fail
++		 * with -EEXIST.
++		 */
++		if (!device_can_wakeup(dev)) {
++			err = devm_device_init_wakeup(dev);
++			if (err)
++				return dev_err_probe(dev, err,
++						     "failed to initialize wakeup\n");
++
++			err = devm_pm_set_wake_irq(dev, client->irq);
++			if (err)
++				return dev_err_probe(dev, err,
++						     "failed to set wake IRQ\n");
++		}
 +	}
 +
 +#ifdef CONFIG_COMMON_CLK
@@ -956,11 +985,28 @@ index 000000000000..aff7ec8edafa
 +		return err;
 +#endif
 +
-+	return devm_rtc_register_device(pcf85053->rtc);
++	err = devm_rtc_register_device(pcf85053->rtc);
++	if (err)
++		return err;
++
++	if (test_bit(RTC_FEATURE_ALARM, pcf85053->rtc->features)) {
++		/*
++		 * Register the disable action before enabling the IRQ, so the
++		 * IRQ stays disabled if this fails. On unbind, devres runs it
++		 * before the RTC device is unregistered.
++		 */
++		err = devm_add_action(dev, pcf85053_disable_irq, client);
++		if (err)
++			return err;
++
++		enable_irq(client->irq);
++	}
++
++	return 0;
 +}
 +
 +static const struct i2c_device_id pcf85053_id[] = {
-+	{ "pcf85053", .driver_data = (kernel_ulong_t)&config_pcf85053 },
++	{ .name = "pcf85053", .driver_data = (kernel_ulong_t)&config_pcf85053 },
 +	{ }
 +};
 +MODULE_DEVICE_TABLE(i2c, pcf85053_id);
@@ -974,7 +1020,7 @@ index 000000000000..aff7ec8edafa
 +static struct i2c_driver pcf85053_driver = {
 +	.driver		= {
 +		.name	= "rtc-pcf85053",
-+		.of_match_table = of_match_ptr(pcf85053_of_match),
++		.of_match_table = pcf85053_of_match,
 +	},
 +	.probe		= pcf85053_probe,
 +	.id_table	= pcf85053_id,
@@ -986,6 +1032,3 @@ index 000000000000..aff7ec8edafa
 +MODULE_AUTHOR("Lakshay Piplani <lakshay.piplani@nxp.com>");
 +MODULE_DESCRIPTION("NXP pcf85053 RTC driver");
 +MODULE_LICENSE("GPL");
--- 
-2.53.1-Meta
-

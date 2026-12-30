@@ -1,0 +1,86 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Lakshay Piplani <lakshay.piplani@nxp.com>
+Date: Wed, 9 Dec 2026 13:55:07 +0530
+Subject: [PATCH 802/803] rtc: interface: Add rtc_hw_tm_sub() helper
+
+When the "start-year" property is specified, the RTC core maps times
+between the hardware range and the expanded range using rtc_add_offset()
+and rtc_subtract_offset().
+
+Drivers that compare the alarm with the current time in ->set_alarm() may
+obtain an incorrect time difference when the hardware calendar wraps. This
+can cause a future alarm to be reported as expired (-ETIME) instead of
+being rejected as beyond the hardware alarm range (-ERANGE).
+
+Hardware timestamps alone cannot distinguish an expired alarm from a future
+alarm across the calendar wrap. The comparison requires the start-year
+mapping maintained by the RTC core.
+
+Introduce rtc_hw_tm_sub() to convert both hardware timestamps using
+rtc_add_offset() and return their signed difference in seconds.
+
+This allows drivers to perform alarm validation without duplicating the
+offset conversion logic or accessing RTC core offset fields directly, while
+keeping rtc_add_offset() private.
+
+The PCF85053 driver introduced later in this series is the first user of
+this helper.
+
+Signed-off-by: Lakshay Piplani <lakshay.piplani@nxp.com>
+
+[1] LORE: https://lore.kernel.org/all/20261209082508.2006858-3-lakshay.piplani@nxp.com/
+---
+ drivers/rtc/interface.c | 26 ++++++++++++++++++++++++++
+ include/linux/rtc.h     |  2 ++
+ 2 files changed, 28 insertions(+)
+
+diff --git a/drivers/rtc/interface.c b/drivers/rtc/interface.c
+index b8b298efd9a9..e32d0448f6e0 100644
+--- a/drivers/rtc/interface.c
++++ b/drivers/rtc/interface.c
+@@ -64,6 +64,32 @@ static void rtc_subtract_offset(struct rtc_device *rtc, struct rtc_time *tm)
+ 	rtc_time64_to_tm(secs - rtc->offset_secs, tm);
+ }
+ 
++/**
++ * rtc_hw_tm_sub - Subtract two times in the hardware range
++ * @rtc: the RTC device
++ * @lhs: hardware time, such as the alarm passed to ->set_alarm()
++ * @rhs: hardware time, such as the time returned by ->read_time()
++ *
++ * When the "start-year" property expands the RTC range, the hardware range
++ * wraps and a plain subtraction of two hardware times can be off by the
++ * length of the range. Convert both times to the expanded range first.
++ *
++ * Return: the signed difference @lhs - @rhs in seconds, computed after both
++ * times have been mapped to the range expanded by "start-year". The result
++ * is negative when @lhs is earlier than @rhs.
++ */
++time64_t rtc_hw_tm_sub(struct rtc_device *rtc, const struct rtc_time *lhs,
++		       const struct rtc_time *rhs)
++{
++	struct rtc_time l = *lhs, r = *rhs;
++
++	rtc_add_offset(rtc, &l);
++	rtc_add_offset(rtc, &r);
++
++	return rtc_tm_sub(&l, &r);
++}
++EXPORT_SYMBOL_GPL(rtc_hw_tm_sub);
++
+ static int rtc_valid_range(struct rtc_device *rtc, struct rtc_time *tm)
+ {
+ 	if (rtc->range_min != rtc->range_max) {
+diff --git a/include/linux/rtc.h b/include/linux/rtc.h
+index 038517272ba2..555e684f8e07 100644
+--- a/include/linux/rtc.h
++++ b/include/linux/rtc.h
+@@ -195,6 +195,8 @@ extern int rtc_read_alarm(struct rtc_device *rtc,
+ 			struct rtc_wkalrm *alrm);
+ extern int rtc_set_alarm(struct rtc_device *rtc,
+ 				struct rtc_wkalrm *alrm);
++time64_t rtc_hw_tm_sub(struct rtc_device *rtc, const struct rtc_time *lhs,
++		       const struct rtc_time *rhs);
+ extern int rtc_initialize_alarm(struct rtc_device *rtc,
+ 				struct rtc_wkalrm *alrm);
+ extern void rtc_update_irq(struct rtc_device *rtc,

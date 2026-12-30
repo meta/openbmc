@@ -177,6 +177,12 @@ tests.halfdome.test_bios_util.BiosUtilTest.test_boot_order_disable
 tests.halfdome.test_bios_util.BiosUtilTest.test_boot_order_enable
 tests.halfdome.test_bios_util.BiosUtilTest.test_boot_order_get
 tests.halfdome.test_bios_util.BiosUtilTest.test_boot_order_set_bootmode
+tests.halfdome.test_cpu_utilization.CpuUtilizationTest.test_cpu_utilization
+tests.halfdome.test_fw_util.FwUtilVersionTest.test_version_header
+tests.halfdome.test_gpio.GpioTest.test_gpios
+tests.halfdome.test_image_layout.ImageLayoutTest.test_spi_1_mtd
+tests.halfdome.test_libpal.LibPalTest.test_pal_get_sensor_name
+tests.halfdome.test_mboot.HalfdomeMBootTest.test_mboot
 tests.halfdome.test_power_util.PowerUtilTest.test_12V_slot_cycle
 tests.halfdome.test_power_util.PowerUtilTest.test_12V_slot_off
 tests.halfdome.test_power_util.PowerUtilTest.test_12V_slot_on

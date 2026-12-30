@@ -182,6 +182,13 @@ tests.halfdome.test_fans.FansTest.test_all_fans_read
 tests.halfdome.test_fans.FansTest.test_fan_pwm_set
 tests.halfdome.test_fans.FansTest.test_fan_read
 tests.halfdome.test_fans.FansTest.test_set_all_fans_and_read
+tests.halfdome.test_fru.FruBbTest.test_fru_fields
+tests.halfdome.test_fru.FruBmcTest.test_fru_fields
+tests.halfdome.test_fru.FruNicTest.test_fru_fields
+tests.halfdome.test_fru.FruSlot1Test.test_fru_fields
+tests.halfdome.test_fru.FruSlot2Test.test_fru_fields
+tests.halfdome.test_fru.FruSlot3Test.test_fru_fields
+tests.halfdome.test_fru.FruSlot4Test.test_fru_fields
 tests.halfdome.test_fw_util.FwUtilVersionTest.test_version_header
 tests.halfdome.test_gpio.GpioTest.test_gpios
 tests.halfdome.test_image_layout.ImageLayoutTest.test_spi_1_mtd

@@ -43,9 +43,9 @@ class RedfishClient
         const std::function<sdbusplus::async::task<>(
             const std::string&, const std::string&, const std::string&)>&
             coroutine,
-        size_t depth) -> sdbusplus::async::task<>;
+        size_t depth, bool verbose = true) -> sdbusplus::async::task<>;
 
-    auto getCompatiblePlatformNames()
+    auto getCompatiblePlatformNames(bool logNames = true)
         -> sdbusplus::async::task<std::vector<std::string>>;
 
     sdbusplus::async::context& ctx;

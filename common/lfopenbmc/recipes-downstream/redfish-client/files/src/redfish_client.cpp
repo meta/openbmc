@@ -8,6 +8,7 @@
 
 #include <phosphor-logging/lg2.hpp>
 
+#include <algorithm>
 #include <fstream>
 
 PHOSPHOR_LOG2_USING;
@@ -77,8 +78,29 @@ RedfishClient::~RedfishClient() = default;
 
 auto RedfishClient::loadConfig() -> sdbusplus::async::task<>
 {
-    auto compatiblePlatformName = co_await getCompatiblePlatformNames();
-    configs = loadCompatibleConfigs(configDir, compatiblePlatformName);
+    // EntityManager publishes the boards' Compatible names one by one, so the
+    // first names seen (e.g. MB/RBB) may not match any config yet (e.g. SCM).
+    // Keep re-reading them until a config matches instead of exiting.
+    std::vector<std::string> lastNames;
+    while (!ctx.stop_requested())
+    {
+        auto names = co_await getCompatiblePlatformNames(lastNames.empty());
+        configs = loadCompatibleConfigs(configDir, names);
+        if (!configs.empty())
+        {
+            co_return;
+        }
+
+        std::ranges::sort(names);
+        if (names != lastNames)
+        {
+            warning(
+                "No matching config file found for platform list: {PLATFORM}, waiting for inventory",
+                "PLATFORM", std::format("{}", names));
+            lastNames = std::move(names);
+        }
+        co_await sdbusplus::async::sleep_for(ctx, std::chrono::seconds(2));
+    }
     co_return;
 }
 
@@ -129,13 +151,6 @@ std::vector<Config> RedfishClient::loadCompatibleConfigs(
             }
         }
     }
-    if (matchedConfigs.empty())
-    {
-        error("No matching config file found for platform list: {PLATFORM}",
-              "PLATFORM", std::format("{}", compatiblePlatformNames));
-        throw std::runtime_error("No matching config file found");
-    }
-
     return matchedConfigs;
 }
 
@@ -145,24 +160,30 @@ auto RedfishClient::subtree_for_target_interface(
     const std::function<sdbusplus::async::task<>(
         const std::string&, const std::string&, const std::string&)>&
         coroutine,
-    size_t depth) -> sdbusplus::async::task<>
+    size_t depth, bool verbose) -> sdbusplus::async::task<>
 {
     auto objects = co_await subtree(ctx, subpath, targetInterface, depth);
-    info("iterating over entries.");
+    if (verbose)
+    {
+        info("iterating over entries.");
+    }
     for (const auto& [path, services] : objects)
     {
         for (const auto& [service, interfaces] : services)
         {
-            info("Examining {INTERFACE} at {PATH} by {SERVICE}",
-                 "INTERFACE", targetInterface, "PATH", path, "SERVICE",
-                 service);
+            if (verbose)
+            {
+                info("Examining {INTERFACE} at {PATH} by {SERVICE}",
+                     "INTERFACE", targetInterface, "PATH", path, "SERVICE",
+                     service);
+            }
             co_await coroutine(path, service, targetInterface);
         }
     }
     co_return;
 }
 
-auto RedfishClient::getCompatiblePlatformNames()
+auto RedfishClient::getCompatiblePlatformNames(bool logNames)
     -> sdbusplus::async::task<std::vector<std::string>>
 {
     std::vector<std::string> platformNames;
@@ -185,15 +206,18 @@ auto RedfishClient::getCompatiblePlatformNames()
                                 std::vector<std::string>>(ctx, "Names");
                     for (auto name : names)
                     {
-                        info("Compatible : Names : {PLATFORMNAME}",
-                             "PLATFORMNAME", name);
+                        if (logNames)
+                        {
+                            info("Compatible : Names : {PLATFORMNAME}",
+                                 "PLATFORMNAME", name);
+                        }
                     }
 
                     platformNames.insert(platformNames.end(), names.begin(),
                                          names.end());
                     co_return;
                 },
-                1);
+                1, logNames);
 
             if (platformNames.empty())
             {

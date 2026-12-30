@@ -173,6 +173,10 @@ tests.fby35.test_bios_util.BiosUtilTest.test_boot_order_get
 tests.fby35.test_bios_util.BiosUtilTest.test_boot_order_set_bootmode
 tests.fby35.test_bios_util.BiosUtilTest.test_postcode_get
 tests.fby35.test_cpu_utilization.CpuUtilizationTest.test_cpu_utilization
+tests.fby35.test_fans.FansTest.test_all_fans_read
+tests.fby35.test_fans.FansTest.test_fan_pwm_set
+tests.fby35.test_fans.FansTest.test_fan_read
+tests.fby35.test_fans.FansTest.test_set_all_fans_and_read
 tests.fby35.test_fw_util.FwUtilVersionTest.test_version_header
 tests.fby35.test_gpio.GpioTest.test_gpios
 tests.fby35.test_image_layout.ImageLayoutTest.test_spi_1_mtd

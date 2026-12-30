@@ -1,0 +1,127 @@
+From 1fe52fa2272ccbd5f2da4f6a2d3a32aaff6ecc11 Mon Sep 17 00:00:00 2001
+From: Peter Yin <peter.yin@quantatw.com>
+Date: Thu, 24 Dec 2026 15:38:01 +0800
+Subject: [PATCH] platform-mc: support 64-bit numeric sensor readings
+
+DSP0248 v1.3 adds 64-bit numeric sensor data sizes
+(PLDM_SENSOR_DATA_SIZE_UINT64 and PLDM_SENSOR_DATA_SIZE_SINT64), used by
+64-bit cumulative energy counter sensors (e.g. CPU Energy_0 in Joules).
+
+With libpldm's 64-bit tagged numeric sensor support [1],
+decode_get_sensor_reading_resp() already extracts 8-byte UINT64/SINT64
+readings. However:
+- platform-mc/sensor_manager.cpp still passes a 4-byte
+  union_sensor_data_size buffer to decode_get_sensor_reading_resp()
+  (risking a 4-byte stack overwrite on 64-bit sensors) and falls into
+  the default NaN branch, leaving 64-bit sensors unavailable on D-Bus.
+- pldmtool/pldm_platform_cmd.cpp similarly allocates only a 4-byte
+  presentReading buffer and lacks UINT64/SINT64 cases in
+  GetSensorReading.
+
+Switch both callers to an 8-byte buffer (union_sensor_data_size64 /
+sizeof(uint64_t)) and handle PLDM_SENSOR_DATA_SIZE_UINT64 and
+PLDM_SENSOR_DATA_SIZE_SINT64.
+
+Depends on libpldm:
+[1] https://gerrit.openbmc.org/c/openbmc/libpldm/+/93303
+
+Tested:
+- Built pldm against libpldm with [1] applied; zero warnings/errors.
+- Verified on Vera C2 (Baliisland) with a 64-bit Energy_0 sensor:
+  `pldmtool platform GetSensorReading -m 17 -i 4161 -r 0` now returns
+  `"sensorDataSize": "uint64"` and `"presentReading": 135347772`.
+
+Upstream-Status: Submitted [https://gerrit.openbmc.org/c/openbmc/pldm/+/98838]
+
+Change-Id: I043adeee6fa2ae8efd87032e80177ba40e94ccd3
+Signed-off-by: Peter Yin <peter.yin@quantatw.com>
+---
+ platform-mc/sensor_manager.cpp | 10 ++++++++--
+ pldmtool/pldm_platform_cmd.cpp | 24 ++++++++++++++++++++----
+ 2 files changed, 28 insertions(+), 6 deletions(-)
+
+diff --git a/platform-mc/sensor_manager.cpp b/platform-mc/sensor_manager.cpp
+index bb405ac..1c1d44b 100644
+--- a/platform-mc/sensor_manager.cpp
++++ b/platform-mc/sensor_manager.cpp
+@@ -342,13 +342,13 @@ exec::task<int> SensorManager::getSensorReading(
+     }
+ 
+     uint8_t completionCode = PLDM_SUCCESS;
+-    uint8_t sensorDataSize = PLDM_SENSOR_DATA_SIZE_SINT32;
++    uint8_t sensorDataSize = PLDM_SENSOR_DATA_SIZE_SINT64;
+     uint8_t sensorOperationalState = 0;
+     uint8_t sensorEventMessageEnable = 0;
+     uint8_t presentState = 0;
+     uint8_t previousState = 0;
+     uint8_t eventState = 0;
+-    union_sensor_data_size presentReading;
++    union_sensor_data_size64 presentReading{};
+     rc = decode_get_sensor_reading_resp(
+         responseMsg, responseLen, &completionCode, &sensorDataSize,
+         &sensorOperationalState, &sensorEventMessageEnable, &presentState,
+@@ -408,6 +408,12 @@ exec::task<int> SensorManager::getSensorReading(
+         case PLDM_SENSOR_DATA_SIZE_SINT32:
+             value = static_cast<double>(presentReading.value_s32);
+             break;
++        case PLDM_SENSOR_DATA_SIZE_UINT64:
++            value = static_cast<double>(presentReading.value_u64);
++            break;
++        case PLDM_SENSOR_DATA_SIZE_SINT64:
++            value = static_cast<double>(presentReading.value_s64);
++            break;
+         default:
+             value = std::numeric_limits<double>::quiet_NaN();
+             break;
+diff --git a/pldmtool/pldm_platform_cmd.cpp b/pldmtool/pldm_platform_cmd.cpp
+index c5190c7..f950094 100644
+--- a/pldmtool/pldm_platform_cmd.cpp
++++ b/pldmtool/pldm_platform_cmd.cpp
+@@ -2411,9 +2411,9 @@ class GetSensorReading : public CommandInterface
+         uint8_t presentState = 0;
+         uint8_t previousState = 0;
+         uint8_t eventState = 0;
+-        std::array<uint8_t, sizeof(uint32_t)>
+-            presentReading{}; // maximum size for the present Value is uint32
+-                              // according to spec DSP0248
++        std::array<uint8_t, sizeof(uint64_t)>
++            presentReading{}; // maximum size for the present Value is uint64
++                              // according to spec DSP0248 v1.3
+ 
+         auto rc = decode_get_sensor_reading_resp(
+             responsePtr, payloadLength, &completionCode, &sensorDataSize,
+@@ -2478,6 +2478,20 @@ class GetSensorReading : public CommandInterface
+                     *(reinterpret_cast<int32_t*>(presentReading.data()));
+                 break;
+             }
++            case PLDM_SENSOR_DATA_SIZE_UINT64:
++            {
++                uint64_t val = 0;
++                std::memcpy(&val, presentReading.data(), sizeof(val));
++                output["presentReading"] = val;
++                break;
++            }
++            case PLDM_SENSOR_DATA_SIZE_SINT64:
++            {
++                int64_t val = 0;
++                std::memcpy(&val, presentReading.data(), sizeof(val));
++                output["presentReading"] = val;
++                break;
++            }
+             default:
+             {
+                 std::cerr << "Unknown Sensor Data Size : "
+@@ -2499,7 +2513,9 @@ class GetSensorReading : public CommandInterface
+         {PLDM_SENSOR_DATA_SIZE_UINT16, "uint16"},
+         {PLDM_SENSOR_DATA_SIZE_SINT16, "uint16"},
+         {PLDM_SENSOR_DATA_SIZE_UINT32, "uint32"},
+-        {PLDM_SENSOR_DATA_SIZE_SINT32, "uint32"}};
++        {PLDM_SENSOR_DATA_SIZE_SINT32, "uint32"},
++        {PLDM_SENSOR_DATA_SIZE_UINT64, "uint64"},
++        {PLDM_SENSOR_DATA_SIZE_SINT64, "sint64"}};
+ 
+     static inline const std::map<uint8_t, std::string> sensorEventMsgEnable{
+         {PLDM_NO_EVENT_GENERATION, "Sensor No Event Generation"},
+-- 
+2.43.0
+

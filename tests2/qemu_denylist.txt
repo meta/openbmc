@@ -178,6 +178,10 @@ tests.halfdome.test_bios_util.BiosUtilTest.test_boot_order_enable
 tests.halfdome.test_bios_util.BiosUtilTest.test_boot_order_get
 tests.halfdome.test_bios_util.BiosUtilTest.test_boot_order_set_bootmode
 tests.halfdome.test_cpu_utilization.CpuUtilizationTest.test_cpu_utilization
+tests.halfdome.test_fans.FansTest.test_all_fans_read
+tests.halfdome.test_fans.FansTest.test_fan_pwm_set
+tests.halfdome.test_fans.FansTest.test_fan_read
+tests.halfdome.test_fans.FansTest.test_set_all_fans_and_read
 tests.halfdome.test_fw_util.FwUtilVersionTest.test_version_header
 tests.halfdome.test_gpio.GpioTest.test_gpios
 tests.halfdome.test_image_layout.ImageLayoutTest.test_spi_1_mtd

@@ -313,6 +313,11 @@ tests.inspirationpoint.test_image_layout.ImageLayoutTest.test_spi_1_mtd
 tests.javaisland.test_power_util.PowerUtilTest.test_12V_slot_cycle
 tests.javaisland.test_power_util.PowerUtilTest.test_12V_slot_off
 tests.javaisland.test_power_util.PowerUtilTest.test_12V_slot_on
+tests.javaisland.test_power_util.PowerUtilTest.test_show_slot_status
+tests.javaisland.test_power_util.PowerUtilTest.test_slot_cycle
+tests.javaisland.test_power_util.PowerUtilTest.test_slot_off
+tests.javaisland.test_power_util.PowerUtilTest.test_slot_on
+tests.javaisland.test_power_util.PowerUtilTest.test_slot_reset
 tests.wedge400.test_sensor.Fan1SensorTest.test_fan1_sensor_keys
 tests.wedge400.test_sensor.Fan2SensorTest.test_fan2_sensor_keys
 tests.wedge400.test_sensor.Fan3SensorTest.test_fan3_sensor_keys

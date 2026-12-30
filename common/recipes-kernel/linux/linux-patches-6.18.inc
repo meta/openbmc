@@ -86,6 +86,17 @@ SRC_URI:append = " \
 "
 
 #
+# MCTP-over-USB upstream backports (mctp-usblib and RX/TX error handling).
+#
+SRC_URI:append = " \
+    file://0400-net-mctp-usb-Include-version-indicator-in-max-packet.patch \
+    file://0401-net-mctp-usb-Use-packet-length-max-for-maximum-packe.patch \
+    file://0402-net-mctp-usblib-Move-RX-transfer-processing-to-a-new.patch \
+    file://0403-net-mctp-usb-Improve-IN-endpoint-status-handling.patch \
+    file://0404-net-mctp-usblib-Move-TX-transfer-processing-to-mctp-.patch \
+"
+
+#
 # NCSI patches used by multiple OpenBMC platforms.
 #
 SRC_URI:append = " \

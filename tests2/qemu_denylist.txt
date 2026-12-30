@@ -173,6 +173,10 @@ tests.halfdome.test_bic.BicTest.test_bic_gpio
 tests.halfdome.test_bic.BicTest.test_bic_post_code
 tests.halfdome.test_bic.BicTest.test_bic_sdr
 tests.halfdome.test_bic.BicTest.test_bic_sensor
+tests.halfdome.test_bios_util.BiosUtilTest.test_boot_order_disable
+tests.halfdome.test_bios_util.BiosUtilTest.test_boot_order_enable
+tests.halfdome.test_bios_util.BiosUtilTest.test_boot_order_get
+tests.halfdome.test_bios_util.BiosUtilTest.test_boot_order_set_bootmode
 tests.halfdome.test_power_util.PowerUtilTest.test_12V_slot_cycle
 tests.halfdome.test_power_util.PowerUtilTest.test_12V_slot_off
 tests.halfdome.test_power_util.PowerUtilTest.test_12V_slot_on

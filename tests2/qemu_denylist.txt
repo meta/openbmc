@@ -315,6 +315,10 @@ tests.javaisland.test_bic.BicTest.test_bic_gpio
 tests.javaisland.test_bic.BicTest.test_bic_post_code
 tests.javaisland.test_bic.BicTest.test_bic_sdr
 tests.javaisland.test_bic.BicTest.test_bic_sensor
+tests.javaisland.test_bios_util.BiosUtilTest.test_boot_order_disable
+tests.javaisland.test_bios_util.BiosUtilTest.test_boot_order_enable
+tests.javaisland.test_bios_util.BiosUtilTest.test_boot_order_get
+tests.javaisland.test_bios_util.BiosUtilTest.test_boot_order_set_bootmode
 tests.javaisland.test_power_util.PowerUtilTest.test_12V_slot_cycle
 tests.javaisland.test_power_util.PowerUtilTest.test_12V_slot_off
 tests.javaisland.test_power_util.PowerUtilTest.test_12V_slot_on

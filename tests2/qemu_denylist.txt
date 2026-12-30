@@ -310,6 +310,11 @@ tests.halfdome.test_sensor.Slot1SensorTest.test_sensor_keys
 tests.halfdome.test_sensor.Slot3SensorTest.test_sensor_keys
 tests.inspirationpoint.test_image_layout.ImageLayoutTest.test_spi_0_mtd
 tests.inspirationpoint.test_image_layout.ImageLayoutTest.test_spi_1_mtd
+tests.javaisland.test_bic.BicTest.test_bic_dev_id
+tests.javaisland.test_bic.BicTest.test_bic_gpio
+tests.javaisland.test_bic.BicTest.test_bic_post_code
+tests.javaisland.test_bic.BicTest.test_bic_sdr
+tests.javaisland.test_bic.BicTest.test_bic_sensor
 tests.javaisland.test_power_util.PowerUtilTest.test_12V_slot_cycle
 tests.javaisland.test_power_util.PowerUtilTest.test_12V_slot_off
 tests.javaisland.test_power_util.PowerUtilTest.test_12V_slot_on

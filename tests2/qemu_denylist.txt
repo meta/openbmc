@@ -202,6 +202,11 @@ tests.halfdome.test_power_util.PowerUtilTest.test_slot_cycle
 tests.halfdome.test_power_util.PowerUtilTest.test_slot_off
 tests.halfdome.test_power_util.PowerUtilTest.test_slot_on
 tests.halfdome.test_power_util.PowerUtilTest.test_slot_reset
+tests.halfdome.test_sensor.AggregateSensorTest.test_sensor_keys
+tests.halfdome.test_sensor.BmcSensorTest.test_sensor_keys
+tests.halfdome.test_sensor.NicSensorTest.test_sensor_keys
+tests.halfdome.test_sensor.Slot1SensorTest.test_sensor_keys
+tests.halfdome.test_sensor.Slot3SensorTest.test_sensor_keys
 tests.inspirationpoint.test_image_layout.ImageLayoutTest.test_spi_0_mtd
 tests.inspirationpoint.test_image_layout.ImageLayoutTest.test_spi_1_mtd
 tests.wedge400.test_sensor.Fan1SensorTest.test_fan1_sensor_keys

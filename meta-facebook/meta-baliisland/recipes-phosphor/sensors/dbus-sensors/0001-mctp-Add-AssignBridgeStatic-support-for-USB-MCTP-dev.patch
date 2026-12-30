@@ -1,0 +1,302 @@
+From 1021051bcab5af42bdf7c6b16398f48e8eebe02e Mon Sep 17 00:00:00 2001
+From: Potin Lai <potin.lai@quantatw.com>
+Date: Tue, 8 Dec 2026 12:50:48 +0800
+Subject: [PATCH 1/2] mctp: Add AssignBridgeStatic support for USB MCTP devices
+
+Parse StaticEid, BridgePoolStartEid, and BridgePoolSize configuration
+properties for USB MCTP devices and invoke AssignBridgeStatic (requires
+mctpd 2.6) on setup. A 5-parameter callback (yyisb) is used for
+AssignBridgeStatic to match its D-Bus return signature.
+
+Depends on:
+https://gerrit.openbmc.org/c/openbmc/entity-manager/+/96395
+
+Change-Id: Ia160f88148708386d9112b62f8bb3fe3bcab3ac8
+Signed-off-by: Potin Lai <potin.lai@quantatw.com>
+---
+ src/mctp/MCTPEndpoint.cpp       | 104 ++++++++++++++++++++++++++++++--
+ src/mctp/MCTPEndpoint.hpp       |  17 +++++-
+ src/tests/test_MCTPEndpoint.cpp |  66 ++++++++++++++++++++
+ 3 files changed, 178 insertions(+), 9 deletions(-)
+
+diff --git a/src/mctp/MCTPEndpoint.cpp b/src/mctp/MCTPEndpoint.cpp
+index 24e2d7b..b422778 100644
+--- a/src/mctp/MCTPEndpoint.cpp
++++ b/src/mctp/MCTPEndpoint.cpp
+@@ -6,6 +6,7 @@
+ #include <bits/fs_dir.h>
+ 
+ #include <boost/system/detail/errc.hpp>
++#include <boost/system/errc.hpp>
+ #include <phosphor-logging/lg2.hpp>
+ #include <sdbusplus/asio/connection.hpp>
+ #include <sdbusplus/bus.hpp>
+@@ -25,6 +26,7 @@
+ #include <fstream>
+ #include <functional>
+ #include <iterator>
++#include <limits>
+ #include <map>
+ #include <memory>
+ #include <numeric>
+@@ -51,9 +53,12 @@ static constexpr const char* mctpdEndpointControlInterface =
+ MCTPDDevice::MCTPDDevice(
+     const std::shared_ptr<sdbusplus::asio::connection>& connection,
+     const std::string& interface, const std::vector<uint8_t>& physaddr,
+-    PowerState powerState) :
++    PowerState powerState, std::optional<uint8_t> staticEid,
++    std::optional<uint8_t> bridgePoolStartEid,
++    std::optional<uint8_t> bridgePoolSize) :
+     connection(connection), interface(interface), physaddr(physaddr),
+-    powerState(powerState)
++    powerState(powerState), staticEid(staticEid),
++    bridgePoolStartEid(bridgePoolStartEid), bridgePoolSize(bridgePoolSize)
+ {}
+ 
+ void MCTPDDevice::onEndpointInterfacesRemoved(
+@@ -106,8 +111,7 @@ void MCTPDDevice::setup(
+     // MctpdDevice::finaliseEndpoint()
+     auto onSetup = [weak{weak_from_this()}, added{std::move(added)}](
+                        const boost::system::error_code& ec, uint8_t eid,
+-                       int network, const std::string& objpath,
+-                       bool allocated [[maybe_unused]]) mutable {
++                       int network, const std::string& objpath) mutable {
+         if (ec)
+         {
+             added(ec, {});
+@@ -125,8 +129,51 @@ void MCTPDDevice::setup(
+                 "INVENTORY_PATH", objpath);
+         }
+     };
++
++    if (staticEid.has_value() && bridgePoolStartEid.has_value() &&
++        bridgePoolSize.has_value())
++    {
++        const uint8_t eid = staticEid.value();
++        const uint8_t poolStart = bridgePoolStartEid.value();
++        const uint8_t poolSize = bridgePoolSize.value();
++
++        debug(
++            "Assigning bridge static for interface '{INTF}': staticEid={EID}, start={START}, size={SIZE}",
++            "INTF", interface, "EID", eid, "START", poolStart, "SIZE",
++            poolSize);
++
++        connection->async_method_call(
++            [onSetup = std::move(onSetup)](
++                const boost::system::error_code& ec, uint8_t eid,
++                uint8_t poolStart, int network, const std::string& objpath,
++                bool allocated [[maybe_unused]]) mutable {
++                if (!ec && poolStart == 0)
++                {
++                    error(
++                        "Failed to allocate bridge endpoint ID pool for '{OBJ_PATH}' (eid={EID})",
++                        "OBJ_PATH", objpath, "EID", eid);
++                    onSetup(boost::system::errc::make_error_code(
++                                boost::system::errc::
++                                    resource_unavailable_try_again),
++                            eid, network, objpath);
++                    return;
++                }
++                onSetup(ec, eid, network, objpath);
++            },
++            mctpdBusName,
++            mctpdControlPath + std::string("/interfaces/") + interface,
++            mctpdControlInterface, "AssignBridgeStatic", physaddr, eid,
++            poolStart, poolSize);
++        return;
++    }
++
+     connection->async_method_call(
+-        onSetup, mctpdBusName,
++        [onSetup = std::move(onSetup)](
++            const boost::system::error_code& ec, uint8_t eid, int network,
++            const std::string& objpath,
++            bool allocated
++            [[maybe_unused]]) mutable { onSetup(ec, eid, network, objpath); },
++        mctpdBusName,
+         mctpdControlPath + std::string("/interfaces/") + interface,
+         mctpdControlInterface, "AssignEndpoint", physaddr);
+ }
+@@ -803,6 +850,49 @@ std::shared_ptr<USBMCTPDDevice> USBMCTPDDevice::from(
+         throw std::invalid_argument("Bad Interface value");
+     }
+ 
++    auto getOptionalUint8 =
++        [&iface](const char* propertyName) -> std::optional<uint8_t> {
++        auto it = iface.find(propertyName);
++        if (it == iface.end())
++        {
++            return std::nullopt;
++        }
++
++        std::string valStr = std::visit(VariantToStringVisitor(), it->second);
++        std::string_view digits = valStr;
++
++        int base = 10;
++        if (digits.starts_with("0x") || digits.starts_with("0X"))
++        {
++            base = 16;
++            digits.remove_prefix(2);
++        }
++
++        unsigned int val{};
++        auto [ptr, ec] = std::from_chars(
++            digits.data(), digits.data() + digits.size(), val, base);
++
++        if (ec != std::errc{} || ptr != digits.data() + digits.size() ||
++            val > std::numeric_limits<uint8_t>::max())
++        {
++            throw std::invalid_argument(
++                std::format("Bad {} value", propertyName));
++        }
++        return static_cast<uint8_t>(val);
++    };
++
++    std::optional<uint8_t> staticEid = getOptionalUint8("StaticEid");
++    std::optional<uint8_t> bridgePoolStartEid =
++        getOptionalUint8("BridgePoolStartEid");
++    std::optional<uint8_t> bridgePoolSize = getOptionalUint8("BridgePoolSize");
++
++    if (staticEid.has_value() != bridgePoolStartEid.has_value() ||
++        staticEid.has_value() != bridgePoolSize.has_value())
++    {
++        throw std::invalid_argument(
++            "StaticEid, BridgePoolStartEid, and BridgePoolSize must all be set together");
++    }
++
+     std::optional<std::string_view> rootHubPath =
+         rootHubPathForPosition(rootHubPosition);
+     if (!rootHubPath)
+@@ -815,7 +905,9 @@ std::shared_ptr<USBMCTPDDevice> USBMCTPDDevice::from(
+         std::string bus = busFromRootHubPath(std::string(*rootHubPath));
+         std::string interface =
+             interfaceFromSysfs(bus, port, configuration, interfaceNum);
+-        return std::make_shared<USBMCTPDDevice>(connection, interface);
++        return std::make_shared<USBMCTPDDevice>(
++            connection, interface, staticEid, bridgePoolStartEid,
++            bridgePoolSize);
+     }
+     catch (const MCTPException& ex)
+     {
+diff --git a/src/mctp/MCTPEndpoint.hpp b/src/mctp/MCTPEndpoint.hpp
+index 4ce3a1b..499dddd 100644
+--- a/src/mctp/MCTPEndpoint.hpp
++++ b/src/mctp/MCTPEndpoint.hpp
+@@ -278,7 +278,10 @@ class MCTPDDevice :
+     MCTPDDevice(const std::shared_ptr<sdbusplus::asio::connection>& connection,
+                 const std::string& interface,
+                 const std::vector<uint8_t>& physaddr,
+-                PowerState powerState = PowerState::always);
++                PowerState powerState = PowerState::always,
++                std::optional<uint8_t> staticEid = std::nullopt,
++                std::optional<uint8_t> bridgePoolStartEid = std::nullopt,
++                std::optional<uint8_t> bridgePoolSize = std::nullopt);
+     MCTPDDevice(const MCTPDDevice& other) = delete;
+     MCTPDDevice(MCTPDDevice&& other) = delete;
+     ~MCTPDDevice() override = default;
+@@ -305,6 +308,9 @@ class MCTPDDevice :
+     PowerState powerState;
+     std::shared_ptr<MCTPDEndpoint> endpoint;
+     std::unique_ptr<sdbusplus::match> removeMatch;
++    const std::optional<uint8_t> staticEid;
++    const std::optional<uint8_t> bridgePoolStartEid;
++    const std::optional<uint8_t> bridgePoolSize;
+ 
+     /**
+      * @brief Actions to perform once endpoint setup has succeeded
+@@ -381,8 +387,13 @@ class USBMCTPDDevice : public MCTPDDevice
+     USBMCTPDDevice() = delete;
+     USBMCTPDDevice(
+         const std::shared_ptr<sdbusplus::asio::connection>& connection,
+-        const std::string& interface) :
+-        MCTPDDevice(connection, interface, std::vector<uint8_t>{})
++        const std::string& interface,
++        std::optional<uint8_t> staticEid = std::nullopt,
++        std::optional<uint8_t> bridgePoolStartEid = std::nullopt,
++        std::optional<uint8_t> bridgePoolSize = std::nullopt) :
++        MCTPDDevice(connection, interface, std::vector<uint8_t>{},
++                    PowerState::always, staticEid, bridgePoolStartEid,
++                    bridgePoolSize)
+     {}
+     ~USBMCTPDDevice() override = default;
+ 
+diff --git a/src/tests/test_MCTPEndpoint.cpp b/src/tests/test_MCTPEndpoint.cpp
+index 7f0628c..8557842 100644
+--- a/src/tests/test_MCTPEndpoint.cpp
++++ b/src/tests/test_MCTPEndpoint.cpp
+@@ -230,6 +230,72 @@ TEST(USBMCTPDDevice, fromBadIfaceTrailingInterface)
+     EXPECT_THROW(USBMCTPDDevice::from({}, iface), std::invalid_argument);
+ }
+ 
++static SensorBaseConfigMap usbBridgeDeviceConfig()
++{
++    SensorBaseConfigMap iface = usbDeviceConfig();
++    iface["StaticEid"] = "30";
++    iface["BridgePoolStartEid"] = "31";
++    iface["BridgePoolSize"] = "9";
++    return iface;
++}
++
++TEST(USBMCTPDDevice, fromIfaceBridgeStaticDecimal)
++{
++    SensorBaseConfigMap iface = usbBridgeDeviceConfig();
++    EXPECT_EQ(USBMCTPDDevice::from({}, iface), nullptr);
++}
++
++TEST(USBMCTPDDevice, fromIfaceBridgeStaticHex)
++{
++    SensorBaseConfigMap iface = usbDeviceConfig();
++    iface["StaticEid"] = "0x1e";
++    iface["BridgePoolStartEid"] = "0x1f";
++    iface["BridgePoolSize"] = "0x09";
++    EXPECT_EQ(USBMCTPDDevice::from({}, iface), nullptr);
++}
++
++TEST(USBMCTPDDevice, fromBadIfaceMissingStaticEid)
++{
++    SensorBaseConfigMap iface = usbBridgeDeviceConfig();
++    iface.erase("StaticEid");
++    EXPECT_THROW(USBMCTPDDevice::from({}, iface), std::invalid_argument);
++}
++
++TEST(USBMCTPDDevice, fromBadIfaceMissingBridgePoolStartEid)
++{
++    SensorBaseConfigMap iface = usbBridgeDeviceConfig();
++    iface.erase("BridgePoolStartEid");
++    EXPECT_THROW(USBMCTPDDevice::from({}, iface), std::invalid_argument);
++}
++
++TEST(USBMCTPDDevice, fromBadIfaceMissingBridgePoolSize)
++{
++    SensorBaseConfigMap iface = usbBridgeDeviceConfig();
++    iface.erase("BridgePoolSize");
++    EXPECT_THROW(USBMCTPDDevice::from({}, iface), std::invalid_argument);
++}
++
++TEST(USBMCTPDDevice, fromBadIfaceBadStaticEid)
++{
++    SensorBaseConfigMap iface = usbBridgeDeviceConfig();
++    iface["StaticEid"] = "not a number";
++    EXPECT_THROW(USBMCTPDDevice::from({}, iface), std::invalid_argument);
++}
++
++TEST(USBMCTPDDevice, fromBadIfaceTrailingStaticEid)
++{
++    SensorBaseConfigMap iface = usbBridgeDeviceConfig();
++    iface["StaticEid"] = "30abc";
++    EXPECT_THROW(USBMCTPDDevice::from({}, iface), std::invalid_argument);
++}
++
++TEST(USBMCTPDDevice, fromBadIfaceOverflowStaticEid)
++{
++    SensorBaseConfigMap iface = usbBridgeDeviceConfig();
++    iface["StaticEid"] = "256";
++    EXPECT_THROW(USBMCTPDDevice::from({}, iface), std::invalid_argument);
++}
++
+ TEST(I2CMCTPDDevice, fromBadIfaceTrailingAddress)
+ {
+     SensorBaseConfigMap iface{
+-- 
+2.43.0
+

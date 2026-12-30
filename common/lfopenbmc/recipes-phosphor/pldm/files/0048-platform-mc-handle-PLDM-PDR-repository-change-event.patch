@@ -1,0 +1,1067 @@
+From 37d73a55f43ca15538e9c5c3850db4484a29a6ae Mon Sep 17 00:00:00 2001
+From: Peter Yin <peter.yin@quantatw.com>
+Date: Mon, 28 Dec 2026 09:23:23 +0800
+Subject: [PATCH] platform-mc: handle PLDM_PDR_REPOSITORY_CHG_EVENT
+
+Handle DSP0248 PLDM_PDR_REPOSITORY_CHG_EVENT (0x04) in platform-mc
+EventManager so dynamically added numeric sensors (e.g. DRAM temperature
+sensors published after host memory init) are discovered without
+restarting pldmd.
+
+- Register PLDM_PDR_REPOSITORY_CHG_EVENT for both pushed
+  PlatformEventMessage (pldmd.cpp /
+  Manager::handlePdrRepositoryChgEvent) and polled
+  PollForPlatformEventMessage events (EventManager).
+- Decode REFRESH_ENTIRE_REPOSITORY and FORMAT_IS_PDR_HANDLES
+  (PLDM_RECORDS_ADDED), serialize per-TID processing via
+  exec::async_scope, and fetch new PDRs via
+  PlatformManager::fetchPdrByHandle / fetchAllPdrs.
+- Add Terminus::addNewPdrs() to parse sensor auxiliary names first and
+  create missing numeric/compact numeric sensors idempotently by
+  sensorId.
+- Add unit tests for event decoding and idempotent incremental PDR
+  apply.
+
+Tested:
+- Built pldm and verified on Baliisland (VR C2) hardware across BMC
+  reboot, host warm reboot, Vera L1 reset, DC cycle, and AC cycle: all
+  16 dynamically added CPU_0/1_DramTemp_0..7 sensors appear on D-Bus
+  via PLDM_PDR_REPOSITORY_CHG_EVENT without restarting pldmd.
+
+Change-Id: I42654f1583899d2c5dceca07177e0cd960229d1f
+Signed-off-by: Peter Yin <peter.yin@quantatw.com>
+---
+ platform-mc/event_manager.cpp           | 228 ++++++++++++++++++++++++
+ platform-mc/event_manager.hpp           |  60 ++++++-
+ platform-mc/manager.hpp                 |  29 ++-
+ platform-mc/platform_manager.cpp        | 139 +++++++++++++++
+ platform-mc/platform_manager.hpp        |  25 +++
+ platform-mc/terminus.cpp                | 156 ++++++++++++++++
+ platform-mc/terminus.hpp                |  10 ++
+ platform-mc/test/event_manager_test.cpp | 181 +++++++++++++++++++
+ platform-mc/test/mock_event_manager.hpp |   5 +-
+ pldmd/pldmd.cpp                         |   7 +
+ 10 files changed, 835 insertions(+), 5 deletions(-)
+
+diff --git a/platform-mc/event_manager.cpp b/platform-mc/event_manager.cpp
+index ded2350..e5758da 100644
+--- a/platform-mc/event_manager.cpp
++++ b/platform-mc/event_manager.cpp
+@@ -1,7 +1,9 @@
+ #include "event_manager.hpp"
+ 
++#include "platform_manager.hpp"
+ #include "terminus_manager.hpp"
+ 
++#include <endian.h>
+ #include <libpldm/edac.h>
+ #include <libpldm/platform.h>
+ 
+@@ -13,6 +15,7 @@
+ #include <xyz/openbmc_project/Logging/Entry/server.hpp>
+ 
+ #include <cerrno>
++#include <cstring>
+ #include <memory>
+ 
+ PHOSPHOR_LOG2_USING;
+@@ -107,6 +110,12 @@ int EventManager::handlePlatformEvent(
+         return PLDM_SUCCESS;
+     }
+ 
++    /* EventClass pldmPDRRepositoryChgEvent `Table 24` DSP0248 */
++    if (eventClass == PLDM_PDR_REPOSITORY_CHG_EVENT)
++    {
++        return processPdrRepositoryChgEvent(tid, eventData, eventDataSize);
++    }
++
+     lg2::info("Unsupported class type {CLASSTYPE}", "CLASSTYPE", eventClass);
+ 
+     return PLDM_ERROR;
+@@ -697,5 +706,224 @@ int EventManager::submitCperForProcessing(const std::string& fileName,
+     return PLDM_SUCCESS;
+ }
+ 
++int EventManager::processPdrRepositoryChgEvent(
++    pldm_tid_t tid, const uint8_t* eventData, size_t eventDataSize)
++{
++    uint8_t eventDataFormat = 0;
++    uint8_t numberOfChangeRecords = 0;
++    size_t dataOffset = 0;
++    auto rc = decode_pldm_pdr_repository_chg_event_data(
++        eventData, eventDataSize, &eventDataFormat, &numberOfChangeRecords,
++        &dataOffset);
++    if (rc != PLDM_SUCCESS)
++    {
++        lg2::error(
++            "PDRRepositoryChgEvent: decode failed for TID {TID}, error {RC}",
++            "TID", tid, "RC", rc);
++        return rc;
++    }
++
++    PendingPdrChg pending{};
++    if (eventDataFormat == REFRESH_ENTIRE_REPOSITORY)
++    {
++        pending.refreshAll = true;
++    }
++    else if (eventDataFormat == FORMAT_IS_PDR_HANDLES)
++    {
++        const uint8_t* recData = eventData + dataOffset;
++        size_t recSize = eventDataSize - dataOffset;
++        for (uint8_t recIdx = 0; recIdx < numberOfChangeRecords && recSize > 0;
++             ++recIdx)
++        {
++            uint8_t op = 0;
++            uint8_t numEntries = 0;
++            size_t recOffset = 0;
++            rc = decode_pldm_pdr_repository_change_record_data(
++                recData, recSize, &op, &numEntries, &recOffset);
++            if (rc != PLDM_SUCCESS)
++            {
++                lg2::error(
++                    "PDRRepositoryChgEvent: change record decode failed for TID {TID}, error {RC}",
++                    "TID", tid, "RC", rc);
++                return rc;
++            }
++
++            size_t entriesBytes =
++                static_cast<size_t>(numEntries) * sizeof(uint32_t);
++            if (recOffset > recSize || entriesBytes > recSize - recOffset)
++            {
++                lg2::error(
++                    "PDRRepositoryChgEvent: truncated change record for TID {TID}",
++                    "TID", tid);
++                return PLDM_ERROR_INVALID_LENGTH;
++            }
++
++            if (op == PLDM_RECORDS_ADDED)
++            {
++                const uint8_t* handleBytes = recData + recOffset;
++                for (uint8_t i = 0; i < numEntries; ++i)
++                {
++                    uint32_t rawHandle = 0;
++                    std::memcpy(&rawHandle, handleBytes + i * sizeof(uint32_t),
++                                sizeof(uint32_t));
++                    pending.addedHandles.push_back(le32toh(rawHandle));
++                }
++            }
++
++            size_t advance = recOffset + entriesBytes;
++            if (advance == 0)
++            {
++                break;
++            }
++            recData += advance;
++            recSize -= advance;
++        }
++    }
++    else
++    {
++        lg2::info(
++            "PDRRepositoryChgEvent: unsupported eventDataFormat {FMT} for TID {TID}",
++            "FMT", eventDataFormat, "TID", tid);
++        return PLDM_ERROR_INVALID_DATA;
++    }
++
++    if (!pending.refreshAll && pending.addedHandles.empty())
++    {
++        return PLDM_SUCCESS;
++    }
++
++    if (!platformManager)
++    {
++        lg2::warning(
++            "PDRRepositoryChgEvent: platformManager unavailable for TID {TID}",
++            "TID", tid);
++        return PLDM_SUCCESS;
++    }
++
++    lg2::info(
++        "PDRRepositoryChgEvent for TID {TID}: refreshAll={REFRESH}, addedHandles={COUNT}",
++        "TID", tid, "REFRESH", pending.refreshAll, "COUNT",
++        pending.addedHandles.size());
++
++    pendingPdrChgs[tid].push_back(std::move(pending));
++
++    auto [it, inserted] = pdrChgTaskHandles.try_emplace(tid);
++    if (!inserted && it->second && !it->second->rcOpt.has_value())
++    {
++        return PLDM_SUCCESS;
++    }
++
++    auto handle = std::make_shared<PdrChgHandle>();
++    it->second = handle;
++    handle->scope.spawn(
++        [](EventManager& self, pldm_tid_t tid,
++           std::shared_ptr<PdrChgHandle> handle) -> exec::task<void> {
++            int taskRc = PLDM_SUCCESS;
++            try
++            {
++                auto res = co_await stdexec::stopped_as_optional(
++                    self.processPdrRepositoryChgEventTask(tid));
++                taskRc = res.value_or(PLDM_SUCCESS);
++            }
++            catch (const std::exception& e)
++            {
++                lg2::error(
++                    "PDRRepositoryChgEvent task failed for TID {TID}: {ERROR}",
++                    "TID", tid, "ERROR", e);
++                taskRc = PLDM_ERROR;
++            }
++            handle->rcOpt = taskRc;
++        }(*this, tid, handle),
++        exec::default_task_context<void>(stdexec::inline_scheduler{}));
++
++    return PLDM_SUCCESS;
++}
++
++exec::task<int> EventManager::processPdrRepositoryChgEventTask(pldm_tid_t tid)
++{
++    while (true)
++    {
++        auto qIt = pendingPdrChgs.find(tid);
++        if (qIt == pendingPdrChgs.end() || qIt->second.empty())
++        {
++            if (qIt != pendingPdrChgs.end())
++            {
++                pendingPdrChgs.erase(qIt);
++            }
++            co_return PLDM_SUCCESS;
++        }
++
++        auto pending = std::move(qIt->second.front());
++        qIt->second.pop_front();
++
++        auto terminusIt = termini.find(tid);
++        if (terminusIt == termini.end() || !terminusIt->second)
++        {
++            pendingPdrChgs.erase(tid);
++            co_return PLDM_SUCCESS;
++        }
++        auto terminus = terminusIt->second;
++        bool fullInit = !terminus->initialized;
++
++        std::vector<std::vector<uint8_t>> fetchedPdrs;
++        if (fullInit || pending.refreshAll)
++        {
++            auto rc =
++                co_await platformManager->fetchAllPdrs(terminus, fetchedPdrs);
++            if (rc != PLDM_SUCCESS)
++            {
++                lg2::error(
++                    "PDRRepositoryChgEvent: fetchAllPdrs failed for TID {TID}, error {RC}",
++                    "TID", tid, "RC", rc);
++                continue;
++            }
++        }
++        else
++        {
++            for (uint32_t handle : pending.addedHandles)
++            {
++                std::vector<uint8_t> pdrData;
++                auto rc = co_await platformManager->fetchPdrByHandle(
++                    tid, handle, pdrData);
++                if (rc != PLDM_SUCCESS)
++                {
++                    lg2::error(
++                        "PDRRepositoryChgEvent: fetchPdrByHandle failed for TID {TID} handle {HANDLE}, error {RC}",
++                        "TID", tid, "HANDLE", handle, "RC", rc);
++                    continue;
++                }
++                fetchedPdrs.emplace_back(std::move(pdrData));
++            }
++        }
++
++        auto currentIt = termini.find(tid);
++        if (currentIt == termini.end() || currentIt->second != terminus)
++        {
++            pendingPdrChgs.erase(tid);
++            co_return PLDM_SUCCESS;
++        }
++
++        if (!fetchedPdrs.empty())
++        {
++            if (fullInit && !terminus->initialized)
++            {
++                terminus->pdrs = std::move(fetchedPdrs);
++                terminus->parseTerminusPDRs();
++                terminus->initialized = true;
++                lg2::info(
++                    "PDRRepositoryChgEvent for TID {TID}: initialized terminus with {FETCHED} PDR(s)",
++                    "TID", tid, "FETCHED", terminus->pdrs.size());
++            }
++            else
++            {
++                size_t added = terminus->addNewPdrs(fetchedPdrs);
++                lg2::info(
++                    "PDRRepositoryChgEvent for TID {TID}: added {ADDED} sensor(s) from {FETCHED} PDR(s)",
++                    "TID", tid, "ADDED", added, "FETCHED", fetchedPdrs.size());
++            }
++        }
++    }
++}
++
+ } // namespace platform_mc
+ } // namespace pldm
+diff --git a/platform-mc/event_manager.hpp b/platform-mc/event_manager.hpp
+index d141fe0..a3347d1 100644
+--- a/platform-mc/event_manager.hpp
++++ b/platform-mc/event_manager.hpp
+@@ -6,11 +6,18 @@
+ #include <libpldm/platform.h>
+ #include <libpldm/pldm.h>
+ 
++#include <deque>
++#include <memory>
++#include <optional>
++#include <vector>
++
+ namespace pldm
+ {
+ namespace platform_mc
+ {
+ 
++class PlatformManager;
++
+ using EventType = uint8_t;
+ using HandlerFunc =
+     std::function<int(pldm_tid_t tid, uint16_t eventId,
+@@ -44,8 +51,10 @@ class EventManager
+     virtual ~EventManager() = default;
+ 
+     explicit EventManager(TerminusManager& terminusManager,
+-                          TerminiMapper& termini) :
+-        terminusManager(terminusManager), termini(termini)
++                          TerminiMapper& termini,
++                          PlatformManager* platformManager = nullptr) :
++        terminusManager(terminusManager), termini(termini),
++        platformManager(platformManager)
+     {
+         // Default response handler for PollForPlatFormEventMessage
+         registerPolledEventHandler(
+@@ -63,6 +72,14 @@ class EventManager
+                 return this->handlePlatformEvent(tid, eventId, PLDM_CPER_EVENT,
+                                                  eventData, eventDataSize);
+             }});
++        registerPolledEventHandler(
++            PLDM_PDR_REPOSITORY_CHG_EVENT,
++            {[this](pldm_tid_t tid, uint16_t eventId, const uint8_t* eventData,
++                    size_t eventDataSize) {
++                return this->handlePlatformEvent(tid, eventId,
++                                                 PLDM_PDR_REPOSITORY_CHG_EVENT,
++                                                 eventData, eventDataSize);
++            }});
+     };
+ 
+     /** @brief Handle platform event
+@@ -242,17 +259,56 @@ class EventManager
+     int submitCperForProcessing(const std::string& fileName, pldm_tid_t tid,
+                                 uint8_t formatType);
+ 
++    /** @brief Decode and schedule processing of PLDM_PDR_REPOSITORY_CHG_EVENT
++     *
++     *  @param[in] tid - Terminus ID
++     *  @param[in] eventData - Event data payload
++     *  @param[in] eventDataSize - Event data size
++     *  @return PLDM completion code
++     */
++    int processPdrRepositoryChgEvent(pldm_tid_t tid, const uint8_t* eventData,
++                                     size_t eventDataSize);
++
++    /** @brief Coroutine to drain queued PDR repository change events for a TID
++     *
++     *  @param[in] tid - Terminus ID
++     *  @return coroutine return_value - PLDM completion code
++     */
++    exec::task<int> processPdrRepositoryChgEventTask(pldm_tid_t tid);
++
++    struct PendingPdrChg
++    {
++        bool refreshAll = false;
++        std::vector<uint32_t> addedHandles;
++    };
++
++    struct PdrChgHandle
++    {
++        exec::async_scope scope;
++        std::optional<int> rcOpt;
++    };
++
+     /** @brief Reference of terminusManager */
+     TerminusManager& terminusManager;
+ 
+     /** @brief List of discovered termini */
+     TerminiMapper& termini;
+ 
++    /** @brief Optional pointer to platformManager for incremental PDR fetch */
++    PlatformManager* platformManager = nullptr;
++
+     /** @brief Available state for pldm request of terminus */
+     std::unordered_map<pldm_tid_t, Availability> availableState;
+ 
+     /** @brief map of PLDM event type of polled event to EventHandlers */
+     pldm::platform_mc::EventMap eventHandlers;
++
++    /** @brief Per-TID queued PDR repository change events */
++    std::unordered_map<pldm_tid_t, std::deque<PendingPdrChg>> pendingPdrChgs;
++
++    /** @brief Per-TID in-flight PDR repository change coroutine handle */
++    std::unordered_map<pldm_tid_t, std::shared_ptr<PdrChgHandle>>
++        pdrChgTaskHandles;
+ };
+ } // namespace platform_mc
+ } // namespace pldm
+diff --git a/platform-mc/manager.hpp b/platform-mc/manager.hpp
+index 056d7bc..f830b06 100644
+--- a/platform-mc/manager.hpp
++++ b/platform-mc/manager.hpp
+@@ -40,7 +40,7 @@ class Manager : public pldm::MctpDiscoveryHandlerIntf
+                         pldm::BmcMctpEid),
+         platformManager(terminusManager, termini, this),
+         sensorManager(event, terminusManager, termini, this),
+-        eventManager(terminusManager, termini)
++        eventManager(terminusManager, termini, &platformManager)
+     {}
+ 
+     /** @brief Helper function to do the actions before discovering terminus
+@@ -198,6 +198,33 @@ class Manager : public pldm::MctpDiscoveryHandlerIntf
+         return PLDM_SUCCESS;
+     }
+ 
++    /** @brief PDR Repository Change event handler function
++     *
++     *  @param[in] request - Event message
++     *  @param[in] payloadLength - Event message payload size
++     *  @param[in] tid - Terminus ID
++     *  @param[in] eventDataOffset - Event data offset
++     *
++     *  @return PLDM error code: PLDM_SUCCESS when there is no error in handling
++     *          the event
++     */
++    int handlePdrRepositoryChgEvent(
++        const pldm_msg* request, size_t payloadLength,
++        uint8_t /* formatVersion */, uint8_t tid, size_t eventDataOffset)
++    {
++        if (eventDataOffset > payloadLength)
++        {
++            return PLDM_ERROR_INVALID_LENGTH;
++        }
++        auto eventData = reinterpret_cast<const uint8_t*>(request->payload) +
++                         eventDataOffset;
++        auto eventDataSize = payloadLength - eventDataOffset;
++        eventManager.handlePlatformEvent(tid, PLDM_PLATFORM_EVENT_ID_NULL,
++                                         PLDM_PDR_REPOSITORY_CHG_EVENT,
++                                         eventData, eventDataSize);
++        return PLDM_SUCCESS;
++    }
++
+     /** @brief The function to trigger the event polling
+      *
+      *  @param[in] tid - Terminus ID
+diff --git a/platform-mc/platform_manager.cpp b/platform-mc/platform_manager.cpp
+index c5ef1c3..7bc52ad 100644
+--- a/platform-mc/platform_manager.cpp
++++ b/platform-mc/platform_manager.cpp
+@@ -284,6 +284,145 @@ exec::task<int> PlatformManager::configEventReceiver(pldm_tid_t tid)
+     co_return PLDM_SUCCESS;
+ }
+ 
++exec::task<int> PlatformManager::fetchPdrByHandle(
++    pldm_tid_t tid, uint32_t recordHndl, std::vector<uint8_t>& pdrData,
++    uint32_t* nextRecordHndlOut, uint32_t maxRecordSize)
++{
++    uint32_t nextRecordHndl = 0;
++    uint32_t nextDataTransferHndl = 0;
++    uint8_t transferFlag = 0;
++    uint16_t responseCnt = 0;
++    constexpr uint16_t recvBufSize = PLDM_PLATFORM_GETPDR_MAX_RECORD_BYTES;
++    std::vector<uint8_t> recvBuf(recvBufSize);
++    uint8_t transferCrc = 0;
++
++    auto rc = co_await getPDR(
++        tid, recordHndl, 0, PLDM_GET_FIRSTPART, recvBufSize, 0, nextRecordHndl,
++        nextDataTransferHndl, transferFlag, responseCnt, recvBuf, transferCrc);
++    if (rc)
++    {
++        lg2::error(
++            "Failed to get PDR for terminus {TID}, error: {RC}, first part of record handle {RECORD}",
++            "TID", tid, "RC", rc, "RECORD", recordHndl);
++        co_return rc;
++    }
++
++    if (responseCnt == 0)
++    {
++        co_return PLDM_ERROR_INVALID_DATA;
++    }
++
++    if (transferFlag == PLDM_PLATFORM_TRANSFER_START_AND_END)
++    {
++        pdrData.assign(recvBuf.begin(), recvBuf.begin() + responseCnt);
++        if (nextRecordHndlOut)
++        {
++            *nextRecordHndlOut = nextRecordHndl;
++        }
++        co_return PLDM_SUCCESS;
++    }
++
++    if (responseCnt < sizeof(pldm_pdr_hdr))
++    {
++        co_return PLDM_ERROR_INVALID_DATA;
++    }
++
++    uint32_t receivedRecordSize = responseCnt;
++    auto pdrHdr = std::start_lifetime_as<pldm_pdr_hdr>(recvBuf.data());
++    uint16_t recordChgNum = le16toh(pdrHdr->record_change_num);
++    std::vector<uint8_t> receivedPdr(recvBuf.begin(),
++                                     recvBuf.begin() + responseCnt);
++    do
++    {
++        rc = co_await getPDR(tid, recordHndl, nextDataTransferHndl,
++                             PLDM_GET_NEXTPART, recvBufSize, recordChgNum,
++                             nextRecordHndl, nextDataTransferHndl, transferFlag,
++                             responseCnt, recvBuf, transferCrc);
++        if (rc)
++        {
++            lg2::error(
++                "Failed to get PDR for terminus {TID}, error: {RC}, next part of record handle {RECORD}",
++                "TID", tid, "RC", rc, "RECORD", recordHndl);
++            co_return rc;
++        }
++
++        receivedPdr.insert(receivedPdr.end(), recvBuf.begin(),
++                           recvBuf.begin() + responseCnt);
++        receivedRecordSize += responseCnt;
++
++        if (transferFlag == PLDM_PLATFORM_TRANSFER_END)
++        {
++            pdrData = std::move(receivedPdr);
++            if (nextRecordHndlOut)
++            {
++                *nextRecordHndlOut = nextRecordHndl;
++            }
++            co_return PLDM_SUCCESS;
++        }
++    } while (nextDataTransferHndl != 0 && receivedRecordSize < maxRecordSize);
++
++    co_return PLDM_ERROR;
++}
++
++exec::task<int> PlatformManager::fetchAllPdrs(
++    std::shared_ptr<Terminus> terminus,
++    std::vector<std::vector<uint8_t>>& fetchedPdrs)
++{
++    pldm_tid_t tid = terminus->getTid();
++
++    uint8_t repositoryState = PLDM_AVAILABLE;
++    uint32_t recordCount = std::numeric_limits<uint32_t>::max();
++    uint32_t repositorySize = 0;
++    uint32_t largestRecordSize = std::numeric_limits<uint32_t>::max();
++    if (terminus->doesSupportCommand(PLDM_PLATFORM,
++                                     PLDM_GET_PDR_REPOSITORY_INFO))
++    {
++        auto rc =
++            co_await getPDRRepositoryInfo(tid, repositoryState, recordCount,
++                                          repositorySize, largestRecordSize);
++        if (rc)
++        {
++            lg2::error(
++                "Failed to get PDR Repository Info for terminus with TID: {TID}, error: {ERROR}",
++                "TID", tid, "ERROR", rc);
++        }
++        else
++        {
++            recordCount =
++                std::min(recordCount + 1, std::numeric_limits<uint32_t>::max());
++            largestRecordSize = std::min(largestRecordSize + 1,
++                                         std::numeric_limits<uint32_t>::max());
++        }
++    }
++
++    if (repositoryState != PLDM_AVAILABLE)
++    {
++        co_return PLDM_ERROR_NOT_READY;
++    }
++
++    fetchedPdrs.clear();
++    uint32_t recordHndl = 0;
++    uint32_t nextRecordHndl = 0;
++    uint32_t receivedRecordCount = 0;
++
++    do
++    {
++        std::vector<uint8_t> pdrData;
++        auto rc = co_await fetchPdrByHandle(tid, recordHndl, pdrData,
++                                            &nextRecordHndl, largestRecordSize);
++        if (rc)
++        {
++            fetchedPdrs.clear();
++            co_return rc;
++        }
++        fetchedPdrs.emplace_back(std::move(pdrData));
++        recordHndl = nextRecordHndl;
++        receivedRecordCount++;
++    } while (nextRecordHndl != 0 && receivedRecordCount < recordCount);
++
++    co_return PLDM_SUCCESS;
++}
++
+ exec::task<int> PlatformManager::getPDRs(std::shared_ptr<Terminus> terminus)
+ {
+     pldm_tid_t tid = terminus->getTid();
+diff --git a/platform-mc/platform_manager.hpp b/platform-mc/platform_manager.hpp
+index aca7aa0..ecc2f89 100644
+--- a/platform-mc/platform_manager.hpp
++++ b/platform-mc/platform_manager.hpp
+@@ -7,6 +7,7 @@
+ #include <libpldm/platform.h>
+ #include <libpldm/pldm.h>
+ 
++#include <limits>
+ #include <vector>
+ 
+ namespace pldm
+@@ -48,6 +49,30 @@ class PlatformManager
+      */
+     exec::task<int> configEventReceiver(pldm_tid_t tid);
+ 
++    /** @brief Fetch a single PDR record by handle (handling multipart transfer)
++     *
++     *  @param[in] tid - Destination TID
++     *  @param[in] recordHndl - PDR record handle to fetch
++     *  @param[out] pdrData - Returned raw PDR bytes
++     *  @param[out] nextRecordHndlOut - Optional next record handle
++     *  @param[in] maxRecordSize - Maximum expected record size
++     *  @return coroutine return_value - PLDM completion code
++     */
++    exec::task<int> fetchPdrByHandle(
++        pldm_tid_t tid, uint32_t recordHndl, std::vector<uint8_t>& pdrData,
++        uint32_t* nextRecordHndlOut = nullptr,
++        uint32_t maxRecordSize = std::numeric_limits<uint32_t>::max());
++
++    /** @brief Fetch all PDRs from terminus into a caller-supplied vector
++     *
++     *  @param[in] terminus - The target terminus
++     *  @param[out] fetchedPdrs - Returned list of raw PDRs
++     *  @return coroutine return_value - PLDM completion code
++     */
++    exec::task<int> fetchAllPdrs(
++        std::shared_ptr<Terminus> terminus,
++        std::vector<std::vector<uint8_t>>& fetchedPdrs);
++
+   private:
+     /** @brief Fetch all PDRs from terminus.
+      *
+diff --git a/platform-mc/terminus.cpp b/platform-mc/terminus.cpp
+index ff0977e..5a28686 100644
+--- a/platform-mc/terminus.cpp
++++ b/platform-mc/terminus.cpp
+@@ -620,6 +620,162 @@ void Terminus::addCompactNumericSensor(
+     addNextSensorFromPDRs();
+ }
+ 
++size_t Terminus::addNewPdrs(const std::vector<std::vector<uint8_t>>& newPdrs)
++{
++    if (terminusName.empty())
++    {
++        lg2::error(
++            "Terminus ID {TID}: DOES NOT have name. Skip adding new PDRs.",
++            "TID", tid);
++        return 0;
++    }
++
++    auto hasSensor = [this](SensorID sensorId) {
++        return std::any_of(
++            numericSensors.begin(), numericSensors.end(),
++            [sensorId](const auto& s) { return s && s->sensorId == sensorId; });
++    };
++
++    // Pass 1: parse auxiliary names PDRs first so newly created sensors can
++    // resolve their auxiliary names immediately.
++    for (const auto& pdr : newPdrs)
++    {
++        if (pdr.size() < sizeof(pldm_pdr_hdr))
++        {
++            continue;
++        }
++        auto pdrHdr = std::start_lifetime_as<pldm_pdr_hdr>(pdr.data());
++        if (pdrHdr->type == PLDM_SENSOR_AUXILIARY_NAMES_PDR)
++        {
++            auto sensorAuxNames = parseSensorAuxiliaryNamesPDR(pdr);
++            if (!sensorAuxNames)
++            {
++                lg2::error(
++                    "Failed to parse PDR with type {TYPE} handle {HANDLE}",
++                    "TYPE", pdrHdr->type, "HANDLE",
++                    static_cast<uint32_t>(pdrHdr->record_handle));
++                continue;
++            }
++            auto auxSensorId = std::get<0>(*sensorAuxNames);
++            auto it = std::find_if(
++                sensorAuxiliaryNamesTbl.begin(), sensorAuxiliaryNamesTbl.end(),
++                [auxSensorId](const auto& entry) {
++                    return entry && std::get<0>(*entry) == auxSensorId;
++                });
++            if (it != sensorAuxiliaryNamesTbl.end())
++            {
++                *it = std::move(sensorAuxNames);
++            }
++            else
++            {
++                sensorAuxiliaryNamesTbl.emplace_back(std::move(sensorAuxNames));
++                pdrs.emplace_back(pdr);
++            }
++        }
++    }
++
++    // Pass 2: create any numeric or compact numeric sensors that do not yet
++    // exist on this terminus.
++    size_t added = 0;
++    for (const auto& pdr : newPdrs)
++    {
++        if (pdr.size() < sizeof(pldm_pdr_hdr))
++        {
++            continue;
++        }
++        auto pdrHdr = std::start_lifetime_as<pldm_pdr_hdr>(pdr.data());
++        if (pdrHdr->type == PLDM_NUMERIC_SENSOR_PDR)
++        {
++            auto parsedPdr = parseNumericSensorPDR(pdr);
++            if (!parsedPdr)
++            {
++                lg2::error(
++                    "Failed to parse PDR with type {TYPE} handle {HANDLE}",
++                    "TYPE", pdrHdr->type, "HANDLE",
++                    static_cast<uint32_t>(pdrHdr->record_handle));
++                continue;
++            }
++            SensorID sensorId = parsedPdr->sensor_id;
++            if (hasSensor(sensorId))
++            {
++                continue;
++            }
++            auto sensorNames = getSensorNames(sensorId);
++            if (sensorNames.empty())
++            {
++                lg2::error(
++                    "Terminus ID {TID}: Failed to get name for Numeric Sensor {SID}",
++                    "TID", tid, "SID", sensorId);
++                continue;
++            }
++            std::string sensorName = sensorNames.front();
++            try
++            {
++                auto sensor = std::make_shared<NumericSensor>(
++                    tid, true, parsedPdr, sensorName, inventoryPath);
++                lg2::info("Created NumericSensor {NAME}", "NAME", sensorName);
++                numericSensors.emplace_back(std::move(sensor));
++                numericSensorPdrs.emplace_back(std::move(parsedPdr));
++                pdrs.emplace_back(pdr);
++                added++;
++            }
++            catch (const sdbusplus::exception_t& e)
++            {
++                lg2::error(
++                    "Failed to create NumericSensor. error - {ERROR} sensorname - {NAME}",
++                    "ERROR", e, "NAME", sensorName);
++            }
++        }
++        else if (pdrHdr->type == PLDM_COMPACT_NUMERIC_SENSOR_PDR)
++        {
++            auto parsedPdr = parseCompactNumericSensorPDR(pdr);
++            auto sensorAuxNames = parseCompactNumericSensorNames(pdr);
++            if (!parsedPdr || !sensorAuxNames)
++            {
++                lg2::error(
++                    "Failed to parse PDR with type {TYPE} handle {HANDLE}",
++                    "TYPE", pdrHdr->type, "HANDLE",
++                    static_cast<uint32_t>(pdrHdr->record_handle));
++                continue;
++            }
++            SensorID sensorId = parsedPdr->sensor_id;
++            if (hasSensor(sensorId))
++            {
++                continue;
++            }
++            sensorAuxiliaryNamesTbl.emplace_back(std::move(sensorAuxNames));
++            auto sensorNames = getSensorNames(sensorId);
++            if (sensorNames.empty())
++            {
++                lg2::error(
++                    "Terminus ID {TID}: Failed to get name for Compact Numeric Sensor {SID}",
++                    "TID", tid, "SID", sensorId);
++                continue;
++            }
++            std::string sensorName = sensorNames.front();
++            try
++            {
++                auto sensor = std::make_shared<NumericSensor>(
++                    tid, true, parsedPdr, sensorName, inventoryPath);
++                lg2::info("Created Compact NumericSensor {NAME}", "NAME",
++                          sensorName);
++                numericSensors.emplace_back(std::move(sensor));
++                compactNumericSensorPdrs.emplace_back(std::move(parsedPdr));
++                pdrs.emplace_back(pdr);
++                added++;
++            }
++            catch (const sdbusplus::exception_t& e)
++            {
++                lg2::error(
++                    "Failed to create Compact NumericSensor. error - {ERROR} sensorname - {NAME}",
++                    "ERROR", e, "NAME", sensorName);
++            }
++        }
++    }
++
++    return added;
++}
++
+ std::shared_ptr<NumericSensor> Terminus::getSensorObject(SensorID id)
+ {
+     if (terminusName.empty())
+diff --git a/platform-mc/terminus.hpp b/platform-mc/terminus.hpp
+index 6342814..e9dbc48 100644
+--- a/platform-mc/terminus.hpp
++++ b/platform-mc/terminus.hpp
+@@ -97,6 +97,16 @@ class Terminus
+      */
+     void parseTerminusPDRs();
+ 
++    /** @brief Incrementally parse and apply newly fetched PDRs (e.g. from a
++     *         PLDM_PDR_REPOSITORY_CHG_EVENT). Parses sensor auxiliary names
++     *         first, then creates any numeric or compact numeric sensors whose
++     *         sensor ID is not yet present in numericSensors.
++     *
++     *  @param[in] newPdrs - Raw PDR records fetched from the terminus
++     *  @return Number of newly created sensor objects
++     */
++    size_t addNewPdrs(const std::vector<std::vector<uint8_t>>& newPdrs);
++
+     /** @brief The getter to return terminus's TID */
+     pldm_tid_t getTid() const
+     {
+diff --git a/platform-mc/test/event_manager_test.cpp b/platform-mc/test/event_manager_test.cpp
+index 08a65fc..91f669e 100644
+--- a/platform-mc/test/event_manager_test.cpp
++++ b/platform-mc/test/event_manager_test.cpp
+@@ -822,3 +822,184 @@ TEST(EventManagerNumericEventTest, HandleLowerCriticalToUpperCritical)
+     ASSERT_EQ(callCount, 5);
+     ASSERT_EQ(rc, PLDM_SUCCESS);
+ }
++
++TEST_F(EventManagerTest, handlePdrRepositoryChgEventDecodeTest)
++{
++    pldm_tid_t tid = 1;
++    termini[tid] = std::make_shared<pldm::platform_mc::Terminus>(
++        tid, 1 << PLDM_BASE | 1 << PLDM_PLATFORM, event);
++    termini[tid]->setTerminusName("TestTerminus");
++    termini[tid]->initialized = true;
++
++    // 1. REFRESH_ENTIRE_REPOSITORY
++    std::vector<uint8_t> refreshAll{REFRESH_ENTIRE_REPOSITORY, 0x00};
++    EXPECT_EQ(
++        eventManager.handlePlatformEvent(tid, 0, PLDM_PDR_REPOSITORY_CHG_EVENT,
++                                         refreshAll.data(), refreshAll.size()),
++        PLDM_SUCCESS);
++
++    // 2. FORMAT_IS_PDR_HANDLES with 1 PLDM_RECORDS_ADDED record (handle 0x10)
++    std::vector<uint8_t> addedRecord{
++        FORMAT_IS_PDR_HANDLES,
++        0x01,
++        PLDM_RECORDS_ADDED,
++        0x01,
++        0x10,
++        0x00,
++        0x00,
++        0x00};
++    EXPECT_EQ(eventManager.handlePlatformEvent(
++                  tid, 0, PLDM_PDR_REPOSITORY_CHG_EVENT, addedRecord.data(),
++                  addedRecord.size()),
++              PLDM_SUCCESS);
++
++    // 3. Unsupported FORMAT_IS_PDR_TYPES
++    std::vector<uint8_t> typeFormat{FORMAT_IS_PDR_TYPES, 0x00};
++    EXPECT_EQ(
++        eventManager.handlePlatformEvent(tid, 0, PLDM_PDR_REPOSITORY_CHG_EVENT,
++                                         typeFormat.data(), typeFormat.size()),
++        PLDM_ERROR_INVALID_DATA);
++
++    // 4. Truncated payload
++    std::vector<uint8_t> tooShort{FORMAT_IS_PDR_HANDLES};
++    EXPECT_NE(
++        eventManager.handlePlatformEvent(tid, 0, PLDM_PDR_REPOSITORY_CHG_EVENT,
++                                         tooShort.data(), tooShort.size()),
++        PLDM_SUCCESS);
++}
++
++TEST_F(EventManagerTest, addNewPdrsIdempotentTest)
++{
++    pldm_tid_t tid = 1;
++    auto terminus = std::make_shared<pldm::platform_mc::Terminus>(
++        tid, 1 << PLDM_BASE | 1 << PLDM_PLATFORM, event);
++    terminus->setTerminusName("TestTerminus");
++
++    // Minimal numeric sensor PDR (sensorID = 5)
++    std::vector<uint8_t> sensorPdr{
++        0x5,
++        0x0,
++        0x0,
++        0x0,                         // record handle
++        0x1,                         // PDRHeaderVersion
++        PLDM_NUMERIC_SENSOR_PDR,     // PDRType
++        0x0,
++        0x0,                         // recordChangeNumber
++        PLDM_PDR_NUMERIC_SENSOR_PDR_MIN_LENGTH,
++        0,                           // dataLength
++        0,
++        0,                           // PLDMTerminusHandle
++        0x5,
++        0x0,                         // sensorID=5
++        PLDM_ENTITY_MEMORY_CONTROLLER,
++        0,                           // entityType
++        1,
++        0,                           // entityInstanceNumber
++        1,
++        0,                           // containerID=1
++        PLDM_NO_INIT,                // sensorInit
++        true,                        // sensorAuxiliaryNamesPDR
++        PLDM_SENSOR_UNIT_DEGRESS_C,  // baseUnit
++        0,                           // unitModifier
++        0,                           // rateUnit
++        0,                           // baseOEMUnitHandle
++        0,                           // auxUnit
++        0,                           // auxUnitModifier
++        0,                           // auxRateUnit
++        0,                           // rel
++        0,                           // auxOEMUnitHandle
++        true,                        // isLinear
++        PLDM_SENSOR_DATA_SIZE_UINT8, // sensorDataSize
++        0,
++        0,
++        0x80,
++        0x3f, // resolution=1.0
++        0,
++        0,
++        0,
++        0,    // offset=0
++        0,
++        0,    // accuracy
++        0,    // plusTolerance
++        0,    // minusTolerance
++        2,    // hysteresis
++        0x00, // supportedThresholds
++        0,    // thresholdAndHysteresisVolatility
++        0,
++        0,
++        0x80,
++        0x3f, // stateTransitionInterval
++        0,
++        0,
++        0x80,
++        0x3f,                          // updateInterval
++        255,                           // maxReadable
++        0,                             // minReadable
++        PLDM_RANGE_FIELD_FORMAT_UINT8, // rangeFieldFormat
++        0x00,                          // rangeFieldSupport
++        0,                             // nominalValue
++        0,                             // normalMax
++        0,                             // normalMin
++        0,                             // warningHigh
++        0,                             // warningLow
++        0,                             // criticalHigh
++        0,                             // criticalLow
++        0,                             // fatalHigh
++        0                              // fatalLow
++    };
++
++    // Sensor Auxiliary Names PDR for sensorID=5 ("DramTemp0" in UTF-16BE)
++    std::vector<uint8_t> auxNamePdr{
++        0x6,
++        0x0,
++        0x0,
++        0x0,                             // record handle
++        0x1,                             // PDRHeaderVersion
++        PLDM_SENSOR_AUXILIARY_NAMES_PDR, // PDRType
++        0x0,
++        0x0,                             // recordChangeNumber
++        28,
++        0x0,                             // dataLength
++        0x0,
++        0x0,                             // PLDMTerminusHandle
++        0x5,
++        0x0,                             // sensorID=5
++        0x1,                             // sensorCount=1
++        0x1,                             // nameStringCount=1
++        'e',
++        'n',
++        0x0, // languageTag
++        0x0,
++        'D',
++        0x0,
++        'r',
++        0x0,
++        'a',
++        0x0,
++        'm',
++        0x0,
++        'T',
++        0x0,
++        'e',
++        0x0,
++        'm',
++        0x0,
++        'p',
++        0x0,
++        '0',
++        0x0,
++        0x0 // "DramTemp0\0" UTF-16BE
++    };
++
++    // Pass sensor PDR before auxNamePdr to verify Pass 1 parses aux names first
++    std::vector<std::vector<uint8_t>> batch{sensorPdr, auxNamePdr};
++    EXPECT_EQ(terminus->addNewPdrs(batch), 1u);
++    ASSERT_EQ(terminus->numericSensors.size(), 1u);
++    EXPECT_EQ(terminus->numericSensors[0]->sensorId, 5u);
++    EXPECT_EQ(terminus->numericSensors[0]->sensorName,
++              "TestTerminus_DramTemp0");
++
++    // Re-applying the same sensor PDR is idempotent
++    EXPECT_EQ(terminus->addNewPdrs(batch), 0u);
++    EXPECT_EQ(terminus->numericSensors.size(), 1u);
++}
+diff --git a/platform-mc/test/mock_event_manager.hpp b/platform-mc/test/mock_event_manager.hpp
+index 8e2349e..e080ed7 100644
+--- a/platform-mc/test/mock_event_manager.hpp
++++ b/platform-mc/test/mock_event_manager.hpp
+@@ -12,8 +12,9 @@ namespace platform_mc
+ class MockEventManager : public EventManager
+ {
+   public:
+-    MockEventManager(TerminusManager& terminusManager, TerminiMapper& termini) :
+-        EventManager(terminusManager, termini) {};
++    MockEventManager(TerminusManager& terminusManager, TerminiMapper& termini,
++                     PlatformManager* platformManager = nullptr) :
++        EventManager(terminusManager, termini, platformManager) {};
+ 
+     MOCK_METHOD(int, processCperEvent,
+                 (pldm_tid_t tid, uint16_t eventId, const uint8_t* eventData,
+diff --git a/pldmd/pldmd.cpp b/pldmd/pldmd.cpp
+index 9e362f3..4fad3b7 100644
+--- a/pldmd/pldmd.cpp
++++ b/pldmd/pldmd.cpp
+@@ -284,6 +284,13 @@ int main(int argc, char** argv)
+                              size_t eventDataOffset) {
+              return platformManager->handleSensorEvent(
+                  request, payloadLength, formatVersion, tid, eventDataOffset);
++         }}},
++        {PLDM_PDR_REPOSITORY_CHG_EVENT,
++         {[&platformManager](const pldm_msg* request, size_t payloadLength,
++                             uint8_t formatVersion, uint8_t tid,
++                             size_t eventDataOffset) {
++             return platformManager->handlePdrRepositoryChgEvent(
++                 request, payloadLength, formatVersion, tid, eventDataOffset);
+          }}}};
+ 
+     auto platformHandler = std::make_unique<platform::Handler>(
+-- 
+2.43.0
+

@@ -177,6 +177,13 @@ tests.fby35.test_fans.FansTest.test_all_fans_read
 tests.fby35.test_fans.FansTest.test_fan_pwm_set
 tests.fby35.test_fans.FansTest.test_fan_read
 tests.fby35.test_fans.FansTest.test_set_all_fans_and_read
+tests.fby35.test_fru.FruBbTest.test_fru_fields
+tests.fby35.test_fru.FruBmcTest.test_fru_fields
+tests.fby35.test_fru.FruNicTest.test_fru_fields
+tests.fby35.test_fru.FruSlot1Test.test_fru_fields
+tests.fby35.test_fru.FruSlot2Test.test_fru_fields
+tests.fby35.test_fru.FruSlot3Test.test_fru_fields
+tests.fby35.test_fru.FruSlot4Test.test_fru_fields
 tests.fby35.test_fw_util.FwUtilVersionTest.test_version_header
 tests.fby35.test_gpio.GpioTest.test_gpios
 tests.fby35.test_image_layout.ImageLayoutTest.test_spi_1_mtd

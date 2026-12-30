@@ -23,26 +23,25 @@ SRC_URI:append = " \
     file://0020-CableMonitor-increase-reconcile-delay-to-60s.patch \
     file://0021-PSUSensor-add-ADI-MAX20912-and-MAX20916-support.patch \
     file://0022-nvmesensor-implement-in-place-threshold-updates-to-p.patch \
-    file://0023-psusensor-skip-sensor-reads-during-firmware-updates.patch \
-    file://0024-PSUSensor-add-MPQ82D00-PMBus-device-support.patch \
-    file://0025-common-fix-missing-power-gated-sensors-after-BMC-res.patch \
-    file://0026-hwmontempsensor-add-support-for-adt7461-temp-sensors.patch \
-    file://0027-PSUSensor-add-MP9941-VR-sensor-support.patch \
-    file://0028-dbus-sensors-preserve-state-on-external-sensor-thres.patch \
-    file://0029-hwmontempsensor-add-support-for-KB9002.patch \
-    file://0030-PSUSensor-add-TDA38725-and-TDA38740-support.patch \
-    file://0031-PSUSensor-add-RAA229639-and-RAA229640-support.patch \
-    file://0032-smbpbi-add-sensor-reading-retry-on-next-polling-when.patch \
-    file://0033-fansensor-Log-fan-presence-events.patch \
-    file://0034-mctp-add-an-sdbusplus-async-MCTP-requester.patch \
-    file://0035-amd-bulk-telemetry-add-bulk-telemetry-sensor-service.patch \
-    file://0036-amd-bulk-telemetry-add-OCP-VDM-message-header-and-re.patch \
-    file://0037-amd-bulk-telemetry-add-bulk-telemetry-command-encodi.patch \
-    file://0038-amd-bulk-telemetry-discover-MCTP-endpoints-and-poll-.patch \
-    file://0039-amd-bulk-telemetry-publish-OSFP-transceiver-telemetr.patch \
-    file://0040-amd-bulk-telemetry-publish-MAC-and-RDMA-port-counter.patch \
-    file://0041-amd-bulk-telemetry-publish-the-PCIe-link-and-its-err.patch \
-    file://0042-psusensor-mark-device-rejected-sensors-unavailable.patch \
+    file://0023-PSUSensor-add-MPQ82D00-PMBus-device-support.patch \
+    file://0024-common-fix-missing-power-gated-sensors-after-BMC-res.patch \
+    file://0025-hwmontempsensor-add-support-for-adt7461-temp-sensors.patch \
+    file://0026-PSUSensor-add-MP9941-VR-sensor-support.patch \
+    file://0027-dbus-sensors-preserve-state-on-external-sensor-thres.patch \
+    file://0028-hwmontempsensor-add-support-for-KB9002.patch \
+    file://0029-PSUSensor-add-TDA38725-and-TDA38740-support.patch \
+    file://0030-PSUSensor-add-RAA229639-and-RAA229640-support.patch \
+    file://0031-smbpbi-add-sensor-reading-retry-on-next-polling-when.patch \
+    file://0032-fansensor-Log-fan-presence-events.patch \
+    file://0033-mctp-add-an-sdbusplus-async-MCTP-requester.patch \
+    file://0034-amd-bulk-telemetry-add-bulk-telemetry-sensor-service.patch \
+    file://0035-amd-bulk-telemetry-add-OCP-VDM-message-header-and-re.patch \
+    file://0036-amd-bulk-telemetry-add-bulk-telemetry-command-encodi.patch \
+    file://0037-amd-bulk-telemetry-discover-MCTP-endpoints-and-poll-.patch \
+    file://0038-amd-bulk-telemetry-publish-OSFP-transceiver-telemetr.patch \
+    file://0039-amd-bulk-telemetry-publish-MAC-and-RDMA-port-counter.patch \
+    file://0040-amd-bulk-telemetry-publish-the-PCIe-link-and-its-err.patch \
+    file://0041-psusensor-mark-device-rejected-sensors-unavailable.patch \
 "
 
 SRC_URI:append:mf-fb-liquid-cooled = " \

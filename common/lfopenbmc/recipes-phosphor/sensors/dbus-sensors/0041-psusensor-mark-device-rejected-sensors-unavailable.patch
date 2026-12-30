@@ -126,7 +126,7 @@ index 0000000..af03647
 +    bool warned = false;
 +};
 diff --git a/src/psu/PSUSensor.cpp b/src/psu/PSUSensor.cpp
-index b428aa2..dbd6040 100644
+index 7eb7abc..5208ab2 100644
 --- a/src/psu/PSUSensor.cpp
 +++ b/src/psu/PSUSensor.cpp
 @@ -135,6 +135,7 @@ void PSUSensor::activate(const std::string& newPath,
@@ -134,10 +134,10 @@ index b428aa2..dbd6040 100644
      i2cDevice = newI2CDevice;
      inputDev.open(path, boost::asio::random_access_file::read_only);
 +    rejects.reset();
-     markAvailable(true);
-     setupRead();
- }
-@@ -276,9 +277,42 @@ void PSUSensor::handleResponse(const boost::system::error_code& err,
+     if (!stopped)
+     {
+         markAvailable(true);
+@@ -282,9 +283,42 @@ void PSUSensor::handleResponse(const boost::system::error_code& err,
      {
          return;
      }
@@ -180,7 +180,7 @@ index b428aa2..dbd6040 100644
          if (readingStateGood())
          {
              lg2::error("'{NAME}' read failed", "NAME", name);
-@@ -295,10 +329,12 @@ void PSUSensor::handleResponse(const boost::system::error_code& err,
+@@ -301,10 +335,12 @@ void PSUSensor::handleResponse(const boost::system::error_code& err,
      if (ret.ec != std::errc())
      {
          lg2::error("Could not parse input from '{PATH}'", "PATH", path);
@@ -194,7 +194,7 @@ index b428aa2..dbd6040 100644
      }
  
 diff --git a/src/psu/PSUSensor.hpp b/src/psu/PSUSensor.hpp
-index 8599826..a588d77 100644
+index 04786e5..2522134 100644
 --- a/src/psu/PSUSensor.hpp
 +++ b/src/psu/PSUSensor.hpp
 @@ -1,6 +1,7 @@
@@ -215,7 +215,7 @@ index 8599826..a588d77 100644
  
    public:
 diff --git a/src/tests/meson.build b/src/tests/meson.build
-index 79856dd..dde37ca 100644
+index 748ac1b..a75c4ec 100644
 --- a/src/tests/meson.build
 +++ b/src/tests/meson.build
 @@ -39,6 +39,17 @@ test(

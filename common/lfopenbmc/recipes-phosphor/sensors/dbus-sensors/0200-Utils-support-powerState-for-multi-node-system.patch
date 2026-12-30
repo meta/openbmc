@@ -1031,7 +1031,7 @@ index 191198f..e3acfc6 100644
 -                    i2cDev, std::move(bridgeGpio));
 +                    i2cDev, std::move(bridgeGpio), readSlot);
  
-                 if (fwName != nullptr)
+                 if (fwUpdateState != nullptr)
                  {
 @@ -1575,6 +1576,33 @@ void createSensors(
      getter->getConfiguration(types);

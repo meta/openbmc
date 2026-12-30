@@ -319,6 +319,12 @@ tests.javaisland.test_bios_util.BiosUtilTest.test_boot_order_disable
 tests.javaisland.test_bios_util.BiosUtilTest.test_boot_order_enable
 tests.javaisland.test_bios_util.BiosUtilTest.test_boot_order_get
 tests.javaisland.test_bios_util.BiosUtilTest.test_boot_order_set_bootmode
+tests.javaisland.test_cpu_utilization.CpuUtilizationTest.test_cpu_utilization
+tests.javaisland.test_fw_util.FwUtilVersionTest.test_version_header
+tests.javaisland.test_gpio.GpioTest.test_gpios
+tests.javaisland.test_image_layout.ImageLayoutTest.test_spi_1_mtd
+tests.javaisland.test_libpal.LibPalTest.test_pal_get_sensor_name
+tests.javaisland.test_mboot.JavaIslandMBootTest.test_mboot
 tests.javaisland.test_power_util.PowerUtilTest.test_12V_slot_cycle
 tests.javaisland.test_power_util.PowerUtilTest.test_12V_slot_off
 tests.javaisland.test_power_util.PowerUtilTest.test_12V_slot_on

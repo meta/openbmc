@@ -171,6 +171,13 @@ tests.fby35.test_bios_util.BiosUtilTest.test_boot_order_disable
 tests.fby35.test_bios_util.BiosUtilTest.test_boot_order_enable
 tests.fby35.test_bios_util.BiosUtilTest.test_boot_order_get
 tests.fby35.test_bios_util.BiosUtilTest.test_boot_order_set_bootmode
+tests.fby35.test_bios_util.BiosUtilTest.test_postcode_get
+tests.fby35.test_cpu_utilization.CpuUtilizationTest.test_cpu_utilization
+tests.fby35.test_fw_util.FwUtilVersionTest.test_version_header
+tests.fby35.test_gpio.GpioTest.test_gpios
+tests.fby35.test_image_layout.ImageLayoutTest.test_spi_1_mtd
+tests.fby35.test_libpal.LibPalTest.test_pal_get_sensor_name
+tests.fby35.test_mboot.FBY35MBootTest.test_mboot
 tests.fby35.test_power_util.PowerUtilTest.test_12V_slot_cycle
 tests.fby35.test_power_util.PowerUtilTest.test_12V_slot_off
 tests.fby35.test_power_util.PowerUtilTest.test_12V_slot_on

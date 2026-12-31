@@ -42,6 +42,13 @@ SRC_URI:append = " \
     file://0039-amd-bulk-telemetry-publish-MAC-and-RDMA-port-counter.patch \
     file://0040-amd-bulk-telemetry-publish-the-PCIe-link-and-its-err.patch \
     file://0041-psusensor-mark-device-rejected-sensors-unavailable.patch \
+    file://0042-Add-NVMeMI-sensor-service.patch \
+    file://0043-Fix-NVMeMI-sensor-build-error.patch \
+    file://0044-nvmemi-poll-unavailable-sensors-as-fallback.patch \
+    file://0045-nvmemi-fix-sensor-creation-event-loss.patch \
+    file://0046-nvmemi-fix-context-handling-during-rediscovery.patch \
+    file://0047-nvmemi-classify-sensors-by-config-type.patch \
+    file://0048-nvmemi-handle-NSS-Drive-Functional-state.patch \
 "
 
 SRC_URI:append:mf-fb-liquid-cooled = " \
@@ -67,10 +74,14 @@ SRC_URI:append:santabarbara = " \
 
 PACKAGECONFIG[valvemonitor] = "-Dvalve-monitor=enabled, -Dvalve-monitor=disabled"
 PACKAGECONFIG[amdbulksensor] = "-Damd-bulk-telemetry=enabled, -Damd-bulk-telemetry=disabled"
+PACKAGECONFIG[nvme-mi] = "-Dnvme-mi=enabled, -Dnvme-mi=disabled, libnvme"
 
 SYSTEMD_SERVICE:${PN} += "${@bb.utils.contains('PACKAGECONFIG', 'valvemonitor', \
                                                'xyz.openbmc_project.valvemonitor.service', \
                                                '', d)}"
 SYSTEMD_SERVICE:${PN} += "${@bb.utils.contains('PACKAGECONFIG', 'amdbulksensor', \
                                                'xyz.openbmc_project.amdbulksensor.service', \
+                                               '', d)}"
+SYSTEMD_SERVICE:${PN} += "${@bb.utils.contains('PACKAGECONFIG', 'nvme-mi', \
+                                               'xyz.openbmc_project.nvmemisensor.service', \
                                                '', d)}"

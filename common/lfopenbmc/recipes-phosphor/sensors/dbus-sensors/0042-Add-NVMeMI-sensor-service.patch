@@ -37,12 +37,12 @@ Add NVMeMI sensor service from Nvidia dbus-sensors repo.
  create mode 100644 src/nvmemi/meson.build
 
 diff --git a/meson.options b/meson.options
-index 5e8c61d..d54d1ef 100644
+index 5e8c61d..a1b2c3d 100644
 --- a/meson.options
 +++ b/meson.options
-@@ -125,3 +125,9 @@ option(
+@@ -64,6 +64,12 @@ option(
      value: 'enabled',
-     description: 'Enable valve monitor.',
+     description: 'Enable NVMe sensor.',
  )
 +option(
 +    'nvme-mi',
@@ -50,7 +50,9 @@ index 5e8c61d..d54d1ef 100644
 +    value: 'disabled',
 +    description: 'Enable NVMe-MI sensor.',
 +)
-\ No newline at end of file
+ option(
+     'psu',
+     type: 'feature',
 diff --git a/service_files/meson.build b/service_files/meson.build
 index 6199c84..92c986e 100644
 --- a/service_files/meson.build

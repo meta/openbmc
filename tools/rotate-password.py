@@ -17,12 +17,15 @@
 # 51 Franklin Street, Fifth Floor,
 # Boston, MA 02110-1301 USA
 
-from crypt import crypt, mksalt
+import subprocess
 from sys import argv, stdin
 from time import time
 
 days_since_epoch = int(time() / 86400)
-password_hash = crypt(stdin.readline().splitlines()[0], mksalt())
+password = stdin.readline().splitlines()[0]
+password_hash = subprocess.check_output(
+    ["openssl", "passwd", "-6", "-stdin"], input=password, text=True
+).strip()
 print(f'root:{password_hash}:{days_since_epoch}:0:99999:7:::')
 
 with open(argv[1], 'r') as shadow:

@@ -1,30 +1,54 @@
-From d86fdd8654fc2a7442d43dca8a0d5f3546748371 Mon Sep 17 00:00:00 2001
+From 0e8d3357fa2a1016431e0370efb842e086f2e669 Mon Sep 17 00:00:00 2001
 From: Potin Lai <potin.lai@quantatw.com>
 Date: Mon, 26 Jan 2026 10:54:39 +0800
-Subject: [PATCH] Add queued-boot-progress support
+Subject: [PATCH 1/1] Add NVIDIA queued-boot-progress support
 
-[1] https://github.com/NVIDIA/phosphor-host-postd/tree/1a5bc5ea36e57d00e87d11584a419b737b665167
+Add a polling-based queued-boot-progress backend to snoopd to support
+the queued boot progress mechanism on NVIDIA Vera CPUs [1].
 
-Change-Id: Idc0f7545fc6cbd045e87193d8487f5f1fd8e8e14
+Instead of receiving host POST codes via LPC/IPMI snoop, snoopd
+periodically polls queued boot progress registers over I2C or USB,
+publishes the raw POST codes and mapped boot progress stages to D-Bus,
+and adjusts its polling behavior based on host power and OS state
+transitions.
+
+The implementation is referenced from NVIDIA's phosphor-host-postd
+repository (Core-26.05-1_br [2], up to commit 9dc4bd7199ff [3]).
+
+Tested on SanMiguel system.
+
+[1] https://gerrit.openbmc.org/c/openbmc/docs/+/81562
+[2] https://github.com/NVIDIA/phosphor-host-postd/commits/Core-26.05-1_br
+[3] https://github.com/NVIDIA/phosphor-host-postd/commit/9dc4bd7199ffb9985e6f3e3084011ebb40c4f33b
+[4] Gerrit: https://gerrit.openbmc.org/c/openbmc/phosphor-host-postd/+/98835
+
+Change-Id: Ifd6d8214f6d0d1a71c356c3f11ff69aa4ffc0401
+Signed-off-by: Potin Lai <potin.lai@quantatw.com>
 ---
- meson.build                                   |  38 +-
- meson.options                                 |  32 ++
- .../BootProgressApplication.cpp               | 264 +++++++++++++
- .../BootProgressApplication.hpp               |  86 +++++
- queued-boot-progress/BootProgressMain.cpp     |  70 ++++
- queued-boot-progress/BootProgressManager.cpp  | 194 ++++++++++
- queued-boot-progress/BootProgressManager.hpp  |  77 ++++
- queued-boot-progress/BootProgressPoller.cpp   | 281 ++++++++++++++
- queued-boot-progress/BootProgressPoller.hpp   |  78 ++++
- .../BootProgressPublisher.cpp                 | 349 ++++++++++++++++++
- .../BootProgressPublisher.hpp                 |  59 +++
+ meson.build                                   |  48 ++-
+ meson.options                                 |  45 +++
+ .../BootProgressApplication.cpp               | 248 ++++++++++++
+ .../BootProgressApplication.hpp               |  97 +++++
+ queued-boot-progress/BootProgressMain.cpp     | 163 ++++++++
+ queued-boot-progress/BootProgressManager.cpp  | 196 +++++++++
+ queued-boot-progress/BootProgressManager.hpp  |  92 +++++
+ queued-boot-progress/BootProgressPoller.cpp   | 317 +++++++++++++++
+ queued-boot-progress/BootProgressPoller.hpp   |  82 ++++
+ .../BootProgressPublisher.cpp                 | 379 ++++++++++++++++++
+ .../BootProgressPublisher.hpp                 |  66 +++
  queued-boot-progress/BootProgressTypes.hpp    |   9 +
- queued-boot-progress/ConfigReader.hpp         | 193 ++++++++++
- queued-boot-progress/I2CPollingDevice.cpp     | 194 ++++++++++
- queued-boot-progress/PollingDevice.cpp        | 114 ++++++
- queued-boot-progress/PollingDevice.hpp        | 171 +++++++++
- queued-boot-progress/USBPollingDevice.cpp     | 276 ++++++++++++++
- 17 files changed, 2484 insertions(+), 1 deletion(-)
+ .../CakBootProgressPublisher.cpp              | 134 +++++++
+ .../CakBootProgressPublisher.hpp              |  64 +++
+ queued-boot-progress/ConfigReader.hpp         | 220 ++++++++++
+ queued-boot-progress/I2CPollingDevice.cpp     | 239 +++++++++++
+ queued-boot-progress/I2CPollingDevice.hpp     |  65 +++
+ queued-boot-progress/PollingDevice.cpp        |  44 ++
+ queued-boot-progress/PollingDevice.hpp        |  81 ++++
+ queued-boot-progress/USBPollingDevice.cpp     | 346 ++++++++++++++++
+ queued-boot-progress/USBPollingDevice.hpp     | 106 +++++
+ queued-boot-progress/dbus_utils.cpp           |  96 +++++
+ queued-boot-progress/dbus_utils.hpp           |  97 +++++
+ 23 files changed, 3233 insertions(+), 1 deletion(-)
  create mode 100644 queued-boot-progress/BootProgressApplication.cpp
  create mode 100644 queued-boot-progress/BootProgressApplication.hpp
  create mode 100644 queued-boot-progress/BootProgressMain.cpp
@@ -35,39 +59,46 @@ Change-Id: Idc0f7545fc6cbd045e87193d8487f5f1fd8e8e14
  create mode 100644 queued-boot-progress/BootProgressPublisher.cpp
  create mode 100644 queued-boot-progress/BootProgressPublisher.hpp
  create mode 100644 queued-boot-progress/BootProgressTypes.hpp
+ create mode 100644 queued-boot-progress/CakBootProgressPublisher.cpp
+ create mode 100644 queued-boot-progress/CakBootProgressPublisher.hpp
  create mode 100644 queued-boot-progress/ConfigReader.hpp
  create mode 100644 queued-boot-progress/I2CPollingDevice.cpp
+ create mode 100644 queued-boot-progress/I2CPollingDevice.hpp
  create mode 100644 queued-boot-progress/PollingDevice.cpp
  create mode 100644 queued-boot-progress/PollingDevice.hpp
  create mode 100644 queued-boot-progress/USBPollingDevice.cpp
+ create mode 100644 queued-boot-progress/USBPollingDevice.hpp
+ create mode 100644 queued-boot-progress/dbus_utils.cpp
+ create mode 100644 queued-boot-progress/dbus_utils.hpp
 
 diff --git a/meson.build b/meson.build
-index 4309cef..958b3e2 100644
+index 4309cef..70edea6 100644
 --- a/meson.build
 +++ b/meson.build
-@@ -15,7 +15,9 @@ phosphor_dbus_interfaces = dependency('phosphor-dbus-interfaces')
- sdbusplus = dependency('sdbusplus')
- sdeventplus = dependency('sdeventplus')
- systemd = dependency('systemd')
-+phosphor_logging = dependency('phosphor-logging')
- libgpiodcxx = dependency('libgpiodcxx')
-+libusb = dependency('libusb-1.0')
+@@ -22,6 +22,7 @@ conf_data.set('bindir', get_option('prefix') / get_option('bindir'))
+ conf_data.set('SYSTEMD_TARGET', get_option('systemd-target'))
  
- conf_data = configuration_data()
- conf_data.set('bindir', get_option('prefix') / get_option('bindir'))
-@@ -34,6 +36,34 @@ elif get_option('snoop-device') != ''
+ snoopd_src = ['main.cpp']
++use_queued_boot_progress = false
+ snoopd_args = ''
+ if get_option('snoop').allowed()
+     snoopd_src += 'ipmisnoop/ipmisnoop.cpp'
+@@ -34,6 +35,42 @@ elif get_option('snoop-device') != ''
      if rate_limit > 0
          snoopd_args += ' --rate-limit=' + rate_limit.to_string()
      endif
 +elif get_option('queued-boot-progress').allowed()
++    use_queued_boot_progress = true
 +    snoopd_src = []
 +    snoopd_src += 'queued-boot-progress/PollingDevice.cpp'
 +    snoopd_src += 'queued-boot-progress/I2CPollingDevice.cpp'
 +    snoopd_src += 'queued-boot-progress/USBPollingDevice.cpp'
++    snoopd_src += 'queued-boot-progress/CakBootProgressPublisher.cpp'
 +    snoopd_src += 'queued-boot-progress/BootProgressPublisher.cpp'
 +    snoopd_src += 'queued-boot-progress/BootProgressPoller.cpp'
 +    snoopd_src += 'queued-boot-progress/BootProgressMain.cpp'
 +    snoopd_src += 'queued-boot-progress/BootProgressManager.cpp'
++    snoopd_src += 'queued-boot-progress/dbus_utils.cpp'
 +    snoopd_src += 'queued-boot-progress/BootProgressApplication.cpp'
 +
 +    transport = get_option('transport-interface')
@@ -87,17 +118,25 @@ index 4309cef..958b3e2 100644
 +    if poll_interval > 0
 +        snoopd_args += ' -p ' + poll_interval.to_string()
 +    endif
++    cak_cpu_count = get_option('cak-cpu-count')
++    snoopd_args += ' -c ' + cak_cpu_count
++    if get_option('cak-boot-progress').allowed()
++        snoopd_args += ' -k'
++    endif
  endif
  
  conf_data.set('SNOOPD_ARGS', snoopd_args)
-@@ -69,10 +99,16 @@ snoopd_dep = declare_dependency(
+@@ -69,10 +106,19 @@ snoopd_dep = declare_dependency(
      dependencies: [sdbusplus, sdeventplus, phosphor_dbus_interfaces],
  )
  
-+snoopd_deps = [snoopd_dep, libgpiodcxx, phosphor_logging]
++snoopd_deps = [snoopd_dep, libgpiodcxx]
 +
-+if get_option('queued-boot-progress').allowed()
-+    snoopd_deps += libusb
++if use_queued_boot_progress
++    snoopd_deps += [
++        dependency('phosphor-logging'),
++        dependency('libusb-1.0'),
++    ]
 +endif
 +
  executable(
@@ -109,10 +148,10 @@ index 4309cef..958b3e2 100644
  )
  
 diff --git a/meson.options b/meson.options
-index ea14bed..773b67a 100644
+index ea14bed..d0799a8 100644
 --- a/meson.options
 +++ b/meson.options
-@@ -39,3 +39,35 @@ option(
+@@ -39,3 +39,48 @@ option(
      min: 0,
      value: 1000,
  )
@@ -148,13 +187,25 @@ index ea14bed..773b67a 100644
 +    value: [],
 +    description: 'Address where the device is located',
 +)
-\ No newline at end of file
++option(
++    'cak-cpu-count',
++    type: 'combo',
++    choices: ['0', '1', '2'],
++    value: '0',
++    description: 'Number of CPUs emitting CAK post codes',
++)
++option(
++    'cak-boot-progress',
++    type: 'feature',
++    value: 'disabled',
++    description: 'Enable CAK boot-progress monitoring. CPU count is detected at runtime via Entity Manager inventory.',
++)
 diff --git a/queued-boot-progress/BootProgressApplication.cpp b/queued-boot-progress/BootProgressApplication.cpp
 new file mode 100644
-index 0000000..d69d3b6
+index 0000000..291da01
 --- /dev/null
 +++ b/queued-boot-progress/BootProgressApplication.cpp
-@@ -0,0 +1,264 @@
+@@ -0,0 +1,248 @@
 +/*
 + * SPDX-FileCopyrightText: Copyright (c) 2021-2024 NVIDIA CORPORATION &
 + * AFFILIATES. All rights reserved. SPDX-License-Identifier: Apache-2.0
@@ -175,22 +226,16 @@ index 0000000..d69d3b6
 +#include "BootProgressApplication.hpp"
 +
 +#include <phosphor-logging/lg2.hpp>
-+#include <sdbusplus/bus/match.hpp>
 +
 +#include <variant>
-+
-+namespace rulesInterface = sdbusplus::bus::match::rules;
 +
 +sdbusplus::async::task<void> Application::getInitialOsState()
 +{
 +    try
 +    {
-+        auto osStateProxy = sdbusplus::async::proxy()
-+                                .service(dbusHostStateService)
-+                                .path(dbusHostStatePath)
-+                                .interface(dbusOSStatusInterface);
-+        currentOSState = co_await osStateProxy.get_property<std::string>(
-+            ctx, "OperatingSystemState");
++        currentOSState = co_await dbusAccess->getProperty(
++            dbusHostStateService.data(), dbusHostStatePath.data(),
++            dbusOSStatusInterface.data(), "OperatingSystemState");
 +        lg2::info("Initial OS state: {STATE}", "STATE", currentOSState);
 +    }
 +    catch (const std::exception& e)
@@ -202,25 +247,21 @@ index 0000000..d69d3b6
 +
 +sdbusplus::async::task<void> Application::monitorOSState()
 +{
-+    auto osStateMatch = sdbusplus::async::match(
-+        ctx, rulesInterface::propertiesChanged(dbusHostStatePath,
-+                                               dbusOSStatusInterface));
 +    while (!ctx.stop_requested())
 +    {
 +        try
 +        {
-+            auto [iface, changed, invalidated] = co_await osStateMatch.next<
-+                std::string,
-+                std::map<std::string,
-+                         std::variant<std::string, int32_t, uint32_t, bool>>,
-+                std::vector<std::string>>();
++            PropertiesChangedTuple result =
++                co_await dbusAccess->waitForPropertiesChanged(
++                    std::string(dbusHostStatePath),
++                    std::string(dbusOSStatusInterface));
++            const auto& changed = std::get<1>(result);
 +            auto it = changed.find("OperatingSystemState");
 +            if (it != changed.end())
 +            {
-+                currentOSState = std::get<std::string>(it->second);
 +                lg2::info("OS state changed to: {STATE}", "STATE",
-+                          currentOSState);
-+                onOSStateChange();
++                          std::get<std::string>(it->second));
++                onOSStateChange(std::get<std::string>(it->second));
 +            }
 +        }
 +        catch (const std::exception& e)
@@ -234,13 +275,9 @@ index 0000000..d69d3b6
 +{
 +    try
 +    {
-+        auto hostStateProxy = sdbusplus::async::proxy()
-+                                  .service(dbusHostStateService)
-+                                  .path(dbusHostStatePath)
-+                                  .interface(dbusHostStateInterface);
-+        currentHostPowerState =
-+            co_await hostStateProxy.get_property<std::string>(
-+                ctx, "CurrentHostState");
++        currentHostPowerState = co_await dbusAccess->getProperty(
++            dbusHostStateService.data(), dbusHostStatePath.data(),
++            dbusHostStateInterface.data(), "CurrentHostState");
 +        lg2::info("Initial host power state: {STATE}", "STATE",
 +                  currentHostPowerState);
 +    }
@@ -255,25 +292,21 @@ index 0000000..d69d3b6
 +
 +sdbusplus::async::task<void> Application::monitorHostPowerState()
 +{
-+    auto powerStateMatch = sdbusplus::async::match(
-+        ctx, rulesInterface::propertiesChanged(dbusHostStatePath,
-+                                               dbusHostStateInterface));
 +    while (!ctx.stop_requested())
 +    {
 +        try
 +        {
-+            auto [iface, changed, invalidated] = co_await powerStateMatch.next<
-+                std::string,
-+                std::map<std::string,
-+                         std::variant<std::string, int32_t, uint32_t, bool>>,
-+                std::vector<std::string>>();
++            PropertiesChangedTuple result =
++                co_await dbusAccess->waitForPropertiesChanged(
++                    std::string(dbusHostStatePath),
++                    std::string(dbusHostStateInterface));
++            const auto& changed = std::get<1>(result);
 +            auto it = changed.find("CurrentHostState");
 +            if (it != changed.end())
 +            {
-+                currentHostPowerState = std::get<std::string>(it->second);
 +                lg2::info("Host power state changed to: {STATE}", "STATE",
-+                          currentHostPowerState);
-+                onHostPowerStateChange();
++                          std::get<std::string>(it->second));
++                onHostPowerStateChange(std::get<std::string>(it->second));
 +            }
 +        }
 +        catch (const std::exception& e)
@@ -284,31 +317,27 @@ index 0000000..d69d3b6
 +    }
 +}
 +
-+void Application::onOSStateChange()
++void Application::onOSStateChange(std::string newValue)
 +{
++    currentOSState = std::move(newValue);
 +    updatePollInterval();
 +}
 +
 +sdbusplus::async::task<void> Application::monitorBootProgress()
 +{
-+    auto bootProgressMatch = sdbusplus::async::match(
-+        ctx, rulesInterface::propertiesChanged(dbusHostStatePath,
-+                                               dbusBootProgressInterface));
 +    while (!ctx.stop_requested())
 +    {
 +        try
 +        {
-+            auto [iface, changed, invalidated] =
-+                co_await bootProgressMatch.next<
-+                    std::string,
-+                    std::map<std::string, std::variant<std::string, int32_t,
-+                                                       uint32_t, bool>>,
-+                    std::vector<std::string>>();
++            PropertiesChangedTuple result =
++                co_await dbusAccess->waitForPropertiesChanged(
++                    std::string(dbusHostStatePath),
++                    std::string(dbusBootProgressInterface));
++            const auto& changed = std::get<1>(result);
 +            auto it = changed.find("BootProgress");
 +            if (it != changed.end())
 +            {
-+                currentBootProgress = std::get<std::string>(it->second);
-+                onBootProgressChange();
++                onBootProgressChange(std::get<std::string>(it->second));
 +            }
 +        }
 +        catch (const std::exception& e)
@@ -323,13 +352,9 @@ index 0000000..d69d3b6
 +{
 +    try
 +    {
-+        auto bootProgressProxy = sdbusplus::async::proxy()
-+                                     .service(dbusHostStateService)
-+                                     .path(dbusHostStatePath)
-+                                     .interface(dbusBootProgressInterface);
-+        currentBootProgress =
-+            co_await bootProgressProxy.get_property<std::string>(
-+                ctx, "BootProgress");
++        currentBootProgress = co_await dbusAccess->getProperty(
++            dbusHostStateService.data(), dbusHostStatePath.data(),
++            dbusBootProgressInterface.data(), "BootProgress");
 +        lg2::info("Initial BootProgress: {BOOT_PROGRESS}", "BOOT_PROGRESS",
 +                  currentBootProgress);
 +    }
@@ -341,8 +366,9 @@ index 0000000..d69d3b6
 +    }
 +}
 +
-+void Application::onBootProgressChange()
++void Application::onBootProgressChange(std::string newValue)
 +{
++    currentBootProgress = std::move(newValue);
 +    updatePollInterval();
 +}
 +
@@ -353,13 +379,11 @@ index 0000000..d69d3b6
 +
 +    if (isHostPowerStateOff())
 +    {
-+        lg2::info("Host is off - disabling boot progress polling");
 +        constexpr int disabledCheckMultiplier = 10;
 +        calculatedInterval = baseInterval * disabledCheckMultiplier;
-+        lg2::debug(
-+            "Setting polling interval to {INTERVAL}ms (host off, base * {MULT})",
-+            "INTERVAL", calculatedInterval.count(), "MULT",
-+            disabledCheckMultiplier);
++        lg2::info(
++            "Host off: boot progress polling disabled, update poll interval to {INTERVAL} ms",
++            "INTERVAL", calculatedInterval.count());
 +        bootProgressManager->updatePollInterval(calculatedInterval);
 +        bootProgressManager->updatePollStatus(false);
 +        return;
@@ -372,19 +396,28 @@ index 0000000..d69d3b6
 +        constexpr std::chrono::milliseconds maxPollInterval{3600000};
 +        calculatedInterval =
 +            std::min(baseInterval * bootCompleteMultiplier, maxPollInterval);
++        lg2::info("Boot complete - update poll interval to {INTERVAL}ms",
++                  "INTERVAL", calculatedInterval.count());
 +    }
-+
-+    lg2::debug("Setting polling interval to {INTERVAL}ms", "INTERVAL",
-+               calculatedInterval.count());
++    else
++    {
++        lg2::info("Host on - polling at base interval {INTERVAL}ms", "INTERVAL",
++                  calculatedInterval.count());
++    }
 +    bootProgressManager->updatePollInterval(calculatedInterval);
 +    bootProgressManager->updatePollStatus(true);
 +}
 +
-+void Application::onHostPowerStateChange()
++void Application::onHostPowerStateChange(std::string newValue)
 +{
++    currentHostPowerState = std::move(newValue);
 +    if (isHostPowerStateOff())
 +    {
 +        bootProgressManager->initIndices();
++        bootProgressManager->resetPublisherCachedState();
++    }
++    else if (currentHostPowerState == hostPowerStateTransitionToRunning)
++    {
 +        bootProgressManager->resetPublisherCachedState();
 +    }
 +    else if (currentHostPowerState == hostPowerStateRunning)
@@ -396,8 +429,10 @@ index 0000000..d69d3b6
 +
 +Application::Application(
 +    sdbusplus::async::context& ctx, const Configuration& configuration,
-+    std::shared_ptr<BootProgressManager> bootProgressManager) :
-+    ctx(ctx), config(configuration), bootProgressManager(bootProgressManager)
++    std::shared_ptr<BootProgressManager> bootProgressManager,
++    std::shared_ptr<IDbusPropertyAccess> dbusAccess) :
++    ctx(ctx), dbusAccess(std::move(dbusAccess)), config(configuration),
++    bootProgressManager(bootProgressManager)
 +{}
 +
 +sdbusplus::async::task<void> Application::initialize()
@@ -421,10 +456,10 @@ index 0000000..d69d3b6
 +}
 diff --git a/queued-boot-progress/BootProgressApplication.hpp b/queued-boot-progress/BootProgressApplication.hpp
 new file mode 100644
-index 0000000..b578dce
+index 0000000..30f6440
 --- /dev/null
 +++ b/queued-boot-progress/BootProgressApplication.hpp
-@@ -0,0 +1,86 @@
+@@ -0,0 +1,97 @@
 +/*
 + * SPDX-FileCopyrightText: Copyright (c) 2021-2024 NVIDIA CORPORATION &
 + * AFFILIATES. All rights reserved. SPDX-License-Identifier: Apache-2.0
@@ -448,11 +483,13 @@ index 0000000..b578dce
 +#include "BootProgressPoller.hpp"
 +#include "BootProgressPublisher.hpp"
 +#include "ConfigReader.hpp"
++#include "dbus_utils.hpp"
 +
 +#include <sdbusplus/async.hpp>
 +
 +#include <chrono>
 +#include <memory>
++#include <string>
 +#include <string_view>
 +
 +constexpr std::string_view osStateBootComplete =
@@ -468,6 +505,8 @@ index 0000000..b578dce
 +    "xyz.openbmc_project.State.Host.HostState.Quiesced";
 +constexpr std::string_view hostPowerStateTransition =
 +    "xyz.openbmc_project.State.Host.HostState.TransitioningToOff";
++constexpr std::string_view hostPowerStateTransitionToRunning =
++    "xyz.openbmc_project.State.Host.HostState.TransitioningToRunning";
 +
 +constexpr std::string_view bootProgressOsRunningStage =
 +    "xyz.openbmc_project.State.Boot.Progress.ProgressStages.OSRunning";
@@ -487,9 +526,16 @@ index 0000000..b578dce
 +{
 +  public:
 +    Application(sdbusplus::async::context& ctx, const Configuration& config,
-+                std::shared_ptr<BootProgressManager> bootProgressManager);
++                std::shared_ptr<BootProgressManager> bootProgressManager,
++                std::shared_ptr<IDbusPropertyAccess> dbusAccess);
 +
 +    sdbusplus::async::task<void> initialize();
++
++  protected:
++    void onOSStateChange(std::string newValue);
++    void onHostPowerStateChange(std::string newValue);
++    void onBootProgressChange(std::string newValue);
++    bool isHostPowerStateOff() const;
 +
 +  private:
 +    sdbusplus::async::task<void> monitorOSState();
@@ -498,13 +544,13 @@ index 0000000..b578dce
 +    sdbusplus::async::task<void> getInitialHostPowerState();
 +    sdbusplus::async::task<void> monitorBootProgress();
 +    sdbusplus::async::task<void> getInitialBootProgress();
-+    void onHostPowerStateChange();
-+    void onOSStateChange();
-+    void onBootProgressChange();
 +    void updatePollInterval();
-+    bool isHostPowerStateOff() const;
 +
++  protected:
 +    sdbusplus::async::context& ctx;
++
++  private:
++    std::shared_ptr<IDbusPropertyAccess> dbusAccess;
 +    Configuration config;
 +    std::string currentOSState;
 +    std::string currentHostPowerState;
@@ -513,10 +559,10 @@ index 0000000..b578dce
 +};
 diff --git a/queued-boot-progress/BootProgressMain.cpp b/queued-boot-progress/BootProgressMain.cpp
 new file mode 100644
-index 0000000..001a6f1
+index 0000000..34cc885
 --- /dev/null
 +++ b/queued-boot-progress/BootProgressMain.cpp
-@@ -0,0 +1,70 @@
+@@ -0,0 +1,163 @@
 +/*
 + * SPDX-FileCopyrightText: Copyright (c) 2021-2024 NVIDIA CORPORATION &
 + * AFFILIATES. All rights reserved. SPDX-License-Identifier: Apache-2.0
@@ -536,28 +582,115 @@ index 0000000..001a6f1
 +
 +#include "BootProgressApplication.hpp"
 +#include "BootProgressManager.hpp"
++#include "CakBootProgressPublisher.hpp"
 +#include "ConfigReader.hpp"
++#include "I2CPollingDevice.hpp"
 +#include "PollingDevice.hpp"
++#include "USBPollingDevice.hpp"
++#include "dbus_utils.hpp"
 +#include "lpcsnoop/snoop.hpp"
 +
 +#include <phosphor-logging/lg2.hpp>
 +
-+int main(int argc, char* argv[])
++#include <algorithm>
++#include <chrono>
++#include <cstddef>
++#include <exception>
++#include <optional>
++#include <string>
++#include <vector>
++
++using namespace std::chrono_literals;
++
++static constexpr auto cpuIface = "xyz.openbmc_project.Inventory.Item.Cpu";
++
++static sdbusplus::async::task<size_t> queryCpuCount(
++    sdbusplus::async::context& ctx)
 +{
-+    sdbusplus::async::context ctx;
-+    Configuration config;
-+    if (!ConfigReader::readConfig(argc, argv, config))
++    try
 +    {
-+        lg2::error("Failed to read configuration");
-+        return EXIT_FAILURE;
++        auto paths = co_await getSubTreePaths(
++            ctx, "/xyz/openbmc_project/inventory", 0, {cpuIface});
++        co_return countUniqueLeafPaths(paths);
++    }
++    catch (const std::exception& e)
++    {
++        lg2::debug("CPU detection: ObjectMapper query failed: {ERROR}", "ERROR",
++                   e.what());
++        co_return 0;
++    }
++}
++
++static sdbusplus::async::task<size_t> detectCpuCount(
++    sdbusplus::async::context& ctx,
++    std::chrono::seconds timeout = std::chrono::seconds(120))
++{
++    const auto deadline = std::chrono::steady_clock::now() + timeout;
++
++    size_t count = co_await queryCpuCount(ctx);
++    if (count > 0)
++    {
++        co_await sdbusplus::async::sleep_for(ctx, 3s);
++        count = std::max(count, co_await queryCpuCount(ctx));
++        lg2::info("CPU detection: settled at {COUNT} CPU(s)", "COUNT", count);
++        co_return count;
 +    }
 +
++    lg2::debug("CPU detection: Entity Manager not ready, polling every 3s "
++               "for up to {TIMEOUT}s",
++               "TIMEOUT", timeout.count());
++
++    while (std::chrono::steady_clock::now() < deadline)
++    {
++        co_await sdbusplus::async::sleep_for(ctx, 3s);
++
++        count = co_await queryCpuCount(ctx);
++        if (count > 0)
++        {
++            co_await sdbusplus::async::sleep_for(ctx, 3s);
++            count = std::max(count, co_await queryCpuCount(ctx));
++            lg2::info("CPU detection: settled at {COUNT} CPU(s)", "COUNT",
++                      count);
++            co_return count;
++        }
++    }
++
++    lg2::warning("CPU detection timed out waiting for Entity Manager; "
++                 "defaulting to 2 CPUs");
++    co_return 2;
++}
++
++static sdbusplus::async::task<void> runSnoopd(
++    sdbusplus::async::context& ctx, const Configuration& config,
++    std::optional<Application>& application,
++    std::shared_ptr<PollingDeviceEnumerator>& deviceEnumerator)
++{
++    size_t cpuCount = 0;
++    if (config.cakEnabled)
++    {
++        if (config.cakCpuCount > 0)
++        {
++            cpuCount = config.cakCpuCount;
++            lg2::info("CAK monitoring: using static {COUNT} CPU(s)", "COUNT",
++                      cpuCount);
++        }
++        else
++        {
++            cpuCount = co_await detectCpuCount(ctx);
++            lg2::info("CAK monitoring: detected {COUNT} CPU(s)", "COUNT",
++                      cpuCount);
++        }
++    }
++
++    auto cakPublisher =
++        std::make_shared<CakBootProgressPublisher>(ctx, cpuCount);
++    auto dbusAccess = std::make_shared<DbusPropertyAccess>(ctx);
 +    auto publisher = std::make_shared<BootProgressPublisher>(
-+        ctx, std::string(snoopDbus), std::string(snoopObject));
++        ctx, std::string(snoopDbus), std::string(snoopObject), dbusAccess,
++        cakPublisher);
 +    auto bootProgressManager = std::make_shared<BootProgressManager>(
 +        ctx, publisher, config.pollInterval);
 +
-+    std::shared_ptr<PollingDeviceEnumerator> deviceEnumerator = nullptr;
 +    if (config.transportInterface == TransportInterface::I2C)
 +    {
 +        initializeI2CDevices(bootProgressManager, config.i2cInterfaceConfigMap);
@@ -565,34 +698,40 @@ index 0000000..001a6f1
 +    else
 +    {
 +        // USB needs enumerator for hotplug support
-+        deviceEnumerator = getPollingDeviceEnumerator(
-+            ctx, bootProgressManager, config.transportInterface,
-+            config.usbVendorId, config.usbProductId, config.usbRescanInterval);
-+        if (!deviceEnumerator)
-+        {
-+            lg2::error("Failed to get polling device enumerator");
-+            return EXIT_FAILURE;
-+        }
-+    }
-+
-+    if (deviceEnumerator)
-+    {
++        deviceEnumerator = std::make_shared<USBDeviceEnumerator>(
++            ctx, bootProgressManager, config.usbVendorId, config.usbProductId,
++            config.usbRescanInterval);
 +        ctx.spawn(deviceEnumerator->run());
 +    }
 +
-+    Application application(ctx, config, bootProgressManager);
-+    ctx.spawn(application.initialize());
++    application.emplace(ctx, config, bootProgressManager, dbusAccess);
++    co_await application->initialize();
++}
 +
++int main(int argc, char* argv[])
++{
++    Configuration config;
++    if (!ConfigReader::readConfig(argc, argv, config))
++    {
++        lg2::error("Failed to read configuration");
++        return EXIT_FAILURE;
++    }
++
++    sdbusplus::async::context ctx;
++    std::optional<Application> application;
++    std::shared_ptr<PollingDeviceEnumerator> deviceEnumerator;
++
++    ctx.spawn(runSnoopd(ctx, config, application, deviceEnumerator));
 +    ctx.run();
 +
 +    return EXIT_SUCCESS;
 +}
 diff --git a/queued-boot-progress/BootProgressManager.cpp b/queued-boot-progress/BootProgressManager.cpp
 new file mode 100644
-index 0000000..8b880bb
+index 0000000..f14503a
 --- /dev/null
 +++ b/queued-boot-progress/BootProgressManager.cpp
-@@ -0,0 +1,194 @@
+@@ -0,0 +1,196 @@
 +/*
 + * SPDX-FileCopyrightText: Copyright (c) 2021-2024 NVIDIA CORPORATION &
 + * AFFILIATES. All rights reserved. SPDX-License-Identifier: Apache-2.0
@@ -645,38 +784,30 @@ index 0000000..8b880bb
 +    it->second.buffer.insert(it->second.buffer.end(),
 +                             bootProgressEntries.begin(),
 +                             bootProgressEntries.end());
-+    if (publisher && isAllSocketDataReady())
++    if (publisher)
 +    {
 +        tryPublish();
 +    }
 +}
 +
-+void BootProgressManager::onDeviceAdded(TransportInterface transportInterface,
++void BootProgressManager::onDeviceAdded(std::shared_ptr<PollingDevice> device,
++                                        TransportInterface transportInterface,
 +                                        const uint8_t& bus,
-+                                        const uint8_t& address, int socketId)
++                                        const uint8_t& address)
 +{
-+    // Check if poller already exists for this socketId
-+    auto existingIt = socketDataMap.find(socketId);
-+    if (existingIt != socketDataMap.end())
++    DeviceIdentity identity{transportInterface, bus, address};
++    if (!device)
 +    {
-+        lg2::warning(
-+            "Poller already exists for socketId {SOCKET_ID}, skipping device addition",
-+            "SOCKET_ID", socketId);
-+        existingIt->second.poller->updatePollStatus(true);
++        lg2::error("onDeviceAdded: device is null");
 +        return;
 +    }
 +
-+    auto device = getPollingDevice(transportInterface, bus, address);
-+    if (!device)
-+    {
-+        lg2::error("Failed to get polling device");
-+        return;
-+    }
++    int socketId = nextSocketId++;
 +    auto poller = std::make_shared<BootProgressPoller>(
-+        ctx, device, pollInterval, socketId,
++        ctx, std::move(device), pollInterval, socketId,
 +        std::bind(&BootProgressManager::onBootProgressData, this,
 +                  std::placeholders::_1, std::placeholders::_2));
-+    socketDataMap.emplace(socketId, SocketData(poller));
++    socketDataMap.emplace(socketId, SocketData(identity, poller));
 +    lg2::info(
 +        "Device added: transportInterface {TRANSPORT_INTERFACE}, bus {BUS}, address {ADDRESS}, socketId {SOCKET_ID}",
 +        "TRANSPORT_INTERFACE", static_cast<int>(transportInterface), "BUS", bus,
@@ -685,20 +816,33 @@ index 0000000..8b880bb
 +
 +void BootProgressManager::onDeviceRemoved(TransportInterface transportInterface,
 +                                          const uint8_t& bus,
-+                                          const uint8_t& address, int socketId)
++                                          const uint8_t& address)
 +{
-+    auto it = socketDataMap.find(socketId);
-+    if (it == socketDataMap.end())
++    DeviceIdentity identity{transportInterface, bus, address};
++    auto dataIt = std::find_if(socketDataMap.begin(), socketDataMap.end(),
++                               [&identity](const auto& pair) {
++                                   return pair.second.identity == identity;
++                               });
++    if (dataIt == socketDataMap.end())
 +    {
-+        lg2::error("Socket data not found for socketId {SOCKET_ID}",
-+                   "SOCKET_ID", socketId);
++        lg2::warning(
++            "Device not found for removal: transport {TRANSPORT}, bus {BUS}, address {ADDRESS}",
++            "TRANSPORT", static_cast<int>(transportInterface), "BUS", bus,
++            "ADDRESS", address);
 +        return;
 +    }
-+    it->second.poller->updatePollStatus(false);
 +    lg2::info(
 +        "Device removed: transportInterface {TRANSPORT_INTERFACE}, bus {BUS}, address {ADDRESS}, socketId {SOCKET_ID}",
 +        "TRANSPORT_INTERFACE", static_cast<int>(transportInterface), "BUS", bus,
-+        "ADDRESS", address, "SOCKET_ID", socketId);
++        "ADDRESS", address, "SOCKET_ID", dataIt->first);
++
++    dataIt->second.poller->stop();
++    socketDataMap.erase(dataIt);
++
++    if (transportInterface == TransportInterface::USB && socketDataMap.empty())
++    {
++        resetPublisherCachedState();
++    }
 +}
 +
 +void BootProgressManager::updatePollInterval(
@@ -725,18 +869,6 @@ index 0000000..8b880bb
 +    {
 +        socketData.poller->initIndices();
 +    }
-+}
-+
-+bool BootProgressManager::isAllSocketDataReady()
-+{
-+    return std::all_of(socketDataMap.begin(), socketDataMap.end(),
-+                       [](const auto& pair) {
-+                           // Consider socket data ready if:
-+                           // 1. Buffer has data
-+                           // 2. Poller is not actively polling (device removed)
-+                           return !pair.second.buffer.empty() ||
-+                                  !pair.second.poller->isPolling();
-+                       });
 +}
 +
 +void BootProgressManager::aggregateAndSortAllSocketData()
@@ -769,12 +901,21 @@ index 0000000..8b880bb
 +sdbusplus::async::task<void> BootProgressManager::periodicPublishCheck()
 +{
 +    const auto publishInterval = std::chrono::seconds(10);
++    // Sleep in small chunks so the coroutine exits promptly when the context
++    // is stopped, rather than waiting up to publishInterval for the timer.
++    const auto sleepChunk = std::chrono::milliseconds(100);
++    std::chrono::milliseconds elapsed{0};
 +    while (!ctx.stop_requested())
 +    {
-+        co_await sdbusplus::async::sleep_for(ctx, publishInterval);
-+        if (publisher)
++        co_await sdbusplus::async::sleep_for(ctx, sleepChunk);
++        elapsed += sleepChunk;
++        if (elapsed >= publishInterval && !ctx.stop_requested())
 +        {
-+            tryPublish();
++            elapsed = std::chrono::milliseconds{0};
++            if (publisher)
++            {
++                tryPublish();
++            }
 +        }
 +    }
 +    co_return;
@@ -789,10 +930,10 @@ index 0000000..8b880bb
 +}
 diff --git a/queued-boot-progress/BootProgressManager.hpp b/queued-boot-progress/BootProgressManager.hpp
 new file mode 100644
-index 0000000..f4d4c79
+index 0000000..b0f3acc
 --- /dev/null
 +++ b/queued-boot-progress/BootProgressManager.hpp
-@@ -0,0 +1,77 @@
+@@ -0,0 +1,92 @@
 +/*
 + * SPDX-FileCopyrightText: Copyright (c) 2021-2024 NVIDIA CORPORATION &
 + * AFFILIATES. All rights reserved. SPDX-License-Identifier: Apache-2.0
@@ -823,12 +964,28 @@ index 0000000..f4d4c79
 +#include <unordered_map>
 +#include <vector>
 +
++struct DeviceIdentity
++{
++    TransportInterface transport;
++    uint8_t bus;
++    uint8_t address;
++    bool operator==(const DeviceIdentity& other) const
++    {
++        return transport == other.transport && bus == other.bus &&
++               address == other.address;
++    }
++};
++
 +struct SocketData
 +{
++    DeviceIdentity identity;
 +    std::shared_ptr<BootProgressPoller> poller;
 +    std::vector<std::pair<uint32_t, uint32_t>> buffer;
 +    SocketData() = default;
-+    SocketData(std::shared_ptr<BootProgressPoller> poller) : poller(poller) {}
++    SocketData(DeviceIdentity identity,
++               std::shared_ptr<BootProgressPoller> poller) :
++        identity(identity), poller(poller)
++    {}
 +};
 +
 +class BootProgressManager
@@ -842,13 +999,12 @@ index 0000000..f4d4c79
 +        int socketId,
 +        std::vector<std::pair<uint32_t, uint32_t>> bootProgressEntries);
 +
-+    void onDeviceAdded(TransportInterface transportInterface,
-+                       const uint8_t& bus, const uint8_t& address,
-+                       int socketId);
++    void onDeviceAdded(std::shared_ptr<PollingDevice> device,
++                       TransportInterface transportInterface,
++                       const uint8_t& bus, const uint8_t& address);
 +
 +    void onDeviceRemoved(TransportInterface transportInterface,
-+                         const uint8_t& bus, const uint8_t& address,
-+                         int socketId);
++                         const uint8_t& bus, const uint8_t& address);
 +
 +    void updatePollInterval(std::chrono::milliseconds newPollInterval);
 +
@@ -863,19 +1019,19 @@ index 0000000..f4d4c79
 +    std::shared_ptr<BootProgressPublisher> publisher;
 +    std::chrono::milliseconds pollInterval;
 +    std::unordered_map<int, SocketData> socketDataMap;
++    int nextSocketId = 0;
 +    std::vector<std::pair<uint32_t, uint32_t>> allSocketProgressEntries;
 +
-+    bool isAllSocketDataReady();
 +    void aggregateAndSortAllSocketData();
 +    sdbusplus::async::task<void> periodicPublishCheck();
 +    void tryPublish();
 +};
 diff --git a/queued-boot-progress/BootProgressPoller.cpp b/queued-boot-progress/BootProgressPoller.cpp
 new file mode 100644
-index 0000000..d4647da
+index 0000000..30c36ff
 --- /dev/null
 +++ b/queued-boot-progress/BootProgressPoller.cpp
-@@ -0,0 +1,281 @@
+@@ -0,0 +1,317 @@
 +/*
 + * SPDX-FileCopyrightText: Copyright (c) 2021-2024 NVIDIA CORPORATION &
 + * AFFILIATES. All rights reserved. SPDX-License-Identifier: Apache-2.0
@@ -918,10 +1074,11 @@ index 0000000..d4647da
 +}
 +
 +sdbusplus::async::task<std::optional<uint32_t>>
-+    BootProgressPoller::readRegister(uint32_t regAddr)
++    BootProgressPoller::readRegister(uint32_t regAddr,
++                                     const std::shared_ptr<PollingDevice>& dev)
 +{
 +    uint32_t regValue = 0;
-+    if (!device->readRegisterValue(regAddr, regValue))
++    if (!dev->readRegisterValue(regAddr, regValue))
 +    {
 +        lg2::debug("Failed to read register {REG_ADDR}", "REG_ADDR",
 +                   std::format("0x{:08X}", regAddr));
@@ -939,14 +1096,14 @@ index 0000000..d4647da
 +}
 +
 +sdbusplus::async::task<std::optional<uint32_t>> BootProgressPoller::getQbaseIdx(
-+    int qnum)
++    int qnum, const std::shared_ptr<PollingDevice>& dev)
 +{
 +    if (qnum == 0)
 +    {
 +        co_return 0;
 +    }
 +
-+    auto regResult = co_await readRegister(queueIndexStart.at(0));
++    auto regResult = co_await readRegister(queueIndexStart.at(0), dev);
 +    if (!regResult.has_value())
 +    {
 +        lg2::debug("Failed to read queue base index for qnum {QNUM}", "QNUM",
@@ -961,12 +1118,13 @@ index 0000000..d4647da
 +
 +sdbusplus::async::task<
 +    std::optional<std::vector<std::pair<uint32_t, uint32_t>>>>
-+    BootProgressPoller::processQueue(int queueNumber)
++    BootProgressPoller::processQueue(int queueNumber,
++                                     const std::shared_ptr<PollingDevice>& dev)
 +{
 +    std::vector<std::pair<uint32_t, uint32_t>> bootProgressEntries;
 +    uint32_t currStart = 0, currEnd = 0, queueSize = 0;
 +
-+    auto regResult = co_await readRegister(queueIndexStart[queueNumber]);
++    auto regResult = co_await readRegister(queueIndexStart[queueNumber], dev);
 +    if (!regResult.has_value())
 +    {
 +        lg2::debug(
@@ -984,7 +1142,7 @@ index 0000000..d4647da
 +        co_return std::nullopt;
 +    }
 +
-+    auto qbase = co_await getQbaseIdx(queueNumber);
++    auto qbase = co_await getQbaseIdx(queueNumber, dev);
 +    if (!qbase.has_value())
 +    {
 +        co_return std::nullopt;
@@ -1020,20 +1178,26 @@ index 0000000..d4647da
 +    {
 +        if (currStart != lastStart)
 +        {
-+            idx = currStart;
 +            lastStart = currStart;
-+            bootProgressEntries.emplace_back(
-+                std::make_pair(0xFFFFFFFF, 0xFFFFFFFF));
-+            lg2::info(
-+                "Queue {QUEUE_NUMBER} on socket {SOCKET_ID} overflow detected: new start={START}",
-+                "QUEUE_NUMBER", queueNumber, "SOCKET_ID", socketId, "START",
-+                currStart);
++            uint32_t entriesInQueue =
++                (currEnd - currStart + queueSize) % queueSize;
++            uint32_t distToEnd = (currEnd - idx + queueSize) % queueSize;
++            if (distToEnd > entriesInQueue)
++            {
++                idx = currStart;
++                bootProgressEntries.emplace_back(
++                    std::make_pair(0xFFFFFFFF, 0xFFFFFFFF));
++                lg2::info(
++                    "Queue {QUEUE_NUMBER} on socket {SOCKET_ID} overflow detected: new start={START}",
++                    "QUEUE_NUMBER", queueNumber, "SOCKET_ID", socketId, "START",
++                    currStart);
++            }
 +        }
 +
 +        const uint32_t tsAddr = scratchRamGroup0 + (8 * idx);
 +        const uint32_t codeAddr = tsAddr + 4;
 +
-+        auto tsResult = co_await readRegister(tsAddr);
++        auto tsResult = co_await readRegister(tsAddr, dev);
 +        if (!tsResult.has_value())
 +        {
 +            lg2::debug(
@@ -1043,7 +1207,7 @@ index 0000000..d4647da
 +            co_return std::nullopt;
 +        }
 +
-+        auto codeResult = co_await readRegister(codeAddr);
++        auto codeResult = co_await readRegister(codeAddr, dev);
 +        if (!codeResult.has_value())
 +        {
 +            lg2::debug(
@@ -1080,18 +1244,31 @@ index 0000000..d4647da
 +    co_return bootProgressEntries;
 +}
 +
++void BootProgressPoller::stop()
++{
++    stopped = true;
++    device = nullptr;
++}
++
 +sdbusplus::async::task<void> BootProgressPoller::pollQueues()
 +{
-+    while (!ctx.stop_requested())
++    auto self = shared_from_this();
++    while (!ctx.stop_requested() && !stopped)
 +    {
 +        if (pollStatus)
 +        {
++            auto currentDevice = device;
++            if (!currentDevice)
++            {
++                co_await sdbusplus::async::sleep_for(ctx, pollInterval);
++                continue;
++            }
 +            bool anyReadSucceeded = false;
 +            std::vector<std::pair<uint32_t, uint32_t>> entries;
 +
 +            for (int qnum = 0; qnum < numberOfQueues; ++qnum)
 +            {
-+                auto queueResults = co_await processQueue(qnum);
++                auto queueResults = co_await processQueue(qnum, currentDevice);
 +                if (queueResults.has_value())
 +                {
 +                    anyReadSucceeded = true;
@@ -1099,8 +1276,23 @@ index 0000000..d4647da
 +                                   queueResults.value().end());
 +                }
 +            }
++
++            const int prevFailures = consecutiveFailures;
 +            consecutiveFailures =
 +                anyReadSucceeded ? 0 : (consecutiveFailures + 1);
++
++            if (anyReadSucceeded && prevFailures > 0)
++            {
++                lg2::info(
++                    "Socket {SOCKET_ID}: I2C polling recovered after {FAILURES} consecutive failures",
++                    "SOCKET_ID", socketId, "FAILURES", prevFailures);
++            }
++            else if (!anyReadSucceeded && prevFailures == 0)
++            {
++                lg2::error(
++                    "Socket {SOCKET_ID}: I2C polling failed (first failure)",
++                    "SOCKET_ID", socketId);
++            }
 +
 +            if (!entries.empty())
 +            {
@@ -1131,13 +1323,13 @@ index 0000000..d4647da
 +
 +void BootProgressPoller::updatePollStatus(bool newPollStatus)
 +{
++    if (pollStatus != newPollStatus)
++    {
++        lg2::info("Socket {SOCKET_ID}: polling {STATUS}", "SOCKET_ID", socketId,
++                  "STATUS", newPollStatus ? "enabled" : "disabled");
++    }
 +    pollStatus = newPollStatus;
 +    consecutiveFailures = 0;
-+}
-+
-+bool BootProgressPoller::isPolling() const
-+{
-+    return pollStatus;
 +}
 +
 +std::chrono::milliseconds BootProgressPoller::calculateSleepDuration() const
@@ -1159,10 +1351,10 @@ index 0000000..d4647da
 +}
 diff --git a/queued-boot-progress/BootProgressPoller.hpp b/queued-boot-progress/BootProgressPoller.hpp
 new file mode 100644
-index 0000000..5ebf3d4
+index 0000000..a6beabb
 --- /dev/null
 +++ b/queued-boot-progress/BootProgressPoller.hpp
-@@ -0,0 +1,78 @@
+@@ -0,0 +1,82 @@
 +/*
 + * SPDX-FileCopyrightText: Copyright (c) 2021-2024 NVIDIA CORPORATION &
 + * AFFILIATES. All rights reserved. SPDX-License-Identifier: Apache-2.0
@@ -1193,7 +1385,8 @@ index 0000000..5ebf3d4
 +#include <optional>
 +#include <vector>
 +
-+class BootProgressPoller
++class BootProgressPoller :
++    public std::enable_shared_from_this<BootProgressPoller>
 +{
 +  public:
 +    BootProgressPoller(sdbusplus::async::context& ctx,
@@ -1207,7 +1400,7 @@ index 0000000..5ebf3d4
 +
 +    void updatePollStatus(bool pollStatus);
 +
-+    bool isPolling() const;
++    void stop();
 +
 +  private:
 +    sdbusplus::async::context& ctx;
@@ -1216,6 +1409,7 @@ index 0000000..5ebf3d4
 +    int socketId;
 +    onBootProgressDataCallback processBootProgressData = nullptr;
 +    bool pollStatus;
++    bool stopped = false;
 +    uint32_t consecutiveFailures = 0;
 +
 +    static constexpr int numberOfQueues = 2;
@@ -1232,21 +1426,23 @@ index 0000000..5ebf3d4
 +
 +    sdbusplus::async::task<void> pollQueues();
 +    sdbusplus::async::task<std::optional<uint32_t>> readRegister(
-+        uint32_t regAddr);
++        uint32_t regAddr, const std::shared_ptr<PollingDevice>& dev);
 +    sdbusplus::async::task<
 +        std::optional<std::vector<std::pair<uint32_t, uint32_t>>>>
-+        processQueue(int queueNumber);
-+    sdbusplus::async::task<std::optional<uint32_t>> getQbaseIdx(int qnum);
++        processQueue(int queueNumber,
++                     const std::shared_ptr<PollingDevice>& dev);
++    sdbusplus::async::task<std::optional<uint32_t>> getQbaseIdx(
++        int qnum, const std::shared_ptr<PollingDevice>& dev);
 +    void parseQueueIndices(uint32_t regVal, uint32_t& start, uint32_t& end,
 +                           uint32_t& size);
 +    std::chrono::milliseconds calculateSleepDuration() const;
 +};
 diff --git a/queued-boot-progress/BootProgressPublisher.cpp b/queued-boot-progress/BootProgressPublisher.cpp
 new file mode 100644
-index 0000000..7d1974d
+index 0000000..f04edbc
 --- /dev/null
 +++ b/queued-boot-progress/BootProgressPublisher.cpp
-@@ -0,0 +1,349 @@
+@@ -0,0 +1,379 @@
 +/*
 + * SPDX-FileCopyrightText: Copyright (c) 2021-2024 NVIDIA CORPORATION &
 + * AFFILIATES. All rights reserved. SPDX-License-Identifier: Apache-2.0
@@ -1266,8 +1462,12 @@ index 0000000..7d1974d
 +
 +#include "BootProgressPublisher.hpp"
 +
++#include "dbus_utils.hpp"
++
 +#include <phosphor-logging/lg2.hpp>
 +
++#include <algorithm>
++#include <array>
 +#include <format>
 +
 +constexpr auto bootProgressOem = "OEM";
@@ -1284,6 +1484,13 @@ index 0000000..7d1974d
 +constexpr auto efiIoBus = 0x02;
 +constexpr auto efiSoftware = 0x03;
 +
++// PSC FMC IST boot progress codes
++constexpr auto pscFmcSubClass = 0xC1;
++constexpr auto pscFmcSocketClass0 = 0x30;
++constexpr auto pscFmcSocketClass1 = 0x31;
++constexpr std::array<uint16_t, 3> pscFmcIstOperations = {
++    0xC0C2, 0xC748, 0xC349};
++
 +// EFI_STATUS_CODE_SUBCLASS
 +constexpr auto efiIoBusPci = 0x01;
 +constexpr auto efiSoftwareDxeCore = 0x04;
@@ -1297,14 +1504,37 @@ index 0000000..7d1974d
 +constexpr auto efiSwOsLoaderStart = 0x8000;
 +constexpr auto efiSwBsPcExitBootServices = 0x1019;
 +
++static bool isIstBootCode(uint32_t progressCode)
++{
++    const uint8_t typeClassByte = (progressCode >> 24) & 0xFF;
++    const uint8_t codeType = (typeClassByte >> 6) & 0x03;
++    const uint8_t codeClass = typeClassByte & 0x3F;
++    const uint8_t codeSubClass = (progressCode >> 16) & 0xFF;
++    const uint16_t codeOperation = progressCode & 0xFFFF;
++
++    if (codeType != efiProgressCode ||
++        (codeClass != pscFmcSocketClass0 && codeClass != pscFmcSocketClass1) ||
++        codeSubClass != pscFmcSubClass)
++    {
++        return false;
++    }
++
++    return std::ranges::find(pscFmcIstOperations, codeOperation) !=
++           std::ranges::end(pscFmcIstOperations);
++}
++
 +constexpr auto bootProgressService = "xyz.openbmc_project.State.Host";
 +constexpr auto bootProgressObject = "/xyz/openbmc_project/state/host0";
 +constexpr auto bootProgressInf = "xyz.openbmc_project.State.Boot.Progress";
 +
-+BootProgressPublisher::BootProgressPublisher(sdbusplus::async::context& ctx,
-+                                             const std::string& snoopDbus,
-+                                             const std::string& snoopObject) :
-+    PostObject(ctx.get_bus(), snoopObject.c_str()), ctx(ctx)
++BootProgressPublisher::BootProgressPublisher(
++    sdbusplus::async::context& ctx, const std::string& snoopDbus,
++    const std::string& snoopObject,
++    std::shared_ptr<IDbusPropertyAccess> dbusAccess,
++    std::shared_ptr<CakBootProgressPublisher> cakPublisher) :
++    PostObject(ctx.get_bus(), snoopObject.c_str()),
++    cakBootProgressPublisher(std::move(cakPublisher)),
++    dbusAccess(std::move(dbusAccess))
 +{
 +    this->emit_object_added();
 +    ctx.get_bus().request_name(snoopDbus.c_str());
@@ -1341,6 +1571,16 @@ index 0000000..7d1974d
 +            this->value(std::make_tuple(code, timeStampOffset));
 +
 +            latestOem = std::format("0x{:08X}", progressCode);
++
++            if (isIstBootCode(progressCode))
++            {
++                latestOem = "ISTBoot";
++            }
++
++            if (cakBootProgressPublisher)
++            {
++                cakBootProgressPublisher->onProgressCode(progressCode);
++            }
 +
 +            /* Stage arbitration logic:
 +             * - Non-OEM stages (PCIInit, SystemInitComplete, etc.) take
@@ -1470,6 +1710,14 @@ index 0000000..7d1974d
 +            return bootProgressPciInit;
 +        }
 +    }
++    // PSC FMC IST boot (socket 0 or socket 1)
++    else if (isIstBootCode(progressCode))
++    {
++        lg2::info("IST boot detected (socket {SOCKET}, operation 0x{OP:04X})",
++                  "SOCKET", codeClass - pscFmcSocketClass0, "OP",
++                  codeOperation);
++        return bootProgressOem;
++    }
 +    // Fallback to OEM if no conditions met
 +    return bootProgressOem;
 +}
@@ -1480,14 +1728,12 @@ index 0000000..7d1974d
 +    std::string stage =
 +        "xyz.openbmc_project.State.Boot.Progress.ProgressStages." +
 +        progressStage;
-+    auto bootProgressProxy = sdbusplus::async::proxy()
-+                                 .service(bootProgressService)
-+                                 .path(bootProgressObject)
-+                                 .interface(bootProgressInf);
 +
 +    try
 +    {
-+        co_await bootProgressProxy.set_property(ctx, "BootProgress", stage);
++        co_await dbusAccess->setProperty(bootProgressService,
++                                         bootProgressObject, bootProgressInf,
++                                         "BootProgress", stage);
 +    }
 +    catch (const std::exception& e)
 +    {
@@ -1502,44 +1748,17 @@ index 0000000..7d1974d
 +    BootProgressPublisher::updateBootProgressLastUpdateProperty(
 +        uint64_t bootProgressLastUpdate)
 +{
-+    auto bootProgressProxy = sdbusplus::async::proxy()
-+                                 .service(bootProgressService)
-+                                 .path(bootProgressObject)
-+                                 .interface(bootProgressInf);
-+
 +    try
 +    {
-+        co_await bootProgressProxy.set_property(ctx, "BootProgressLastUpdate",
-+                                                bootProgressLastUpdate);
++        co_await dbusAccess->setProperty(
++            bootProgressService, bootProgressObject, bootProgressInf,
++            "BootProgressLastUpdate", bootProgressLastUpdate);
 +    }
 +    catch (const std::exception& e)
 +    {
-+        lg2::error(
++        lg2::debug(
 +            "D-Bus Call failed to set BootProgressLastUpdate property to {TS}: {ERROR}",
 +            "TS", bootProgressLastUpdate, "ERROR", e.what());
-+    }
-+    co_return;
-+}
-+
-+sdbusplus::async::task<void>
-+    BootProgressPublisher::updateBootProgressOemProperty(
-+        const std::string& oemLastState)
-+{
-+    auto bootProgressProxy = sdbusplus::async::proxy()
-+                                 .service(bootProgressService)
-+                                 .path(bootProgressObject)
-+                                 .interface(bootProgressInf);
-+
-+    try
-+    {
-+        co_await bootProgressProxy.set_property(ctx, "BootProgressOem",
-+                                                oemLastState);
-+    }
-+    catch (const std::exception& e)
-+    {
-+        lg2::error(
-+            "D-Bus Call failed to set BootProgressOem property to '{OEM}': {ERROR}",
-+            "OEM", oemLastState, "ERROR", e.what());
 +    }
 +    co_return;
 +}
@@ -1565,6 +1784,9 @@ index 0000000..7d1974d
 +
 +    if (updateStage)
 +    {
++        lg2::info("BootProgress stage: {OLD} -> {NEW}", "OLD",
++                  lastPublishedStage.empty() ? "(none)" : lastPublishedStage,
++                  "NEW", stage);
 +        co_await updateBootProgressProperty(stage);
 +        lastPublishedStage = stage;
 +    }
@@ -1573,7 +1795,6 @@ index 0000000..7d1974d
 +     * update */
 +    if (!oem.empty() && (oem != lastPublishedOem || lastPublishedOem.empty()))
 +    {
-+        co_await updateBootProgressOemProperty(oem);
 +        lastPublishedOem = oem;
 +    }
 +
@@ -1595,13 +1816,18 @@ index 0000000..7d1974d
 +    lastPublishedOem.clear();
 +    lastPublishedTimestamp = 0;
 +    lastDbusUpdateTime = std::chrono::steady_clock::time_point{};
++
++    if (cakBootProgressPublisher)
++    {
++        cakBootProgressPublisher->resetCachedState();
++    }
 +}
 diff --git a/queued-boot-progress/BootProgressPublisher.hpp b/queued-boot-progress/BootProgressPublisher.hpp
 new file mode 100644
-index 0000000..66438c2
+index 0000000..155a325
 --- /dev/null
 +++ b/queued-boot-progress/BootProgressPublisher.hpp
-@@ -0,0 +1,59 @@
+@@ -0,0 +1,66 @@
 +/*
 + * SPDX-FileCopyrightText: Copyright (c) 2021-2024 NVIDIA CORPORATION &
 + * AFFILIATES. All rights reserved. SPDX-License-Identifier: Apache-2.0
@@ -1620,20 +1846,27 @@ index 0000000..66438c2
 + */
 +#pragma once
 +
++#include "CakBootProgressPublisher.hpp"
++#include "dbus_utils.hpp"
 +#include "lpcsnoop/snoop.hpp"
 +
 +#include <sdbusplus/async.hpp>
++#include <xyz/openbmc_project/State/Boot/Progress/server.hpp>
 +
 +#include <chrono>
++#include <cstddef>
++#include <memory>
 +#include <string>
 +#include <vector>
 +
 +class BootProgressPublisher : public PostObject
 +{
 +  public:
-+    BootProgressPublisher(sdbusplus::async::context& ctx,
-+                          const std::string& snoopDbus,
-+                          const std::string& snoopObject);
++    BootProgressPublisher(
++        sdbusplus::async::context& ctx, const std::string& snoopDbus,
++        const std::string& snoopObject,
++        std::shared_ptr<IDbusPropertyAccess> dbusAccess,
++        std::shared_ptr<CakBootProgressPublisher> cakPublisher = nullptr);
 +
 +    sdbusplus::async::task<void> update(
 +        const std::vector<std::pair<uint32_t, uint32_t>> progressCodeData);
@@ -1641,7 +1874,6 @@ index 0000000..66438c2
 +    void resetCachedState();
 +
 +  private:
-+    sdbusplus::async::context& ctx;
 +    // Cache last published values to avoid redundant D-Bus updates
 +    std::string lastPublishedStage;
 +    std::string lastPublishedOem;
@@ -1651,12 +1883,13 @@ index 0000000..66438c2
 +    // Minimum interval between D-Bus property updates (milliseconds)
 +    static constexpr uint32_t dbusUpdateIntervalMs = 100;
 +
++    std::shared_ptr<CakBootProgressPublisher> cakBootProgressPublisher;
++    std::shared_ptr<IDbusPropertyAccess> dbusAccess;
++
 +    sdbusplus::async::task<void> updateBootProgressProperty(
 +        const std::string& progressStage);
 +    sdbusplus::async::task<void> updateBootProgressLastUpdateProperty(
 +        uint64_t bootProgressLastUpdate);
-+    sdbusplus::async::task<void> updateBootProgressOemProperty(
-+        const std::string& oemLastState);
 +    std::string getSbmrBootProgressStage(const uint32_t& progressCode);
 +    sdbusplus::async::task<void> flushPendingUpdates(const std::string& stage,
 +                                                     const std::string& oem);
@@ -1676,12 +1909,222 @@ index 0000000..35b5e0c
 +using onBootProgressDataCallback = std::function<void(
 +    int socketId, std::vector<std::pair<uint32_t /*timestamp*/,
 +                                        uint32_t /*progresscodes*/>>)>;
+diff --git a/queued-boot-progress/CakBootProgressPublisher.cpp b/queued-boot-progress/CakBootProgressPublisher.cpp
+new file mode 100644
+index 0000000..9ae8644
+--- /dev/null
++++ b/queued-boot-progress/CakBootProgressPublisher.cpp
+@@ -0,0 +1,134 @@
++/*
++ * SPDX-FileCopyrightText: Copyright (c) 2021-2024 NVIDIA CORPORATION &
++ * AFFILIATES. All rights reserved. SPDX-License-Identifier: Apache-2.0
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ * http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++
++#include "CakBootProgressPublisher.hpp"
++
++#include <phosphor-logging/lg2.hpp>
++
++static constexpr auto cakBootProgressObject =
++    "/xyz/openbmc_project/state/boot/cak0";
++
++// CAK-specific progress codes — CPU index encoded in high byte as (0x70 +
++// cpuIndex); lower 3 bytes identify the event type.
++static constexpr uint32_t cpuIndexBase = 0x70u;
++static constexpr uint32_t cpuBootStart = 0x00C0C001u;
++static constexpr uint32_t cpuCakEnter = 0x00C1C08Au;
++static constexpr uint32_t cpuCakExit = 0x00C1C089u;
++
++CakBootProgressPublisher::CakBootProgressPublisher(
++    sdbusplus::async::context& context, size_t cakCpuCount) :
++    ctx(context), cakCpuCount(cakCpuCount)
++{
++    if (cakCpuCount == 0)
++    {
++        return;
++    }
++    bootProgressObj = std::make_unique<BootProgressObject>(
++        ctx.get_bus(), cakBootProgressObject,
++        BootProgressObject::action::emit_object_added);
++    bootProgressObj->bootProgress(BootProgressInterface::ProgressStages::OEM);
++    cakCpuStages.assign(cakCpuCount, CakStage::EarlyBoot);
++    publishCakStageIfChanged("EarlyBoot");
++}
++
++void CakBootProgressPublisher::onProgressCode(uint32_t progressCode)
++{
++    if (cakCpuCount == 0)
++    {
++        return;
++    }
++    updateCakState(progressCode);
++}
++
++void CakBootProgressPublisher::resetCachedState()
++{
++    if (cakCpuCount == 0)
++    {
++        return;
++    }
++    lg2::debug("Reset cached CAK BootProgress state");
++    cakCpuStages.assign(cakCpuCount, CakStage::EarlyBoot);
++    lastPublishedStage.clear();
++    publishCakStageIfChanged("EarlyBoot");
++}
++
++void CakBootProgressPublisher::publishCakStageFromStates()
++{
++    bool allComplete = true;
++    bool allWaiting = true;
++    for (CakStage s : cakCpuStages)
++    {
++        allComplete = allComplete && (s == CakStage::Complete);
++        allWaiting = allWaiting && (s == CakStage::Waiting);
++        if (!allComplete && !allWaiting)
++        {
++            break;
++        }
++    }
++    publishCakStageIfChanged(allComplete  ? "Complete"
++                             : allWaiting ? "Waiting"
++                                          : "EarlyBoot");
++}
++
++void CakBootProgressPublisher::updateCakState(uint32_t progressCode)
++{
++    const uint32_t highByte = progressCode >> 24;
++    if (highByte < cpuIndexBase)
++    {
++        return;
++    }
++
++    const size_t cpuIndex = highByte - cpuIndexBase;
++    if (cpuIndex >= cakCpuStages.size())
++    {
++        return;
++    }
++
++    const uint32_t eventCode = progressCode & 0x00FFFFFFu;
++    if (eventCode == cpuBootStart)
++    {
++        cakCpuStages[cpuIndex] = CakStage::EarlyBoot;
++    }
++    else if (eventCode == cpuCakEnter)
++    {
++        cakCpuStages[cpuIndex] = CakStage::Waiting;
++    }
++    else if (eventCode == cpuCakExit)
++    {
++        cakCpuStages[cpuIndex] = CakStage::Complete;
++    }
++    else
++    {
++        return;
++    }
++
++    publishCakStageFromStates();
++}
++
++void CakBootProgressPublisher::publishCakStageIfChanged(
++    const std::string& stage)
++{
++    if (!bootProgressObj || stage == lastPublishedStage)
++    {
++        return;
++    }
++    lg2::info("CAK BootProgress stage: {OLD} -> {NEW}", "OLD",
++              lastPublishedStage.empty() ? "(none)" : lastPublishedStage, "NEW",
++              stage);
++    bootProgressObj->bootProgress(BootProgressInterface::ProgressStages::OEM);
++    lastPublishedStage = stage;
++}
+diff --git a/queued-boot-progress/CakBootProgressPublisher.hpp b/queued-boot-progress/CakBootProgressPublisher.hpp
+new file mode 100644
+index 0000000..0e97aed
+--- /dev/null
++++ b/queued-boot-progress/CakBootProgressPublisher.hpp
+@@ -0,0 +1,64 @@
++/*
++ * SPDX-FileCopyrightText: Copyright (c) 2021-2024 NVIDIA CORPORATION &
++ * AFFILIATES. All rights reserved. SPDX-License-Identifier: Apache-2.0
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ * http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++#pragma once
++
++#include <sdbusplus/async.hpp>
++#include <sdbusplus/server/object.hpp>
++#include <xyz/openbmc_project/State/Boot/Progress/server.hpp>
++
++#include <cstddef>
++#include <memory>
++#include <string>
++#include <vector>
++
++/**
++ * Publishes CAK (CPU Authentication Key) boot progress to a dedicated D-Bus
++ * object. Tracks CAK-specific progress codes and aggregates per-CPU state into
++ * a single published stage (EarlyBoot, Waiting, Complete).
++ */
++class CakBootProgressPublisher
++{
++  public:
++    CakBootProgressPublisher(sdbusplus::async::context& ctx,
++                             size_t cakCpuCount);
++
++    void onProgressCode(uint32_t progressCode);
++    void resetCachedState();
++
++  private:
++    enum class CakStage
++    {
++        EarlyBoot,
++        Waiting,
++        Complete,
++    };
++
++    using BootProgressInterface =
++        sdbusplus::xyz::openbmc_project::State::Boot::server::Progress;
++    using BootProgressObject =
++        sdbusplus::server::object_t<BootProgressInterface>;
++
++    sdbusplus::async::context& ctx;
++    const size_t cakCpuCount;
++    std::unique_ptr<BootProgressObject> bootProgressObj;
++    std::vector<CakStage> cakCpuStages;
++    std::string lastPublishedStage;
++
++    void updateCakState(uint32_t progressCode);
++    void publishCakStageIfChanged(const std::string& stage);
++    void publishCakStageFromStates();
++};
 diff --git a/queued-boot-progress/ConfigReader.hpp b/queued-boot-progress/ConfigReader.hpp
 new file mode 100644
-index 0000000..54054bc
+index 0000000..d1a5b93
 --- /dev/null
 +++ b/queued-boot-progress/ConfigReader.hpp
-@@ -0,0 +1,193 @@
+@@ -0,0 +1,220 @@
 +/*
 + * SPDX-FileCopyrightText: Copyright (c) 2021-2024 NVIDIA CORPORATION &
 + * AFFILIATES. All rights reserved. SPDX-License-Identifier: Apache-2.0
@@ -1706,6 +2149,7 @@ index 0000000..54054bc
 +#include <phosphor-logging/lg2.hpp>
 +
 +#include <chrono>
++#include <cstddef>
 +#include <cstdint>
 +#include <cstdlib>
 +#include <string>
@@ -1721,6 +2165,8 @@ index 0000000..54054bc
 +    uint16_t usbVendorId = 0x0955;
 +    uint16_t usbProductId = 0x7410;
 +    std::chrono::seconds usbRescanInterval = std::chrono::seconds(100);
++    size_t cakCpuCount = 0;
++    bool cakEnabled = false;
 +};
 +
 +class ConfigReader
@@ -1735,10 +2181,12 @@ index 0000000..54054bc
 +            {"transport-interface", required_argument, nullptr, 'i'},
 +            {"i2c-bus", required_argument, nullptr, 'b'},
 +            {"i2c-address", required_argument, nullptr, 'a'},
++            {"cak-cpu-count", required_argument, nullptr, 'c'},
++            {"cak", no_argument, nullptr, 'k'},
 +            {nullptr, 0, nullptr, 0}};
 +        std::vector<int> busList;
 +        std::vector<int> addrList;
-+        while ((opt = getopt_long(argc, argv, "p:i:b:a:", long_options,
++        while ((opt = getopt_long(argc, argv, "p:i:b:a:c:k", long_options,
 +                                  nullptr)) != -1)
 +        {
 +            switch (opt)
@@ -1781,7 +2229,7 @@ index 0000000..54054bc
 +                case 'b':
 +                    try
 +                    {
-+                        auto busId = std::stoi(optarg);
++                        auto busId = std::stoi(optarg, nullptr, 0);
 +                        if (busId < 0 || busId > 255)
 +                        {
 +                            lg2::error("Invalid i2c bus: {BUS}", "BUS", optarg);
@@ -1798,7 +2246,7 @@ index 0000000..54054bc
 +                case 'a':
 +                    try
 +                    {
-+                        auto addrId = std::stoi(optarg);
++                        auto addrId = std::stoi(optarg, nullptr, 0);
 +                        if (addrId < 0 || addrId > 255)
 +                        {
 +                            lg2::error("Invalid i2c address: {ADDRESS}",
@@ -1813,6 +2261,28 @@ index 0000000..54054bc
 +                                   optarg);
 +                        return false;
 +                    }
++                    break;
++                case 'c':
++                    try
++                    {
++                        auto count = std::stoul(optarg);
++                        if (count > 2)
++                        {
++                            lg2::error("Invalid cak-cpu-count: {COUNT}",
++                                       "COUNT", optarg);
++                            return false;
++                        }
++                        config.cakCpuCount = count;
++                    }
++                    catch (const std::exception& e)
++                    {
++                        lg2::error("Invalid cak-cpu-count: {COUNT}", "COUNT",
++                                   optarg);
++                        return false;
++                    }
++                    break;
++                case 'k':
++                    config.cakEnabled = true;
 +                    break;
 +                default:
 +                    lg2::error("Invalid option: {OPTION}", "OPTION", opt);
@@ -1877,10 +2347,10 @@ index 0000000..54054bc
 +};
 diff --git a/queued-boot-progress/I2CPollingDevice.cpp b/queued-boot-progress/I2CPollingDevice.cpp
 new file mode 100644
-index 0000000..483dc5f
+index 0000000..00235df
 --- /dev/null
 +++ b/queued-boot-progress/I2CPollingDevice.cpp
-@@ -0,0 +1,194 @@
+@@ -0,0 +1,239 @@
 +/*
 + * SPDX-FileCopyrightText: Copyright (c) 2021-2024 NVIDIA CORPORATION &
 + * AFFILIATES. All rights reserved. SPDX-License-Identifier: Apache-2.0
@@ -1898,8 +2368,9 @@ index 0000000..483dc5f
 + * limitations under the License.
 + */
 +
++#include "I2CPollingDevice.hpp"
++
 +#include "BootProgressManager.hpp"
-+#include "PollingDevice.hpp"
 +
 +#include <fcntl.h>
 +#include <linux/i2c-dev.h>
@@ -1916,7 +2387,11 @@ index 0000000..483dc5f
 +                                   const uint8_t& address) :
 +    busPath(std::format("/dev/i2c-{}", i2cBus)), deviceAddress(address)
 +{
-+    openDevice();
++    discardStaleBlockReadIfAny();
++    if (i2cFileDescriptor < 0)
++    {
++        openDevice();
++    }
 +}
 +
 +I2CPollingDevice::~I2CPollingDevice()
@@ -1977,9 +2452,14 @@ index 0000000..483dc5f
 +    std::vector<uint8_t> dummyRead;
 +    if (!i2cWriteRead(writeData, dummyRead))
 +    {
-+        lg2::debug("SET_READ_ADDR failed for register {REG_ADDR}", "REG_ADDR",
-+                   regAddrStr);
-+        return false;
++        discardStaleBlockReadIfAny();
++        openDevice();
++        if (!i2cWriteRead(writeData, dummyRead))
++        {
++            lg2::debug("SET_READ_ADDR failed for register {REG_ADDR}",
++                       "REG_ADDR", regAddrStr);
++            return false;
++        }
 +    }
 +    std::vector<uint8_t> blockReadCmd = {blockRead};
 +    std::vector<uint8_t> readBuf(5);
@@ -2000,6 +2480,11 @@ index 0000000..483dc5f
 +               (static_cast<uint32_t>(readBuf[3]) << 16) |
 +               (static_cast<uint32_t>(readBuf[2]) << 8) |
 +               static_cast<uint32_t>(readBuf[1]);
++    if (!deviceHealthy)
++    {
++        lg2::info("I2C device {BUS_PATH} recovered", "BUS_PATH", busPath);
++        deviceHealthy = true;
++    }
 +    return true;
 +}
 +
@@ -2007,8 +2492,12 @@ index 0000000..483dc5f
 +{
 +    if (!openDevice())
 +    {
-+        lg2::debug("Failed to open I2C device: {BUS_PATH}", "BUS_PATH",
-+                   busPath);
++        if (deviceHealthy)
++        {
++            lg2::error("Failed to open I2C device: {BUS_PATH}", "BUS_PATH",
++                       busPath);
++            deviceHealthy = false;
++        }
 +        return false;
 +    }
 +
@@ -2018,9 +2507,13 @@ index 0000000..483dc5f
 +        return true;
 +    }
 +    closeDevice();
-+    lg2::debug(
-+        "I2C ioctl failed (errno: {ERRNO}), closed fd to release kernel reference: {BUS_PATH}",
-+        "ERRNO", errno, "BUS_PATH", busPath);
++    if (deviceHealthy)
++    {
++        lg2::error(
++            "I2C ioctl failed (errno: {ERRNO}), closed fd to release kernel reference: {BUS_PATH}",
++            "ERRNO", errno, "BUS_PATH", busPath);
++        deviceHealthy = false;
++    }
 +    return false;
 +}
 +
@@ -2064,143 +2557,45 @@ index 0000000..483dc5f
 +    return true;
 +}
 +
++void I2CPollingDevice::discardStaleBlockReadIfAny()
++{
++    static constexpr uint8_t blockRead = 0xf3;
++    static constexpr size_t blockReadPayloadLen = 5;
++
++    openDevice();
++    if (i2cFileDescriptor < 0)
++    {
++        return;
++    }
++
++    std::vector<uint8_t> blockReadCmd = {blockRead};
++    std::vector<uint8_t> readBuf(blockReadPayloadLen);
++    i2cWriteRead(blockReadCmd, readBuf);
++}
++
 +void initializeI2CDevices(std::shared_ptr<BootProgressManager> mgr,
 +                          const I2CDeviceList& deviceList)
 +{
-+    int socketId = 0;
-+    for (const auto& device : deviceList)
++    for (const auto& [bus, address] : deviceList)
 +    {
-+        mgr->onDeviceAdded(TransportInterface::I2C, device.first, device.second,
-+                           socketId);
-+        socketId++;
++        auto device = std::make_shared<I2CPollingDevice>(bus, address);
++        if (!device)
++        {
++            lg2::error(
++                "Failed to create I2C polling device for bus {BUS}, address {ADDRESS}",
++                "BUS", bus, "ADDRESS", address);
++            continue;
++        }
++        mgr->onDeviceAdded(std::move(device), TransportInterface::I2C, bus,
++                           address);
 +    }
 +}
-diff --git a/queued-boot-progress/PollingDevice.cpp b/queued-boot-progress/PollingDevice.cpp
+diff --git a/queued-boot-progress/I2CPollingDevice.hpp b/queued-boot-progress/I2CPollingDevice.hpp
 new file mode 100644
-index 0000000..9036526
+index 0000000..89af542
 --- /dev/null
-+++ b/queued-boot-progress/PollingDevice.cpp
-@@ -0,0 +1,114 @@
-+/*
-+ * SPDX-FileCopyrightText: Copyright (c) 2021-2024 NVIDIA CORPORATION &
-+ * AFFILIATES. All rights reserved. SPDX-License-Identifier: Apache-2.0
-+ *
-+ * Licensed under the Apache License, Version 2.0 (the "License");
-+ * you may not use this file except in compliance with the License.
-+ * You may obtain a copy of the License at
-+ *
-+ * http://www.apache.org/licenses/LICENSE-2.0
-+ *
-+ * Unless required by applicable law or agreed to in writing, software
-+ * distributed under the License is distributed on an "AS IS" BASIS,
-+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-+ * See the License for the specific language governing permissions and
-+ * limitations under the License.
-+ */
-+
-+#include "PollingDevice.hpp"
-+
-+#include "BootProgressManager.hpp"
-+
-+#include <phosphor-logging/lg2.hpp>
-+
-+PollingDeviceEnumerator::PollingDeviceEnumerator(
-+    sdbusplus::async::context& ctx, std::shared_ptr<BootProgressManager> mgr) :
-+    ctx(ctx), manager(mgr)
-+{}
-+
-+int PollingDeviceEnumerator::addDeviceAndGetSocketId(uint8_t bus,
-+                                                     uint8_t address)
-+{
-+    int socketId = nextSocketId++;
-+    deviceToSocketMap[std::make_pair(bus, address)] = socketId;
-+    lg2::debug(
-+        "Added device mapping: bus {BUS} address {ADDRESS} -> socket {SOCKET_ID}",
-+        "BUS", static_cast<int>(bus), "ADDRESS", static_cast<int>(address),
-+        "SOCKET_ID", socketId);
-+    return socketId;
-+}
-+
-+int PollingDeviceEnumerator::removeDeviceAndGetSocketId(uint8_t bus,
-+                                                        uint8_t address)
-+{
-+    auto deviceKey = std::make_pair(bus, address);
-+    auto it = deviceToSocketMap.find(deviceKey);
-+
-+    if (it == deviceToSocketMap.end())
-+    {
-+        lg2::warning(
-+            "Device mapping not found for removal: bus {BUS} address {ADDRESS}",
-+            "BUS", static_cast<int>(bus), "ADDRESS", static_cast<int>(address));
-+        return -1;
-+    }
-+
-+    int socketId = it->second;
-+    lg2::debug(
-+        "Removed device mapping: bus {BUS} address {ADDRESS} -> socket {SOCKET_ID}",
-+        "BUS", static_cast<int>(bus), "ADDRESS", static_cast<int>(address),
-+        "SOCKET_ID", socketId);
-+    deviceToSocketMap.erase(it);
-+    return socketId;
-+}
-+
-+std::shared_ptr<PollingDevice> getPollingDevice(
-+    TransportInterface transportInterface, const uint8_t& bus,
-+    const uint8_t& address)
-+{
-+    switch (transportInterface)
-+    {
-+        case TransportInterface::I2C:
-+        {
-+            lg2::info(
-+                "Creating I2CPollingDevice for bus {BUS} and address {ADDRESS}",
-+                "BUS", static_cast<int>(bus), "ADDRESS",
-+                static_cast<int>(address));
-+            return std::make_shared<I2CPollingDevice>(bus, address);
-+        }
-+        case TransportInterface::USB:
-+        {
-+            lg2::info(
-+                "Creating USBPollingDevice for bus {BUS} and address {ADDRESS}",
-+                "BUS", static_cast<int>(bus), "ADDRESS",
-+                static_cast<int>(address));
-+            return std::make_shared<USBPollingDevice>(bus, address);
-+        }
-+        default:
-+        {
-+            lg2::error("Unsupported transport interface: {INTERFACE}",
-+                       "INTERFACE", static_cast<int>(transportInterface));
-+            return nullptr;
-+        }
-+    }
-+}
-+
-+std::shared_ptr<PollingDeviceEnumerator> getPollingDeviceEnumerator(
-+    sdbusplus::async::context& ctx, std::shared_ptr<BootProgressManager> mgr,
-+    TransportInterface transportInterface, uint16_t vendorId,
-+    uint16_t productId, std::chrono::seconds rescanInterval)
-+{
-+    switch (transportInterface)
-+    {
-+        case TransportInterface::USB:
-+        {
-+            return std::make_shared<USBDeviceEnumerator>(
-+                ctx, mgr, vendorId, productId, rescanInterval);
-+        }
-+        default:
-+        {
-+            lg2::error("Unsupported transport interface: {INTERFACE}",
-+                       "INTERFACE", static_cast<int>(transportInterface));
-+            return nullptr;
-+        }
-+    }
-+}
-diff --git a/queued-boot-progress/PollingDevice.hpp b/queued-boot-progress/PollingDevice.hpp
-new file mode 100644
-index 0000000..3c7c757
---- /dev/null
-+++ b/queued-boot-progress/PollingDevice.hpp
-@@ -0,0 +1,171 @@
++++ b/queued-boot-progress/I2CPollingDevice.hpp
+@@ -0,0 +1,65 @@
 +/*
 + * SPDX-FileCopyrightText: Copyright (c) 2021-2024 NVIDIA CORPORATION &
 + * AFFILIATES. All rights reserved. SPDX-License-Identifier: Apache-2.0
@@ -2220,14 +2615,132 @@ index 0000000..3c7c757
 +
 +#pragma once
 +
-+#include <libusb-1.0/libusb.h>
++#include "PollingDevice.hpp"
++
 +#include <linux/i2c-dev.h>
 +#include <linux/i2c.h>
++
++#include <cstdint>
++#include <memory>
++#include <string>
++#include <utility>
++#include <vector>
++
++class BootProgressManager;
++
++using I2CDeviceList =
++    std::vector<std::pair<uint8_t /* bus */, uint8_t /* address */>>;
++
++void initializeI2CDevices(std::shared_ptr<BootProgressManager> mgr,
++                          const I2CDeviceList& deviceList);
++
++class I2CPollingDevice : public PollingDevice
++{
++  public:
++    I2CPollingDevice(const uint8_t& i2cBus, const uint8_t& deviceAddress);
++    ~I2CPollingDevice() override;
++
++    I2CPollingDevice(const I2CPollingDevice&) = delete;
++    I2CPollingDevice& operator=(const I2CPollingDevice&) = delete;
++    I2CPollingDevice(I2CPollingDevice&&) = delete;
++    I2CPollingDevice& operator=(I2CPollingDevice&&) = delete;
++
++    bool readRegisterValue(uint32_t regAddr, uint32_t& regValue) override;
++
++  private:
++    std::string busPath;
++    uint8_t deviceAddress;
++    int i2cFileDescriptor = -1;
++
++    bool openDevice();
++    void closeDevice();
++    /** 0xF3 block read only; does not retry F1. Ctor + readRegisterValue on F1
++     * failure. */
++    void discardStaleBlockReadIfAny();
++    bool performIoctlWithRetry(i2c_rdwr_ioctl_data& msgReadWrite);
++    bool i2cWriteRead(std::vector<uint8_t> writeData,
++                      std::vector<uint8_t>& readBuf);
++};
+diff --git a/queued-boot-progress/PollingDevice.cpp b/queued-boot-progress/PollingDevice.cpp
+new file mode 100644
+index 0000000..a9ca0fe
+--- /dev/null
++++ b/queued-boot-progress/PollingDevice.cpp
+@@ -0,0 +1,44 @@
++/*
++ * SPDX-FileCopyrightText: Copyright (c) 2021-2024 NVIDIA CORPORATION &
++ * AFFILIATES. All rights reserved. SPDX-License-Identifier: Apache-2.0
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ * http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++
++#include "PollingDevice.hpp"
++
++PollingDeviceEnumerator::PollingDeviceEnumerator(
++    sdbusplus::async::context& ctx, OnDeviceAddedCallback onAdded,
++    OnDeviceRemovedCallback onRemoved) :
++    ctx(ctx), onDeviceAdded(std::move(onAdded)),
++    onDeviceRemoved(std::move(onRemoved))
++{}
++
++void PollingDeviceEnumerator::notifyDeviceAdded(
++    std::shared_ptr<PollingDevice> device, TransportInterface transport,
++    uint8_t bus, uint8_t address)
++{
++    if (onDeviceAdded)
++    {
++        onDeviceAdded(std::move(device), transport, bus, address);
++    }
++}
++
++void PollingDeviceEnumerator::notifyDeviceRemoved(TransportInterface transport,
++                                                  uint8_t bus, uint8_t address)
++{
++    if (onDeviceRemoved)
++    {
++        onDeviceRemoved(transport, bus, address);
++    }
++}
+diff --git a/queued-boot-progress/PollingDevice.hpp b/queued-boot-progress/PollingDevice.hpp
+new file mode 100644
+index 0000000..feb0ef1
+--- /dev/null
++++ b/queued-boot-progress/PollingDevice.hpp
+@@ -0,0 +1,81 @@
++/*
++ * SPDX-FileCopyrightText: Copyright (c) 2021-2024 NVIDIA CORPORATION &
++ * AFFILIATES. All rights reserved. SPDX-License-Identifier: Apache-2.0
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ * http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++
++#pragma once
 +
 +#include <sdbusplus/async.hpp>
 +
 +#include <chrono>
 +#include <cstdint>
++#include <functional>
 +#include <memory>
 +#include <string>
 +#include <unordered_map>
@@ -2254,55 +2767,15 @@ index 0000000..3c7c757
 +    virtual ~PollingDevice() = default;
 +
 +    virtual bool readRegisterValue(uint32_t regAddr, uint32_t& regValue) = 0;
++
++  protected:
++    bool deviceHealthy = true;
 +};
 +
-+class I2CPollingDevice : public PollingDevice
-+{
-+  public:
-+    I2CPollingDevice(const uint8_t& i2cBus, const uint8_t& deviceAddress);
-+    ~I2CPollingDevice() override;
-+
-+    I2CPollingDevice(const I2CPollingDevice&) = delete;
-+    I2CPollingDevice& operator=(const I2CPollingDevice&) = delete;
-+    I2CPollingDevice(I2CPollingDevice&&) = delete;
-+    I2CPollingDevice& operator=(I2CPollingDevice&&) = delete;
-+
-+    bool readRegisterValue(uint32_t regAddr, uint32_t& regValue) override;
-+
-+  private:
-+    std::string busPath;
-+    uint8_t deviceAddress;
-+    int i2cFileDescriptor = -1;
-+
-+    bool openDevice();
-+    void closeDevice();
-+    bool performIoctlWithRetry(i2c_rdwr_ioctl_data& msgReadWrite);
-+    bool i2cWriteRead(std::vector<uint8_t> writeData,
-+                      std::vector<uint8_t>& readBuf);
-+};
-+
-+class USBPollingDevice : public PollingDevice
-+{
-+  public:
-+    USBPollingDevice(const uint8_t& bus, const uint8_t& deviceAddress);
-+    ~USBPollingDevice() override;
-+
-+    USBPollingDevice(const USBPollingDevice&) = delete;
-+    USBPollingDevice& operator=(const USBPollingDevice&) = delete;
-+    USBPollingDevice(USBPollingDevice&&) = delete;
-+    USBPollingDevice& operator=(USBPollingDevice&&) = delete;
-+
-+    bool readRegisterValue(uint32_t regAddr, uint32_t& regValue) override;
-+
-+  private:
-+    uint8_t bus;
-+    uint8_t deviceAddress;
-+
-+    libusb_context* ctx = nullptr;
-+    libusb_device_handle* devHandle = nullptr;
-+};
-+
-+class BootProgressManager;
++using OnDeviceAddedCallback = std::function<void(
++    std::shared_ptr<PollingDevice>, TransportInterface, uint8_t, uint8_t)>;
++using OnDeviceRemovedCallback =
++    std::function<void(TransportInterface, uint8_t, uint8_t)>;
 +
 +class PollingDeviceEnumerator
 +{
@@ -2312,72 +2785,25 @@ index 0000000..3c7c757
 +
 +  protected:
 +    PollingDeviceEnumerator(sdbusplus::async::context& ctx,
-+                            std::shared_ptr<BootProgressManager> mgr);
++                            OnDeviceAddedCallback onAdded,
++                            OnDeviceRemovedCallback onRemoved);
++
++    void notifyDeviceAdded(std::shared_ptr<PollingDevice> device,
++                           TransportInterface transport, uint8_t bus,
++                           uint8_t address);
++    void notifyDeviceRemoved(TransportInterface transport, uint8_t bus,
++                             uint8_t address);
 +
 +    sdbusplus::async::context& ctx;
-+    std::shared_ptr<BootProgressManager> manager;
-+    std::unordered_map<std::pair<uint8_t /* bus */, uint8_t /* address */>, int,
-+                       PairHash>
-+        deviceToSocketMap;
-+    int nextSocketId = 0;
-+    int addDeviceAndGetSocketId(uint8_t bus, uint8_t address);
-+    int removeDeviceAndGetSocketId(uint8_t bus, uint8_t address);
++    OnDeviceAddedCallback onDeviceAdded;
++    OnDeviceRemovedCallback onDeviceRemoved;
 +};
-+
-+class USBDeviceEnumerator : public PollingDeviceEnumerator
-+{
-+  public:
-+    USBDeviceEnumerator(sdbusplus::async::context& ctx,
-+                        std::shared_ptr<BootProgressManager> mgr,
-+                        uint16_t vendorId, uint16_t productId,
-+                        std::chrono::seconds rescanInterval);
-+    ~USBDeviceEnumerator() override;
-+
-+    USBDeviceEnumerator(const USBDeviceEnumerator&) = delete;
-+    USBDeviceEnumerator& operator=(const USBDeviceEnumerator&) = delete;
-+    USBDeviceEnumerator(USBDeviceEnumerator&&) = delete;
-+    USBDeviceEnumerator& operator=(USBDeviceEnumerator&&) = delete;
-+
-+    sdbusplus::async::task<void> run() override;
-+
-+  private:
-+    uint16_t vendorId;
-+    uint16_t productId;
-+    std::chrono::seconds rescanInterval;
-+
-+    libusb_context* usbCtx = nullptr;
-+    libusb_hotplug_callback_handle cbHandle = 0;
-+    bool hotplugSupported = false;
-+
-+    static int LIBUSB_CALL hotplugCallback(
-+        libusb_context* ctx, libusb_device* dev, libusb_hotplug_event event,
-+        void* userData);
-+
-+    void handleHotplug(libusb_device* dev, libusb_hotplug_event event);
-+
-+    void scanDeviceList();
-+};
-+
-+std::shared_ptr<PollingDevice> getPollingDevice(
-+    TransportInterface transportInterface, const uint8_t& bus,
-+    const uint8_t& address);
-+
-+using I2CDeviceList =
-+    std::vector<std::pair<uint8_t /* bus */, uint8_t /* address */>>;
-+
-+std::shared_ptr<PollingDeviceEnumerator> getPollingDeviceEnumerator(
-+    sdbusplus::async::context& ctx, std::shared_ptr<BootProgressManager> mgr,
-+    TransportInterface transportInterface, uint16_t vendorId,
-+    uint16_t productId, std::chrono::seconds rescanInterval);
-+
-+void initializeI2CDevices(std::shared_ptr<BootProgressManager> mgr,
-+                          const I2CDeviceList& deviceList);
 diff --git a/queued-boot-progress/USBPollingDevice.cpp b/queued-boot-progress/USBPollingDevice.cpp
 new file mode 100644
-index 0000000..7158652
+index 0000000..b9c1d54
 --- /dev/null
 +++ b/queued-boot-progress/USBPollingDevice.cpp
-@@ -0,0 +1,276 @@
+@@ -0,0 +1,346 @@
 +/*
 + * SPDX-FileCopyrightText: Copyright (c) 2021-2024 NVIDIA CORPORATION &
 + * AFFILIATES. All rights reserved. SPDX-License-Identifier: Apache-2.0
@@ -2395,77 +2821,28 @@ index 0000000..7158652
 + * limitations under the License.
 + */
 +
++#include "USBPollingDevice.hpp"
++
 +#include "BootProgressManager.hpp"
-+#include "PollingDevice.hpp"
++
++#include <sys/time.h>
 +
 +#include <phosphor-logging/lg2.hpp>
 +
 +#include <format>
++#include <functional>
 +
-+USBPollingDevice::USBPollingDevice(const uint8_t& bus,
-+                                   const uint8_t& deviceAddress) :
-+    bus(bus), deviceAddress(deviceAddress), ctx(nullptr), devHandle(nullptr)
-+{
-+    if (libusb_init(&ctx) < 0)
-+    {
-+        lg2::error("USBPollingDevice: Failed to initialize libusb");
-+        ctx = nullptr;
-+        return;
-+    }
-+    libusb_device** deviceList = nullptr;
-+    ssize_t count = libusb_get_device_list(ctx, &deviceList);
-+    if (count < 0)
-+    {
-+        lg2::error("USBPollingDevice: Failed to get USB device list");
-+        libusb_exit(ctx);
-+        ctx = nullptr;
-+        return;
-+    }
-+    libusb_device* device = nullptr;
-+    bool found = false;
-+    for (ssize_t i = 0; i < count; ++i)
-+    {
-+        device = deviceList[i];
-+        libusb_device_descriptor desc;
-+        if (libusb_get_device_descriptor(device, &desc) == 0 &&
-+            libusb_get_bus_number(device) == bus &&
-+            libusb_get_device_address(device) == deviceAddress)
-+        {
-+            found = true;
-+            break;
-+        }
-+    }
-+    if (!found)
-+    {
-+        lg2::error(
-+            "USBPollingDevice: No USB device found with bus {BUS} and address {ADDRESS}",
-+            "BUS", this->bus, "ADDRESS", this->deviceAddress);
-+        libusb_free_device_list(deviceList, 1);
-+        libusb_exit(ctx);
-+        ctx = nullptr;
-+        return;
-+    }
-+    if (libusb_open(device, &devHandle) < 0)
-+    {
-+        lg2::error("USBPollingDevice: Failed to open USB device");
-+        libusb_free_device_list(deviceList, 1);
-+        libusb_exit(ctx);
-+        ctx = nullptr;
-+        return;
-+    }
-+    libusb_free_device_list(deviceList, 1);
-+}
++USBPollingDevice::USBPollingDevice(libusb_device_handle* handle, uint8_t busNum,
++                                   uint8_t deviceAddr) :
++    bus(busNum), deviceAddress(deviceAddr), devHandle(handle)
++{}
 +
 +USBPollingDevice::~USBPollingDevice()
 +{
 +    if (devHandle)
 +    {
 +        libusb_close(devHandle);
-+    }
-+    if (ctx)
-+    {
-+        libusb_exit(ctx);
-+        ctx = nullptr;
++        devHandle = nullptr;
 +    }
 +}
 +
@@ -2473,7 +2850,13 @@ index 0000000..7158652
 +{
 +    if (!devHandle)
 +    {
-+        lg2::debug("USB device not opened");
++        if (deviceHealthy)
++        {
++            lg2::debug("USB device not opened: bus {BUS}, addr {ADDR}", "BUS",
++                       static_cast<int>(bus), "ADDR",
++                       static_cast<int>(deviceAddress));
++            deviceHealthy = false;
++        }
 +        return false;
 +    }
 +    static constexpr uint8_t readLength = 4;
@@ -2489,20 +2872,35 @@ index 0000000..7158652
 +                                wIndex, readData.data(), readLength, timeoutMs);
 +    if (transferLength < 0)
 +    {
-+        lg2::debug("Failed to read register {REG_ADDR}: {ERROR}", "REG_ADDR",
-+                   regAddrStr, "ERROR", transferLength);
++        if (deviceHealthy)
++        {
++            lg2::error("Failed to read register {REG_ADDR}: {ERROR}",
++                       "REG_ADDR", regAddrStr, "ERROR", transferLength);
++            deviceHealthy = false;
++        }
 +        return false;
 +    }
 +    if (transferLength != readLength)
 +    {
-+        lg2::debug("Failed to read register {REG_ADDR}: {ERROR}", "REG_ADDR",
-+                   regAddrStr, "ERROR", transferLength);
++        if (deviceHealthy)
++        {
++            lg2::error("Failed to read register {REG_ADDR}: {ERROR}",
++                       "REG_ADDR", regAddrStr, "ERROR", transferLength);
++            deviceHealthy = false;
++        }
 +        return false;
 +    }
 +    regValue = (static_cast<uint32_t>(readData[3]) << 24) |
 +               (static_cast<uint32_t>(readData[2]) << 16) |
 +               (static_cast<uint32_t>(readData[1]) << 8) |
 +               static_cast<uint32_t>(readData[0]);
++    if (!deviceHealthy)
++    {
++        lg2::info("USB device bus {BUS} addr {ADDR} recovered", "BUS",
++                  static_cast<int>(bus), "ADDR",
++                  static_cast<int>(deviceAddress));
++        deviceHealthy = true;
++    }
 +    return true;
 +}
 +
@@ -2510,23 +2908,27 @@ index 0000000..7158652
 +    sdbusplus::async::context& ctx, std::shared_ptr<BootProgressManager> mgr,
 +    uint16_t vendorId, uint16_t productId,
 +    std::chrono::seconds rescanInterval) :
-+    PollingDeviceEnumerator(ctx, mgr), vendorId(vendorId), productId(productId),
-+    rescanInterval(rescanInterval)
++    PollingDeviceEnumerator(
++        ctx, std::bind_front(&BootProgressManager::onDeviceAdded, mgr),
++        std::bind_front(&BootProgressManager::onDeviceRemoved, mgr)),
++    vendorId(vendorId), productId(productId), rescanInterval(rescanInterval)
 +{
-+    if (libusb_init(&usbCtx) < 0)
++    libusb_context* raw = nullptr;
++    if (libusb_init(&raw) < 0)
 +    {
-+        lg2::debug("USBDeviceEnumerator: failed to init libusb");
-+        usbCtx = nullptr;
++        lg2::error("USBDeviceEnumerator: failed to init libusb");
++        return;
 +    }
++    usbCtx.reset(raw);
 +    if (!libusb_has_capability(LIBUSB_CAP_HAS_HOTPLUG))
 +    {
-+        lg2::debug("USBDeviceEnumerator: hotplug not supported");
++        lg2::info("USBDeviceEnumerator: hotplug not supported");
 +        hotplugSupported = false;
 +        return;
 +    }
 +    hotplugSupported = true;
 +    int rc = libusb_hotplug_register_callback(
-+        usbCtx,
++        usbCtx.get(),
 +        (libusb_hotplug_event)(LIBUSB_HOTPLUG_EVENT_DEVICE_ARRIVED |
 +                               LIBUSB_HOTPLUG_EVENT_DEVICE_LEFT),
 +        (libusb_hotplug_flag)0, vendorId, productId, LIBUSB_HOTPLUG_MATCH_ANY,
@@ -2536,17 +2938,24 @@ index 0000000..7158652
 +        lg2::error("USBDeviceEnumerator: failed to register hotplug callback");
 +        return;
 +    }
++    scanDeviceList();
++    libusb_set_pollfd_notifiers(usbCtx.get(), pollfdAddedCallback,
++                                pollfdRemovedCallback, this);
++    attachFirstPollfd(true);
 +}
 +
 +USBDeviceEnumerator::~USBDeviceEnumerator()
 +{
-+    if (cbHandle)
++    if (cbHandle && usbCtx)
 +    {
-+        libusb_hotplug_deregister_callback(usbCtx, cbHandle);
++        libusb_hotplug_deregister_callback(usbCtx.get(), cbHandle);
++        cbHandle = 0;
 +    }
 +    if (usbCtx)
 +    {
-+        libusb_exit(usbCtx);
++        libusb_set_pollfd_notifiers(usbCtx.get(), nullptr, nullptr, nullptr);
++        libusbBell.reset();
++        libusbBellFd = -1;
 +    }
 +}
 +
@@ -2581,30 +2990,44 @@ index 0000000..7158652
 +    {
 +        lg2::info("USB device arrived: bus {BUS}, addr {ADDR}", "BUS",
 +                  static_cast<int>(bus), "ADDR", static_cast<int>(addr));
-+        int socketId = addDeviceAndGetSocketId(bus, addr);
-+        manager->onDeviceAdded(TransportInterface::USB, bus, addr, socketId);
++        tryAddDevice(dev);
 +    }
 +    else if (event == LIBUSB_HOTPLUG_EVENT_DEVICE_LEFT)
 +    {
 +        lg2::info("USB device removed: bus {BUS}, addr {ADDR}", "BUS",
 +                  static_cast<int>(bus), "ADDR", static_cast<int>(addr));
-+        int socketId = removeDeviceAndGetSocketId(bus, addr);
-+        if (socketId == -1)
-+        {
-+            lg2::warning(
-+                "USB device bus {BUS} address {ADDRESS} not found in device mapping",
-+                "BUS", static_cast<int>(bus), "ADDRESS",
-+                static_cast<int>(addr));
-+            return;
-+        }
-+        manager->onDeviceRemoved(TransportInterface::USB, bus, addr, socketId);
++        notifyDeviceRemoved(TransportInterface::USB, bus, addr);
 +    }
++}
++
++void USBDeviceEnumerator::tryAddDevice(libusb_device* dev)
++{
++    uint8_t busNum = libusb_get_bus_number(dev);
++    uint8_t addr = libusb_get_device_address(dev);
++    libusb_device_handle* handle = nullptr;
++    if (libusb_open(dev, &handle) != 0)
++    {
++        lg2::error(
++            "USBDeviceEnumerator: failed to open device bus {BUS} addr {ADDR}",
++            "BUS", static_cast<int>(busNum), "ADDR", static_cast<int>(addr));
++        return;
++    }
++    auto device = std::make_shared<USBPollingDevice>(handle, busNum, addr);
++    if (!device)
++    {
++        lg2::error(
++            "USBDeviceEnumerator: failed to create USB polling device for bus {BUS}, address {ADDRESS}",
++            "BUS", busNum, "ADDRESS", addr);
++        libusb_close(handle);
++        return;
++    }
++    notifyDeviceAdded(std::move(device), TransportInterface::USB, busNum, addr);
 +}
 +
 +void USBDeviceEnumerator::scanDeviceList()
 +{
 +    libusb_device** devs = nullptr;
-+    ssize_t cnt = libusb_get_device_list(usbCtx, &devs);
++    ssize_t cnt = libusb_get_device_list(usbCtx.get(), &devs);
 +    if (cnt < 0)
 +    {
 +        lg2::error("USBDeviceEnumerator: libusb_get_device_list failed");
@@ -2622,11 +3045,7 @@ index 0000000..7158652
 +        }
 +        if (desc.idVendor == vendorId && desc.idProduct == productId)
 +        {
-+            uint8_t bus = libusb_get_bus_number(dev);
-+            uint8_t addr = libusb_get_device_address(dev);
-+            int socketId = addDeviceAndGetSocketId(bus, addr);
-+            manager->onDeviceAdded(TransportInterface::USB, bus, addr,
-+                                   socketId);
++            tryAddDevice(dev);
 +        }
 +    }
 +    libusb_free_device_list(devs, 1);
@@ -2634,26 +3053,420 @@ index 0000000..7158652
 +
 +sdbusplus::async::task<void> USBDeviceEnumerator::run()
 +{
-+    if (!usbCtx)
++    if (!usbCtx.get())
 +    {
 +        lg2::error("USBDeviceEnumerator: libusb context not initialized");
 +        co_return;
 +    }
 +    while (!ctx.stop_requested())
 +    {
-+        if (hotplugSupported)
++        if (!libusbBell)
 +        {
-+            libusb_handle_events(usbCtx);
-+        }
-+        else
-+        {
-+            scanDeviceList();
++            processLibusbEvents();
++            co_await sdbusplus::async::sleep_for(ctx, rescanInterval);
++            continue;
 +        }
 +
-+        co_await sdbusplus::async::sleep_for(ctx, rescanInterval);
++        co_await libusbBell->next();
++        processLibusbEvents();
 +    }
 +    co_return;
 +}
++
++void USBDeviceEnumerator::pollfdAddedCallback(int fd, short /* events */,
++                                              void* userData)
++{
++    auto* self = static_cast<USBDeviceEnumerator*>(userData);
++    if (self)
++    {
++        self->addWatcher(fd);
++    }
++}
++
++void USBDeviceEnumerator::pollfdRemovedCallback(int fd, void* userData)
++{
++    auto* self = static_cast<USBDeviceEnumerator*>(userData);
++    if (self)
++    {
++        self->removeWatcher(fd);
++    }
++}
++
++void USBDeviceEnumerator::addWatcher(int fd)
++{
++    if (libusbBell)
++    {
++        return;
++    }
++    try
++    {
++        libusbBell = std::make_unique<sdbusplus::async::fdio>(ctx, fd);
++        libusbBellFd = fd;
++    }
++    catch (const std::exception& e)
++    {
++        lg2::error(
++            "USBDeviceEnumerator: Failed to create fdio for FD {FD}: {ERROR}",
++            "FD", fd, "ERROR", e.what());
++    }
++}
++
++void USBDeviceEnumerator::removeWatcher(int fd)
++{
++    if (fd != libusbBellFd)
++    {
++        return;
++    }
++    libusbBell.reset();
++    libusbBellFd = -1;
++    attachFirstPollfd();
++}
++
++void USBDeviceEnumerator::attachFirstPollfd(bool warnIfNull)
++{
++    const libusb_pollfd** pfds = libusb_get_pollfds(usbCtx.get());
++    if (!pfds)
++    {
++        if (warnIfNull)
++        {
++            lg2::warning(
++                "USBDeviceEnumerator: libusb_get_pollfds returned null");
++        }
++        return;
++    }
++    if (*pfds != nullptr)
++    {
++        addWatcher((*pfds)->fd);
++    }
++    libusb_free_pollfds(pfds);
++}
++
++void USBDeviceEnumerator::processLibusbEvents()
++{
++    struct timeval tv = {0, 0};
++    libusb_handle_events_timeout_completed(usbCtx.get(), &tv, nullptr);
++    if (!hotplugSupported)
++    {
++        scanDeviceList();
++    }
++}
+diff --git a/queued-boot-progress/USBPollingDevice.hpp b/queued-boot-progress/USBPollingDevice.hpp
+new file mode 100644
+index 0000000..4fe1ac7
+--- /dev/null
++++ b/queued-boot-progress/USBPollingDevice.hpp
+@@ -0,0 +1,106 @@
++/*
++ * SPDX-FileCopyrightText: Copyright (c) 2021-2024 NVIDIA CORPORATION &
++ * AFFILIATES. All rights reserved. SPDX-License-Identifier: Apache-2.0
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ * http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++
++#pragma once
++
++#include "PollingDevice.hpp"
++
++#include <libusb-1.0/libusb.h>
++
++#include <sdbusplus/async/fdio.hpp>
++
++#include <chrono>
++#include <cstdint>
++#include <memory>
++
++class BootProgressManager;
++
++class USBPollingDevice : public PollingDevice
++{
++  public:
++    USBPollingDevice(libusb_device_handle* handle, uint8_t bus,
++                     uint8_t deviceAddress);
++    ~USBPollingDevice() override;
++
++    USBPollingDevice(const USBPollingDevice&) = delete;
++    USBPollingDevice& operator=(const USBPollingDevice&) = delete;
++    USBPollingDevice(USBPollingDevice&&) = delete;
++    USBPollingDevice& operator=(USBPollingDevice&&) = delete;
++
++    bool readRegisterValue(uint32_t regAddr, uint32_t& regValue) override;
++
++  private:
++    uint8_t bus;
++    uint8_t deviceAddress;
++    libusb_device_handle* devHandle = nullptr;
++};
++
++class USBDeviceEnumerator : public PollingDeviceEnumerator
++{
++  public:
++    USBDeviceEnumerator(sdbusplus::async::context& ctx,
++                        std::shared_ptr<BootProgressManager> mgr,
++                        uint16_t vendorId, uint16_t productId,
++                        std::chrono::seconds rescanInterval);
++    ~USBDeviceEnumerator() override;
++
++    USBDeviceEnumerator(const USBDeviceEnumerator&) = delete;
++    USBDeviceEnumerator& operator=(const USBDeviceEnumerator&) = delete;
++    USBDeviceEnumerator(USBDeviceEnumerator&&) = delete;
++    USBDeviceEnumerator& operator=(USBDeviceEnumerator&&) = delete;
++
++    sdbusplus::async::task<void> run() override;
++
++  private:
++    struct LibusbContextDeleter
++    {
++        void operator()(libusb_context* p) const
++        {
++            if (p)
++            {
++                libusb_exit(p);
++            }
++        }
++    };
++    using UsbContextPtr = std::unique_ptr<libusb_context, LibusbContextDeleter>;
++
++    uint16_t vendorId;
++    uint16_t productId;
++    std::chrono::seconds rescanInterval;
++
++    UsbContextPtr usbCtx;
++    libusb_hotplug_callback_handle cbHandle = 0;
++    bool hotplugSupported = false;
++
++    static int LIBUSB_CALL hotplugCallback(
++        libusb_context* ctx, libusb_device* dev, libusb_hotplug_event event,
++        void* userData);
++
++    void handleHotplug(libusb_device* dev, libusb_hotplug_event event);
++    void tryAddDevice(libusb_device* dev);
++
++    void scanDeviceList();
++    static void pollfdAddedCallback(int fd, short events, void* userData);
++    static void pollfdRemovedCallback(int fd, void* userData);
++    void addWatcher(int fd);
++    void removeWatcher(int fd);
++    void attachFirstPollfd(bool warnIfNull = false);
++    void processLibusbEvents();
++
++    std::unique_ptr<sdbusplus::async::fdio> libusbBell;
++    int libusbBellFd = -1;
++};
+diff --git a/queued-boot-progress/dbus_utils.cpp b/queued-boot-progress/dbus_utils.cpp
+new file mode 100644
+index 0000000..6d2bc13
+--- /dev/null
++++ b/queued-boot-progress/dbus_utils.cpp
+@@ -0,0 +1,96 @@
++/*
++ * SPDX-FileCopyrightText: Copyright (c) 2021-2024 NVIDIA CORPORATION &
++ * AFFILIATES. All rights reserved. SPDX-License-Identifier: Apache-2.0
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ * http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++
++#include "dbus_utils.hpp"
++
++#include <sdbusplus/bus/match.hpp>
++
++#include <unordered_set>
++
++namespace rulesInterface = sdbusplus::bus::match::rules;
++
++sdbusplus::async::task<std::string> getDbusProperty(
++    sdbusplus::async::context& ctx, const char* service, const char* path,
++    const char* interface, const char* property)
++{
++    auto proxy =
++        sdbusplus::async::proxy().service(service).path(path).interface(
++            interface);
++    co_return co_await proxy.get_property<std::string>(ctx, property);
++}
++
++sdbusplus::async::task<PropertiesChangedTuple> waitForDbusPropertiesChanged(
++    sdbusplus::async::match& match)
++{
++    co_return co_await match
++        .next<std::tuple_element_t<0, PropertiesChangedTuple>,
++              std::tuple_element_t<1, PropertiesChangedTuple>,
++              std::tuple_element_t<2, PropertiesChangedTuple>>();
++}
++
++sdbusplus::async::task<std::vector<std::string>> getSubTreePaths(
++    sdbusplus::async::context& ctx, const std::string& subtree, int32_t depth,
++    const std::vector<std::string>& interfaces)
++{
++    co_return co_await sdbusplus::async::proxy()
++        .service("xyz.openbmc_project.ObjectMapper")
++        .path("/xyz/openbmc_project/object_mapper")
++        .interface("xyz.openbmc_project.ObjectMapper")
++        .call<std::vector<std::string>>(ctx, "GetSubTreePaths", subtree, depth,
++                                        interfaces);
++}
++
++size_t countUniqueLeafPaths(const std::vector<std::string>& paths)
++{
++    std::unordered_set<std::string> unique;
++    for (const auto& p : paths)
++    {
++        auto pos = p.rfind('/');
++        unique.insert(pos != std::string::npos ? p.substr(pos + 1) : p);
++    }
++    return unique.size();
++}
++
++sdbusplus::async::task<std::string> DbusPropertyAccess::getProperty(
++    const char* service, const char* path, const char* interface,
++    const char* property)
++{
++    co_return co_await getDbusProperty(ctx, service, path, interface, property);
++}
++
++sdbusplus::async::task<PropertiesChangedTuple>
++    DbusPropertyAccess::waitForPropertiesChanged(const std::string& path,
++                                                 const std::string& interface)
++{
++    auto rule = rulesInterface::propertiesChanged(path, interface);
++    auto it = propertyMatches.try_emplace(rule, ctx, rule).first;
++    co_return co_await waitForDbusPropertiesChanged(it->second);
++}
++
++sdbusplus::async::task<void> DbusPropertyAccess::setProperty(
++    const char* service, const char* path, const char* interface,
++    const char* property, const std::string& value)
++{
++    co_await setDbusProperty(ctx, service, path, interface, property, value);
++}
++
++sdbusplus::async::task<void> DbusPropertyAccess::setProperty(
++    const char* service, const char* path, const char* interface,
++    const char* property, uint64_t value)
++{
++    co_await setDbusProperty(ctx, service, path, interface, property, value);
++}
+diff --git a/queued-boot-progress/dbus_utils.hpp b/queued-boot-progress/dbus_utils.hpp
+new file mode 100644
+index 0000000..6c43753
+--- /dev/null
++++ b/queued-boot-progress/dbus_utils.hpp
+@@ -0,0 +1,97 @@
++/*
++ * SPDX-FileCopyrightText: Copyright (c) 2021-2024 NVIDIA CORPORATION &
++ * AFFILIATES. All rights reserved. SPDX-License-Identifier: Apache-2.0
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ * http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++
++#pragma once
++
++#include <sdbusplus/async.hpp>
++
++#include <map>
++#include <memory>
++#include <string>
++#include <tuple>
++#include <variant>
++#include <vector>
++
++using PropertiesChangedTuple = std::tuple<
++    std::string,
++    std::map<std::string, std::variant<std::string, int32_t, uint32_t, bool>>,
++    std::vector<std::string>>;
++
++sdbusplus::async::task<std::string> getDbusProperty(
++    sdbusplus::async::context& ctx, const char* service, const char* path,
++    const char* interface, const char* property);
++
++sdbusplus::async::task<PropertiesChangedTuple> waitForDbusPropertiesChanged(
++    sdbusplus::async::match& match);
++
++/** Set a property on a D-Bus object. */
++template <typename T>
++inline sdbusplus::async::task<void> setDbusProperty(
++    sdbusplus::async::context& ctx, const char* service, const char* path,
++    const char* interface, const char* property, const T& value)
++{
++    auto proxy =
++        sdbusplus::async::proxy().service(service).path(path).interface(
++            interface);
++    co_await proxy.set_property(ctx, property, value);
++}
++
++sdbusplus::async::task<std::vector<std::string>> getSubTreePaths(
++    sdbusplus::async::context& ctx, const std::string& subtree, int32_t depth,
++    const std::vector<std::string>& interfaces);
++
++struct IDbusPropertyAccess
++{
++    virtual sdbusplus::async::task<std::string> getProperty(
++        const char* service, const char* path, const char* interface,
++        const char* property) = 0;
++    virtual sdbusplus::async::task<PropertiesChangedTuple>
++        waitForPropertiesChanged(const std::string& path,
++                                 const std::string& interface) = 0;
++    virtual sdbusplus::async::task<void> setProperty(
++        const char* service, const char* path, const char* interface,
++        const char* property, const std::string& value) = 0;
++    virtual sdbusplus::async::task<void> setProperty(
++        const char* service, const char* path, const char* interface,
++        const char* property, uint64_t value) = 0;
++    virtual ~IDbusPropertyAccess() = default;
++};
++
++struct DbusPropertyAccess : IDbusPropertyAccess
++{
++    explicit DbusPropertyAccess(sdbusplus::async::context& c) : ctx(c) {}
++    sdbusplus::async::task<std::string> getProperty(
++        const char* service, const char* path, const char* interface,
++        const char* property) override;
++    sdbusplus::async::task<PropertiesChangedTuple> waitForPropertiesChanged(
++        const std::string& path, const std::string& interface) override;
++    sdbusplus::async::task<void> setProperty(
++        const char* service, const char* path, const char* interface,
++        const char* property, const std::string& value) override;
++    sdbusplus::async::task<void> setProperty(
++        const char* service, const char* path, const char* interface,
++        const char* property, uint64_t value) override;
++    sdbusplus::async::context& ctx;
++
++  private:
++    std::map<std::string, sdbusplus::async::match> propertyMatches;
++};
++
++/** Return the number of unique leaf path components in @p paths.
++ *  Used to deduplicate CPU inventory paths that Entity Manager may publish
++ *  under multiple subtrees (e.g. .../component/CPU_0 and .../cpu/CPU_0). */
++size_t countUniqueLeafPaths(const std::vector<std::string>& paths);
 -- 
-2.53.1-Meta
+2.52.0
 

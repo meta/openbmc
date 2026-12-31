@@ -1,8 +1,7 @@
 FILESEXTRAPATHS:prepend := "${THISDIR}/${PN}:"
 
 SRC_URI:append = " \
-    file://0001-Add-queued-boot-progress-support.patch \
-    file://0002-queued-boot-progress-update-49527530a5.0a5ef0dafc.patch \
+    file://0001-Add-NVIDIA-queued-boot-progress-support.patch \
 "
 
 DEPENDS += "phosphor-logging"

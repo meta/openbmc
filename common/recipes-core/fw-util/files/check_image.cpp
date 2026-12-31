@@ -13,10 +13,6 @@
 
 using nlohmann::json;
 
-#ifndef FW_UTIL_IMAGE_META_OFFSET
-#define FW_UTIL_IMAGE_META_OFFSET 0x000F0000
-#endif
-
 // Size of the window (from offset 0) scanned for the U-Boot version banner
 // used to identify the platform. On some SoCs (e.g. AST2700/aspeed-g7) a
 // leading firmware bundle pushes the U-Boot proper past the first 1MB, so

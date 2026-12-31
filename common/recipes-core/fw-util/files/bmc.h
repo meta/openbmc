@@ -3,6 +3,14 @@
 #include <string>
 #include "fw-util.h"
 
+// Offset of the FBOBMC image-meta JSON blob within a full flash image.
+// Must match FBOBMC_IMAGE_META_OFFSET in
+// meta-facebook/classes/fbobmc-image.bbclass; platforms that override it
+// there pass -DFW_UTIL_IMAGE_META_OFFSET=<offset> to fw-util as well.
+#ifndef FW_UTIL_IMAGE_META_OFFSET
+#define FW_UTIL_IMAGE_META_OFFSET 0x000F0000
+#endif
+
 class BmcComponent : public Component {
   protected:
     std::string _mtd_name;

@@ -103,7 +103,7 @@ TEST(BmcComponentTest, NoUbootxPartitionMetaVersion) {
   const string meta =
     "{\"FBOBMC_IMAGE_META_VER\": 1, \"version_infos\": "
     "{\"fw_ver\": \"fbtp-v42.0\", \"uboot_ver\": \"2019.04\"}}\n";
-  TmpFile flash(string(960 * 1024, '\xff') + meta);
+  TmpFile flash(string(FW_UTIL_IMAGE_META_OFFSET, '\xff') + meta);
 
   EXPECT_CALL(mock, get_mtd_name(string("u-bootx"), _))
     .Times(2)
